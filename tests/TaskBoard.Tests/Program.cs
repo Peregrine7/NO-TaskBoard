@@ -1,0 +1,258 @@
+using TaskBoard;
+
+int checks = 0, failures = 0;
+
+void Fail(string message)
+{
+    failures++;
+    Console.Error.WriteLine("FAIL: " + message);
+}
+
+void Expect(bool actual, bool expected, string description)
+{
+    checks++;
+    if (actual != expected)
+        Fail(description + $": expected {expected}, got {actual}");
+}
+
+void Near(float actual, float expected, string description)
+{
+    checks++;
+    if (!(Math.Abs(actual - expected) <= 0.00001f))
+        Fail(description + $": expected {expected}, got {actual}");
+}
+
+// Aircraft tasks: judged only from what a client can see.
+var bomber = new FlightFacts { Armed = true, AnyAmmo = true, SurfaceRole = 2f, AirRole = 0.5f, WeaponRange = 8000f };
+void Task(FlightFacts facts, FlightTask task, FlightPhase phase, bool likely, string name)
+{
+    var got = FlightRules.Resolve(facts);
+    Expect(got.Task == task && got.Phase == phase && got.Likely == likely, true,
+        $"{name}: got {got.Task} {got.Phase} likely={got.Likely}");
+}
+Task(bomber with { OnGround = true }, FlightTask.Strike, FlightPhase.Ground, true, "Parked bomber is a likely strike");
+Task(bomber, FlightTask.Strike, FlightPhase.EnRoute, true, "Climbing out without a target stays likely");
+Task(bomber with { SurfaceRole = 0f }, FlightTask.Cap, FlightPhase.EnRoute, true, "Air-to-air loadout is a likely CAP");
+Task(bomber with { RadarRole = 3f }, FlightTask.Sead, FlightPhase.EnRoute, true, "Anti-radar loadout is a likely SEAD");
+Task(new FlightFacts(), FlightTask.None, FlightPhase.EnRoute, true, "Unarmed aircraft has no invented task");
+Task(bomber with { Target = TargetKind.Surface, TargetDistance = 30000f }, FlightTask.Strike, FlightPhase.EnRoute, false, "Target out of range");
+Task(bomber with { Target = TargetKind.Surface, TargetDistance = 8000f }, FlightTask.Strike, FlightPhase.Active, false, "Target in range");
+Task(bomber with { Target = TargetKind.Air, TargetDistance = 9000f }, FlightTask.Intercept, FlightPhase.EnRoute, false, "Real target beats loadout");
+Task(bomber with { Target = TargetKind.Ship }, FlightTask.AntiShip, FlightPhase.Active, false, "Ship target");
+Task(bomber with { Target = TargetKind.Radar }, FlightTask.Sead, FlightPhase.Active, false, "Radar target");
+Task(bomber with { AnyAmmo = false, Target = TargetKind.Surface }, FlightTask.Rtb, FlightPhase.Rtb, false, "Winchester returns even with a target");
+Task(bomber with { OrdnanceSpent = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "Only guns left and no target returns");
+Task(bomber with { OrdnanceSpent = true, Target = TargetKind.Air }, FlightTask.Intercept, FlightPhase.Active, false, "Only guns left but still fighting");
+Task(new FlightFacts { CargoLoaded = true, Target = TargetKind.Surface }, FlightTask.Transport, FlightPhase.EnRoute, false, "AI delivers cargo first");
+Task(new FlightFacts { CargoLoaded = true, Human = true, Target = TargetKind.Surface, WeaponRange = 5000f }, FlightTask.Strike, FlightPhase.Active, false, "Player with cargo can attack");
+Task(bomber with { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "Heading home without a target");
+Task(bomber with { HeadingHome = true, HasObjective = true, ObjectiveDistance = 5000f }, FlightTask.Strike, FlightPhase.Active, true, "AI flies to objectives before going home");
+Task(bomber with { Human = true, HasObjective = true, ObjectiveDistance = 5000f }, FlightTask.Strike, FlightPhase.EnRoute, true, "Objectives are not assumed for players");
+var convoy = bomber with { Human = true, LastTarget = TargetKind.Surface, LastTargetDistance = 4000f };
+Task(convoy, FlightTask.Strike, FlightPhase.Active, true, "Target destroyed: still striking there");
+Task(convoy with { HeadingHome = true }, FlightTask.Strike, FlightPhase.Active, true, "Close to the last target, facing home means nothing");
+Task(convoy with { HeadingHome = true, LastTargetDistance = 15000f }, FlightTask.Rtb, FlightPhase.Rtb, false, "Away from it, facing home is going home");
+Task(convoy with { LastTargetDistance = 15000f }, FlightTask.Strike, FlightPhase.EnRoute, true, "Away from it but not going home");
+Task(convoy with { LastTarget = TargetKind.Ship }, FlightTask.AntiShip, FlightPhase.Active, true, "The last target names the task");
+Task(convoy with { SurfaceSpent = true }, FlightTask.Rtb, FlightPhase.Rtb, true, "Close to the last target with nothing left for it");
+Task(bomber with { Landing = true, Target = TargetKind.Air }, FlightTask.Rtb, FlightPhase.Rtb, false, "Landing beats a stale target");
+
+// A player who came with a nuke and bombs, and selects an enemy aircraft with only short-range missiles left.
+var nuker = bomber with { Human = true, WeaponRange = 8000f, Target = TargetKind.Air, TargetDistance = 40000f };
+Task(nuker with { SurfaceSpent = true }, FlightTask.Rtb, FlightPhase.Rtb, true, "Bombs gone: a distant aircraft is not an intercept");
+Task(nuker with { SurfaceSpent = true, Target = TargetKind.None }, FlightTask.Rtb, FlightPhase.Rtb, true, "Bombs gone and nothing selected");
+Task(nuker with { SurfaceSpent = true, TargetDistance = 6000f }, FlightTask.Rtb, FlightPhase.Rtb, true, "Bombs gone: an aircraft in missile range is secondary");
+Task(nuker with { TargetDistance = 6000f }, FlightTask.Strike, FlightPhase.EnRoute, true, "Bombs aboard: an aircraft in missile range is secondary");
+Task(nuker, FlightTask.Strike, FlightPhase.EnRoute, true, "Bombs aboard: a distant aircraft does not change the task");
+Task(nuker with { Target = TargetKind.Surface }, FlightTask.Strike, FlightPhase.EnRoute, false, "Bombs aboard and a ground target");
+Task(nuker with { SurfaceSpent = true, OnGround = true }, FlightTask.Strike, FlightPhase.Ground, true, "Landed again");
+Task(nuker with { Human = false, SurfaceSpent = true }, FlightTask.Intercept, FlightPhase.EnRoute, false, "AI only selects what it is going for");
+var fighter = nuker with { AirRole = 5f, SurfaceRole = 0f };
+Task(fighter, FlightTask.Intercept, FlightPhase.EnRoute, false, "A fighter closing on a distant aircraft");
+Task(fighter with { Target = TargetKind.Surface, WeaponRange = 0f }, FlightTask.Cap, FlightPhase.EnRoute, true, "A fighter cannot strike with nothing that hurts the target");
+Task(fighter with { AirSpent = true, Target = TargetKind.None }, FlightTask.Rtb, FlightPhase.Rtb, true, "A fighter out of missiles");
+Expect(FlightRules.Spent(FlightTask.Cap, nuker with { SurfaceSpent = true }), false, "Dropping bombs does not end a CAP");
+
+// Where transports are probably going.
+Near(FlightRules.RepairNeed(1f, 20000f), 0f, "An intact airbase needs no engineers");
+Expect(FlightRules.RepairNeed(0f, 20000f) > FlightRules.RepairNeed(0.5f, 20000f), true, "A bare field needs them most");
+Expect(FlightRules.RepairNeed(0f, 20000f) > FlightRules.RepairNeed(0f, 60000f), true, "Nearer fields come first");
+Near(FlightRules.RepairNeed(0f, 150000f), 0f, "Too far to help");
+Expect(FlightRules.HeadingScore(20000f, 45f, 80f).HasValue, false, "A player flying past is not going there");
+// Seen in play: a UH-90 on 305 degrees, with a capture airbase 24 km off at 279 and another 55 km off at 297.
+Expect(FlightRules.HeadingScore(24000f, 26f, 94f, true) < FlightRules.HeadingScore(54500f, 8f, 94f, true), true, "The near airbase beats the far one dead ahead");
+Expect(FlightRules.HeadingScore(24000f, 26f, 94f) < FlightRules.HeadingScore(54500f, 8f, 94f), true, "Also without an objective");
+Expect(FlightRules.HeadingScore(24000f, 58f, 94f, true) > FlightRules.HeadingScore(54500f, 2f, 94f, true), true, "Until it is clearly being passed by");
+Expect(FlightRules.HeadingScore(60000f, 50f, 80f, true) < FlightRules.HeadingScore(5000f, 0f, 80f), true, "Troops: the airbase the mission wants captured comes first");
+Expect(FlightRules.HeadingScore(20000f, 120f, 80f, true).HasValue, false, "But not while flying away from it");
+Expect(FlightRules.HeadingScore(20000f, 5f, 5f).HasValue, false, "A hovering player is not going anywhere");
+Expect(FlightRules.HeadingScore(20000f, 3f, 80f) < FlightRules.HeadingScore(20000f, 15f, 80f), true, "The one straight ahead wins");
+Expect(FlightRules.HeadingScore(10000f, 5f, 80f) < FlightRules.HeadingScore(60000f, 5f, 80f), true, "The nearer of two ahead wins");
+
+StationFacts On(float distance) => new() { Distance = distance, Radius = 20000f };
+void Phase(StationTracker tracker, StationFacts facts, float time, FlightPhase expected, string description) =>
+    Expect(tracker.Update(facts, time) == expected, true, description);
+
+var station = new StationTracker();
+Phase(station, On(90000f) with { OnGround = true, AtBase = true }, 0f, FlightPhase.Ground, "Own task on the ground");
+Phase(station, On(90000f) with { OnGround = true, AtBase = true }, 9f, FlightPhase.Ground, "Waiting on the ground");
+Expect(station.Finished || station.Flown, false, "Waiting to take off does not finish a task");
+Phase(station, On(90000f), 10f, FlightPhase.EnRoute, "Own task en route");
+Phase(station, On(20000f), 11f, FlightPhase.Active, "Own task on station");
+Phase(station, On(25000f), 12f, FlightPhase.Active, "Edge of station does not flicker");
+Phase(station, On(31000f), 13f, FlightPhase.Active, "A brief excursion is allowed");
+Phase(station, On(31000f), 29f, FlightPhase.Rtb, "Off station becomes RTB");
+Phase(station, On(25000f), 30f, FlightPhase.Rtb, "RTB holds outside the station");
+Phase(station, On(10000f), 31f, FlightPhase.Active, "Back on station resumes");
+Phase(station, On(10000f) with { Homeward = true }, 32f, FlightPhase.Active, "Pointing home on CAP is just a racetrack");
+Phase(station, On(10000f) with { Winchester = true }, 33f, FlightPhase.Rtb, "Winchester becomes RTB");
+Phase(station, On(90000f) with { OnGround = true }, 34f, FlightPhase.Ground, "Down away from a base");
+Phase(station, On(90000f) with { OnGround = true }, 44f, FlightPhase.Ground, "Still down away from a base");
+Expect(station.Finished, false, "Landing in a field does not finish a task");
+Phase(station, On(90000f) with { OnGround = true, AtBase = true }, 45f, FlightPhase.Ground, "Landed at a base");
+Expect(station.Finished, false, "A touch-and-go does not finish a task");
+Phase(station, On(90000f) with { OnGround = true, AtBase = true }, 47f, FlightPhase.Ground, "Stopped at a base");
+Expect(station.Finished, true, "Landing after the mission finishes it");
+
+StationFacts Escort(float distance) => new() { Distance = distance, Radius = 10000f, Following = true };
+var escort = new StationTracker();
+Phase(escort, Escort(30000f), 0f, FlightPhase.EnRoute, "Escort joining up");
+Phase(escort, Escort(5000f), 1f, FlightPhase.Active, "Escort in place");
+Phase(escort, Escort(40000f), 60f, FlightPhase.EnRoute, "An escort left behind is catching up, not going home");
+Phase(escort, Escort(40000f), 90f, FlightPhase.EnRoute, "However long it takes");
+Phase(escort, Escort(5000f) with { Winchester = true }, 91f, FlightPhase.Rtb, "Escort out of weapons");
+Phase(escort, Escort(40000f) with { OnGround = true, AtBase = true }, 92f, FlightPhase.Ground, "Escort down");
+Phase(escort, Escort(40000f) with { OnGround = true, AtBase = true }, 95f, FlightPhase.Ground, "Escort stopped");
+Expect(escort.Finished, true, "Landing ends an escort, near its leader or not");
+var wingman = new StationTracker();
+Phase(wingman, On(float.MaxValue), 0f, FlightPhase.EnRoute, "Joined somebody without a destination yet");
+Phase(wingman, On(5000f), 1f, FlightPhase.Active, "Wingman on station");
+wingman.Redirect();
+Phase(wingman, On(90000f), 2f, FlightPhase.EnRoute, "The leader picked somewhere far away");
+Phase(wingman, On(90000f), 30f, FlightPhase.EnRoute, "Getting there is not leaving the station");
+Expect(wingman.Flown, true, "It has still flown a mission");
+foreach (bool role in new[] { true, false })
+    foreach (FlightPhase? stage in new FlightPhase?[] { null, FlightPhase.Ground, FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb })
+    {
+        string line = TaskMessage.WithEta(TaskMessage.FollowState(role, 76561198000000001UL, stage), stage == FlightPhase.EnRoute ? 3 : null);
+        Expect(TaskMessage.TryParseFollow(line, out bool readRole, out ulong readId, out var readStage)
+            && readRole == role && readId == 76561198000000001UL && readStage == stage, true, $"Round trip: {line}");
+        Expect(TaskMessage.TryParse(line, out _, out _, out _), false, $"Not a place: {line}");
+    }
+foreach (string notFollow in new[] { "", "[TASK] ESCORT Bob", "[TASK] ESCORT [@]", "[TASK] FOLLOW [@1]", "[TASK] JOIN [@99999999999999999999]", "[TASK] CAP Fd42" })
+    Expect(TaskMessage.TryParseFollow(notFollow, out _, out _, out _), false, $"Not a follow: {notFollow}");
+
+StationFacts Attack(float distance) => new() { Distance = distance, Radius = 10000f, Attack = true };
+var attack = new StationTracker();
+Phase(attack, Attack(30000f) with { Engaged = true }, 0f, FlightPhase.EnRoute, "Strike en route");
+Phase(attack, Attack(9000f) with { Engaged = true }, 1f, FlightPhase.Active, "Strike in weapon range");
+Phase(attack, Attack(18000f) with { Engaged = true }, 40f, FlightPhase.Active, "Extending for another pass");
+Phase(attack, Attack(18000f) with { Engaged = true }, 80f, FlightPhase.Active, "Another pass takes as long as it takes");
+Phase(attack, Attack(9000f) with { Over = true }, 81f, FlightPhase.Active, "Destroying the targets is not going home");
+Phase(attack, Attack(9000f) with { Over = true, Homeward = true }, 82f, FlightPhase.Active, "Nor is facing home close to them");
+Phase(attack, Attack(12000f) with { Over = true, Homeward = true }, 83f, FlightPhase.Rtb, "Flying home from there is");
+Phase(attack, Attack(12000f), 84f, FlightPhase.Rtb, "It stays RTB on a bend in the way");
+Phase(attack, Attack(4000f), 85f, FlightPhase.Active, "Turning back to the target area resumes");
+Phase(attack, Attack(4000f) with { Winchester = true }, 86f, FlightPhase.Rtb, "Out of weapons is RTB over the target too");
+Phase(attack, Attack(4000f) with { Engaged = true }, 87f, FlightPhase.Active, "Rearmed and engaged");
+Phase(attack, Attack(14000f), 88f, FlightPhase.Active, "A little out of weapon range");
+Phase(attack, Attack(14000f), 120f, FlightPhase.Active, "However long");
+Phase(attack, Attack(16000f), 121f, FlightPhase.Active, "Well out of weapon range");
+Phase(attack, Attack(16000f), 137f, FlightPhase.Rtb, "For a while becomes RTB");
+var rockets = new StationTracker();
+Phase(rockets, Attack(4000f) with { Radius = 5000f }, 0f, FlightPhase.Active, "Short-range weapons in range");
+Phase(rockets, Attack(9500f) with { Radius = 5000f, Homeward = true }, 1f, FlightPhase.Active, "Short-range weapons, turning around");
+Phase(rockets, Attack(9500f) with { Radius = 5000f, Homeward = true }, 60f, FlightPhase.Active, "Close by is still there");
+var late = new StationTracker();
+Phase(late, Attack(40000f) with { Over = true }, 0f, FlightPhase.EnRoute, "The leader went home first: carrying on");
+Phase(late, Attack(40000f) with { Over = true, Homeward = true }, 1f, FlightPhase.Rtb, "Or following them home");
+var standoff = new StationTracker();
+StationFacts far = Attack(50000f) with { Radius = 60000f };
+Phase(standoff, far, 0f, FlightPhase.Active, "Long-range strike in range");
+Phase(standoff, far with { Homeward = true }, 1f, FlightPhase.Rtb, "Turning home ends a long-range strike");
+Phase(standoff, far, 2f, FlightPhase.Rtb, "It stays RTB while turning");
+var early = new StationTracker();
+Phase(early, Attack(30000f) with { Homeward = true }, 0f, FlightPhase.EnRoute, "Pointing home before the attack means nothing");
+
+var ranges = new FlightFacts { SurfaceRange = 9000f, RadarRange = 40000f, AirRange = 30000f };
+Near(FlightRules.StationRadius(FlightTask.Strike, ranges), 9000f, "Strike ignores air-to-air range");
+Near(FlightRules.StationRadius(FlightTask.Sead, ranges), 40000f, "SEAD uses anti-radar range");
+Near(FlightRules.StationRadius(FlightTask.Intercept, ranges), 30000f, "Intercept uses air-to-air range");
+Near(FlightRules.StationRadius(FlightTask.Strike, new FlightFacts()), 5000f, "Attack radius has a floor");
+Near(FlightRules.StationRadius(FlightTask.Cap, ranges), 20000f, "CAP keeps its area");
+Expect(TaskMessage.Landed == "[TASK] LANDED", true, "The call after landing does not name the mission");
+foreach (string end in new[] { "[TASK] LANDED", "[TASK] ON GROUND", "[TASK] CLEAR" })
+    Expect(TaskMessage.Ends(end), true, $"Ends the task: {end}");
+Expect(TaskMessage.Ends("[TASK] CAP Fd42 ON GROUND"), false, "Waiting to take off does not");
+Expect(TaskMessage.TryParse(TaskMessage.Landed, out _, out _, out _), false, "Landing is not a task");
+
+// Shared tasks travel as team chat.
+foreach (FlightTask shared in new[] { FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.Intercept,
+    FlightTask.Cap, FlightTask.Recon, FlightTask.Transport })
+    foreach (FlightPhase? sharedPhase in new FlightPhase?[] { null, FlightPhase.Ground, FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb })
+    {
+        string line = TaskMessage.WithEta(TaskMessage.State(shared, "Fd42", sharedPhase), sharedPhase == FlightPhase.EnRoute ? 6 : null);
+        Expect(TaskMessage.TryParse(line, out var readTask, out var readGrid, out var readPhase)
+            && readTask == shared && readGrid == "Fd42" && readPhase == sharedPhase, true, $"Round trip: {line}");
+        Expect(line.Length <= 128, true, $"Fits in chat: {line}");
+    }
+Expect(TaskMessage.WithEta(TaskMessage.State(FlightTask.Cap, "Fd42", FlightPhase.EnRoute), 6) == "[TASK] CAP Fd42 EN ROUTE 6 MIN", true, "Message wording");
+foreach (string notTask in new[] { "", "CAP Fd42", "[TASK] CLEAR", "[TASK] RTB Fd42", "[TASK] CAP <b>42", "[TASK] CAP Fz42", "[TASK] CAP Fd4", "[TASK] NUKE Fd42",
+    "[TASK] CAP Fd42 EN ROUTE 6 MIN extra", "x [TASK] CAP Fd42", "[TASK] CAP Fd9999" })
+    Expect(TaskMessage.TryParse(notTask, out _, out _, out _), false, $"Not a task: {notTask}");
+var (gridX, gridZ) = TaskMessage.GridCentre("Fd42", 80000, 80000);
+Near(gridX, -37500f, "Grid column centre");
+Near(gridZ, 26500f, "Grid row centre");
+Near(TaskMessage.GridCentre("Aa155", 80000, 80000).x, 75500f, "Three-digit grid column");
+Expect(TaskMessage.Eta(60000f, 250f) == 4, true, "ETA in minutes");
+Expect(TaskMessage.Eta(0f, 250f) == 1, true, "ETA is at least a minute");
+Expect(TaskMessage.Eta(60000f, 0f).HasValue, false, "No ETA for an airframe without a speed");
+Expect(TaskMessage.Eta(13000f, FlightRules.CruiseSpeed(1060f)) == 1, true, "VT-7 just after take-off: a minute, not nine");
+// Seen in play: a VT-7 with eight AGM-48s and four AAM-29s, listed as CAP while attacking a tank.
+Expect(FlightRules.MainRole(0.5f, 0.64f, 0f) == (0f, 0.64f, 0f), true, "An AGM counts against the ground only");
+Expect(FlightRules.MainRole(0f, 0f, 1f) == (0f, 0f, 1f), true, "An ARM counts against radars");
+var vt7 = new FlightFacts { Human = true, Armed = true, AnyAmmo = true, SurfaceRole = 8 * 0.64f * 50f, AirRole = 4 * 0.94f * 160f,
+    Target = TargetKind.Surface, TargetDistance = 2800f, WeaponRange = 8000f };
+Expect(FlightRules.LikelyTask(vt7) == FlightTask.Strike, true, "AGMs with self-defence missiles are a strike");
+Expect(FlightRules.Resolve(vt7).Task == FlightTask.Strike && !FlightRules.Resolve(vt7).Likely
+    && FlightRules.Resolve(vt7).Phase == FlightPhase.Active, true, "And an active one with a tank in range");
+Expect(FlightRules.LikelyTask(new FlightFacts { SurfaceRole = 240f, AirRole = 600f }) == FlightTask.Strike, true, "One nuclear bomb and four missiles");
+Expect(FlightRules.LikelyTask(new FlightFacts { SurfaceRole = 200f, AirRole = 1200f }) == FlightTask.Strike, true, "Four small bombs outweigh eight missiles");
+Expect(FlightRules.LikelyTask(new FlightFacts { SurfaceRole = 100f, AirRole = 1200f }) == FlightTask.Cap, true, "Two small bombs beside eight missiles do not");
+Expect(FlightRules.LikelyTask(new FlightFacts { RadarRole = 180f, AirRole = 1200f }) == FlightTask.Sead, true, "One anti-radar missile does");
+Expect(FlightRules.LikelyTask(new FlightFacts { AirRole = 1f }) == FlightTask.Cap, true, "Only air-to-air is CAP");
+Near(FlightRules.ScrollTo(20f, 800f, 2000f), 1f, "List: the first row stays at the top");
+Near(FlightRules.ScrollTo(1000f, 800f, 2000f), 0.5f, "List: a middle row is centred");
+Near(FlightRules.ScrollTo(1990f, 800f, 2000f), 0f, "List: the last row stays at the bottom");
+Near(FlightRules.ScrollTo(300f, 800f, 400f), 1f, "List: a short one does not scroll");
+Near(FlightRules.CruiseSpeed(480f), 100f, "UH-90 cruise");
+Near(FlightRules.SquareCentre(FlightRules.Square(-100f)), -5000f, "Guessed areas west of the origin");
+Near(FlightRules.SquareCentre(FlightRules.Square(12345f)), 15000f, "Guessed areas are square centres");
+Expect(FlightRules.AreaScore(20000f, 0f, 3f, false) < FlightRules.AreaScore(60000f, 0f, 3f, false), true, "The nearer area");
+Expect(FlightRules.AreaScore(40000f, 0f, 3f, false) < FlightRules.AreaScore(20000f, 170f, 3f, false), true, "Not one behind it");
+Expect(FlightRules.AreaScore(22000f, 0f, 3f, true) < FlightRules.AreaScore(20000f, 0f, 3f, false), true, "A guess does not flicker");
+
+var share = new ShareSchedule();
+Expect(share.Due("", 0f, 0f), false, "Nothing to share at first");
+Expect(share.Due("A", 3f, 1f), false, "A new state settles first");
+Expect(share.Due("A", 3f, 4f), true, "A settled state is sent");
+share.Sent("A", 4f);
+Expect(share.Due("A", 3f, 100f), false, "An unchanged state is never repeated");
+Expect(share.Due("B", 3f, 101f), false, "Flicker starts");
+Expect(share.Due("A", 3f, 102f), false, "Flicker back sends nothing");
+foreach (float at in new[] { 110f, 111f, 112f })
+{
+    Expect(share.Due("S" + at, 0f, at), true, "Within the limit");
+    share.Sent("S" + at, at);
+}
+Expect(share.Due("late", 0f, 120f), false, "Held at the limit");
+Expect(share.Due("late", 0f, 141f), true, "Sent once the window has passed");
+Expect(share.Due("", 0f, 141f), true, "Clearing a shared task is told too");
+
+if (failures > 0)
+{
+    Console.Error.WriteLine($"{failures} of {checks} checks failed.");
+    return 1;
+}
+Console.WriteLine($"PASS: {checks} checks.");
+return 0;

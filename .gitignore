@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+*.dll
+*.pdb
+release/
+
+# Your own game path
+TaskBoard/GameDir.local.targets
+
+# IDE / editor
+.vs/
+.idea/
+.claude/
+*.user

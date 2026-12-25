@@ -1,0 +1,78 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace TaskBoard;
+
+// SET TASK: a clear sheet over the full-screen map that takes the next click, then a menu of tasks at
+// that spot. Dragging still pans the map, because the game reads that from the mouse directly.
+internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
+{
+    private static readonly FlightTask[] Choices =
+    {
+        FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.Intercept, FlightTask.Cap,
+        FlightTask.Recon, FlightTask.Transport
+    };
+
+    private static TaskPicker _open;
+    private Button _template;
+    private GameObject _menu;
+
+    internal static bool IsOpen => _open != null;
+
+    internal static void Open(Button template)
+    {
+        DynamicMap map = SceneSingleton<DynamicMap>.i;
+        if (IsOpen || map == null || !DynamicMap.mapMaximized) return;
+        RectTransform sheet = Ui.Rect("Task Board Task Picker", map.mapBackground.transform);
+        Ui.Stretch(sheet);
+        // Its own canvas, above the map's icon layers, which have theirs.
+        var canvas = sheet.gameObject.AddComponent<Canvas>();
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = 30;
+        sheet.gameObject.AddComponent<GraphicRaycaster>();
+        sheet.gameObject.AddComponent<Image>().color = Color.clear;
+        _open = sheet.gameObject.AddComponent<TaskPicker>();
+        _open._template = template;
+    }
+
+    internal static void Close()
+    {
+        if (_open != null) Destroy(_open.gameObject);
+        _open = null;
+    }
+
+    public void OnPointerClick(PointerEventData click)
+    {
+        // The end of a pan, by the map's own 10 pixel rule, is not a click.
+        if ((click.position - click.pressPosition).sqrMagnitude >= 100f) return;
+        if (click.button != PointerEventData.InputButton.Left)
+        {
+            Finish();
+            return;
+        }
+        ShowMenu(click, SceneSingleton<DynamicMap>.i.GetCursorCoordinates());
+    }
+
+    private void ShowMenu(PointerEventData click, GlobalPosition position)
+    {
+        if (_menu != null) Destroy(_menu);
+        var choices = new List<(string, UnityAction)>();
+        foreach (FlightTask task in Choices)
+            choices.Add((FlightRules.Name(task), () =>
+            {
+                FlightBoard.SetOwnTask(task, position);
+                Finish();
+            }));
+        choices.Add(("CANCEL", Finish));
+        _menu = TaskMenu.Show((RectTransform)transform, click, _template, choices);
+    }
+
+    private static void Finish()
+    {
+        Close();
+        if (TaskScreen.Instance != null) TaskScreen.Instance.Refresh();
+    }
+}

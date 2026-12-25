@@ -1,0 +1,665 @@
+using System;
+using System.Collections.Generic;
+using NuclearOption.Networking;
+using UnityEngine;
+
+namespace TaskBoard;
+
+internal sealed class FlightEntry
+{
+    internal Aircraft Aircraft;
+    internal string Pilot, Airframe, Destination;
+    internal FlightIntent Intent;
+    internal GlobalPosition? Position;
+    internal bool Mine, Human, Shared;
+    internal bool Guessed;      // where to is a guess, though the task is not
+    internal bool Area;         // nothing says where to: only an area that would suit it
+    internal int? EtaMinutes;
+    internal Player Player;
+    internal bool AtBase;
+    internal bool Landed;       // on the ground after a flight, rather than before one
+    // Groups: who this one joined or escorts, and how deep that puts it in the list.
+    internal FlightEntry Leader;
+    internal bool Escort;
+    internal int Depth;
+    // An escort's destination is its leader; this is what it has selected on the side.
+    internal GlobalPosition? EscortTarget;
+    internal FlightTask EscortTargetTask;
+}
+
+// A task somebody chose: yours, or one a teammate shared. Teammates state their own phase.
+internal sealed class SetTask
+{
+    internal FlightTask Task;
+    internal GlobalPosition Position;
+    internal StationTracker Station = new();
+    internal Aircraft Aircraft;
+    internal FlightPhase? Declared;
+    // Enemies picked for this task so far, to know when they are all gone.
+    internal readonly HashSet<Unit> Targets = new();
+    internal bool TargetsDestroyed;
+
+    internal SetTask(FlightTask task, GlobalPosition position)
+    {
+        Task = task;
+        Position = position;
+    }
+
+    // Joined to somebody's mission, or escorting them: the task and the place are theirs, and follow them.
+    internal Player Leader;
+    internal readonly bool Escort;
+    internal bool LeaderFlew, HasPosition;
+
+    internal SetTask(Player leader, bool escort)
+    {
+        Leader = leader;
+        Escort = escort;
+        Task = escort ? FlightTask.Escort : FlightTask.None;
+    }
+}
+
+// Works out what each friendly aircraft is doing from what the game already sends every client:
+// selected targets, ammunition, gear and position. Only your own side is ever read, and a target is
+// placed where your side last knew it to be, so nothing is shown that the game would hide.
+internal static class FlightBoard
+{
+    private sealed class Memory
+    {
+        internal float AirborneSince = -1f, LastTarget;
+        internal float Air, Surface, Radar;     // ordnance at take-off
+        internal bool HadAir, HadSurface;
+        internal bool Flown;
+        internal (int X, int Z)? Area;
+        internal float HomewardSince = -1f;
+        internal TargetKind Attacked;           // the last target on the ground or at sea, where it was then known to be
+        internal GlobalPosition AttackedAt;
+        internal float AttackedTime;
+    }
+
+    internal static readonly List<FlightEntry> Entries = new();
+    internal static event Action Changed;
+
+    private static readonly Dictionary<Aircraft, Memory> Seen = new();
+    private static readonly List<Aircraft> Gone = new();
+    private static MissionManager _mission;
+    private static FactionHQ _side;
+    private static float _next;
+    private static bool _warned;
+
+    private static SetTask _own;
+    private static bool _landed;    // your last task ended with a landing, not by being cleared
+    private static readonly Dictionary<Player, SetTask> Shared = new();
+    private static readonly List<Player> Left = new();
+    internal static bool HasOwnTask => _own != null;
+
+    internal static void SetOwnTask(FlightTask task, GlobalPosition position)
+    {
+        _own = new SetTask(task, position);
+        _landed = false;
+        _next = 0f;
+    }
+
+    internal static void Follow(Player leader, bool escort)
+    {
+        _own = new SetTask(leader, escort);
+        _landed = false;
+        _next = 0f;
+    }
+
+    internal static bool IsFollowing(Player player) => _own != null && _own.Leader == player;
+
+    // Not somebody who is following you, directly or through others.
+    internal static bool CanFollow(Player player)
+    {
+        if (!GameManager.GetLocalPlayer<Player>(out var me)) return false;
+        for (int i = 0; i < 16 && player != null; i++)
+        {
+            if (player == me) return false;
+            player = Shared.TryGetValue(player, out SetTask task) ? task.Leader : null;
+        }
+        return true;
+    }
+
+    internal static void ClearOwnTask()
+    {
+        _own = null;
+        _landed = false;
+        _next = 0f;
+    }
+
+    internal static void SetShared(Player player, SetTask task)
+    {
+        if (task == null) Shared.Remove(player);
+        else Shared[player] = task;
+    }
+
+    internal static void Tick()
+    {
+        if (Time.unscaledTime < _next) return;
+        _next = Time.unscaledTime + 1f;
+        MissionManager mission = NetworkSceneSingleton<MissionManager>.i;
+        if (mission != _mission)
+        {
+            _mission = mission;
+            Seen.Clear();
+            Entries.Clear();
+            Shared.Clear();
+            _own = null;
+            _landed = false;
+            _side = null;
+            TaskSharing.Reset();
+        }
+        DynamicMap map = SceneSingleton<DynamicMap>.i;
+        if (!Plugin.TaskScreen.Value || mission == null || MissionManager.Runner == null
+            || map == null || map.HQ == null)
+        {
+            if (Entries.Count == 0) return;
+            Entries.Clear();
+            Changed?.Invoke();
+            return;
+        }
+        try
+        {
+            if (_side != map.HQ)
+            {
+                // Changing sides: the old side's plans stay with it.
+                _side = map.HQ;
+                Shared.Clear();
+                _own = null;
+                _landed = false;
+                TaskSharing.Reset();
+            }
+            Rebuild(map.HQ);
+            Changed?.Invoke();
+            TaskSharing.Tick(_own, _landed, Entries.Find(e => e.Mine));
+        }
+        catch (Exception e)
+        {
+            // Never let this take the rest of the HUD's frame with it.
+            if (!_warned) Plugin.Logger.LogWarning("Task screen: " + e);
+            _warned = true;
+        }
+    }
+
+    private static void Rebuild(FactionHQ hq)
+    {
+        Entries.Clear();
+        Followers.Clear();
+        AreaGuess.Collect(hq);
+        GameManager.GetLocalPlayer<Player>(out var me);
+        foreach (PersistentID id in hq.factionUnits)
+            if (UnitRegistry.TryGetUnit(id, out Unit unit) && unit is Aircraft aircraft
+                && !aircraft.disabled && aircraft.definition != null && aircraft.weaponManager != null)
+            {
+                bool mine = me != null && me.Aircraft == aircraft;
+                if (SetFor(aircraft, mine)?.Leader != null) Followers.Add(aircraft);
+                else Entries.Add(Read(aircraft, hq, mine, null));
+            }
+        ReadFollowers(hq, me);
+        Entries.Sort(Compare);
+        Group();
+
+        Gone.Clear();
+        foreach (Aircraft aircraft in Seen.Keys)
+            if (aircraft == null || aircraft.disabled) Gone.Add(aircraft);
+        foreach (Aircraft aircraft in Gone) Seen.Remove(aircraft);
+        Left.Clear();
+        foreach (Player player in Shared.Keys)
+            if (player == null || player.HQ != hq) Left.Add(player);
+        foreach (Player player in Left) Shared.Remove(player);
+    }
+
+    private static readonly List<Aircraft> Followers = new();
+    private static readonly List<FlightEntry> Ordered = new();
+
+    private static SetTask SetFor(Aircraft aircraft, bool mine)
+    {
+        if (mine) return _own;
+        return aircraft.Player != null && Shared.TryGetValue(aircraft.Player, out SetTask set) ? set : null;
+    }
+
+    private static void Drop(Aircraft aircraft, bool mine)
+    {
+        if (mine) _own = null;
+        else Shared.Remove(aircraft.Player);
+    }
+
+    // A follower is read after the one it follows, who may be following somebody in turn.
+    private static void ReadFollowers(FactionHQ hq, Player me)
+    {
+        while (Followers.Count > 0)
+        {
+            bool progress = false;
+            for (int i = Followers.Count - 1; i >= 0; i--)
+            {
+                Aircraft aircraft = Followers[i];
+                bool mine = me != null && me.Aircraft == aircraft;
+                Player leader = SetFor(aircraft, mine).Leader;
+                if (Followers.Exists(a => a.Player == leader)) continue;
+                Entries.Add(Read(aircraft, hq, mine, Entries.Find(e => e.Human && e.Player == leader)));
+                Followers.RemoveAt(i);
+                progress = true;
+            }
+            if (progress) continue;
+            // Following each other in a circle: nobody leads, so let one of them go.
+            Aircraft last = Followers[Followers.Count - 1];
+            bool own = me != null && me.Aircraft == last;
+            Followers.RemoveAt(Followers.Count - 1);
+            Drop(last, own);
+            Entries.Add(Read(last, hq, own, null));
+        }
+    }
+
+    // Followers go under their leader, and the group you are in goes first.
+    private static void Group()
+    {
+        Ordered.Clear();
+        FlightEntry mine = Entries.Find(e => e.Mine);
+        while (mine?.Leader != null) mine = mine.Leader;
+        if (mine != null) AddGroup(mine, 0);
+        foreach (FlightEntry entry in Entries)
+            if (entry.Leader == null && entry != mine) AddGroup(entry, 0);
+        Entries.Clear();
+        Entries.AddRange(Ordered);
+    }
+
+    private static void AddGroup(FlightEntry leader, int depth)
+    {
+        leader.Depth = depth;
+        Ordered.Add(leader);
+        foreach (FlightEntry entry in Entries)
+            if (entry.Leader == leader) AddGroup(entry, depth + 1);
+    }
+
+    private static int Compare(FlightEntry a, FlightEntry b)
+    {
+        if (a.Mine != b.Mine) return a.Mine ? -1 : 1;
+        if (a.Human != b.Human) return a.Human ? -1 : 1;
+        int byName = string.CompareOrdinal(a.Human ? a.Pilot : a.Airframe, b.Human ? b.Pilot : b.Airframe);
+        return byName != 0 ? byName : a.Aircraft.persistentID.GetHashCode().CompareTo(b.Aircraft.persistentID.GetHashCode());
+    }
+
+    private static FlightEntry Read(Aircraft aircraft, FactionHQ hq, bool mine, FlightEntry leader)
+    {
+        GlobalPosition here = aircraft.GlobalPosition();
+        Player player = aircraft.Player;
+        var entry = new FlightEntry
+        {
+            Aircraft = aircraft, Player = player, Mine = mine, Human = player != null,
+            Pilot = player != null ? player.GetDisplayName(PlayerNameContext.Other) : "AI",
+            Airframe = aircraft.definition.unitName
+        };
+        var facts = new FlightFacts { Human = entry.Human, OnGround = aircraft.radarAlt < 1f };
+        entry.AtBase = facts.OnGround && hq.AnyNearAirbase(aircraft.transform.position, out _);
+        SetTask set = SetFor(aircraft, mine);
+        entry.Shared = !mine && set != null;
+        Memory memory = Remember(aircraft);
+        Unit target = Target(aircraft, hq, PrefersAir(set, memory), out GlobalPosition targetPosition);
+        if (target != null)
+        {
+            facts.Target = Kind(target);
+            facts.TargetDistance = FastMath.Distance(here, targetPosition);
+        }
+        ReadWeapons(aircraft, target, memory, ref facts);
+        ReadAttack(memory, here, targetPosition, entry.AtBase, ref facts);
+
+        Airbase home = LandingQuery.TryGet(aircraft, out RunwayQuery query)
+            ? hq.GetNearestAirbase(aircraft.transform.position, query) : null;
+        bool objective = MissionPosition.TryGetClosestObjectivePosition(hq, here, out var closest);
+        facts.HasObjective = objective;
+        facts.ObjectiveDistance = closest.Distance;
+        ReadReturn(aircraft, home, target != null, memory, ref facts);
+        entry.Landed = facts.OnGround && memory.Flown;
+
+        if (set != null)
+        {
+            // By reference: a leader who has left the game still has to be let go of.
+            bool finished = set.Leader is not null && !Track(set, leader);
+            if (!finished) entry.Intent = SetIntent(set, aircraft, hq, here, facts, memory, entry.AtBase, leader, out finished);
+            if (finished)
+            {
+                Drop(aircraft, mine);
+                if (mine) _landed = facts.OnGround;
+                entry.Shared = false;
+                set = null;
+            }
+        }
+        if (set == null) entry.Intent = FlightRules.Resolve(facts);
+        if (set?.Leader != null)
+        {
+            entry.Leader = leader;
+            entry.Escort = set.Escort;
+        }
+
+        FlightTask task = entry.Intent.Task;
+        if (entry.Intent.Phase == FlightPhase.Rtb)
+        {
+            if (home != null) Aim(entry, home.center.GlobalPosition(), home.SavedAirbase.DisplayName);
+        }
+        else if (entry.Escort)
+        {
+            Aim(entry, set.Position, leader.Pilot);
+            if (target != null)
+            {
+                entry.EscortTarget = targetPosition;
+                entry.EscortTargetTask = FlightRules.TaskAgainst(facts.Target);
+            }
+        }
+        // Whatever a player has selected is where their line goes, whether or not it is what they came for.
+        else if (target != null && task != FlightTask.Transport && (entry.Human || !entry.Intent.Likely))
+            Aim(entry, targetPosition, target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName)
+                ? target.definition.bogeyName : target.definition.unitName);
+        else if (set != null)
+        {
+            if (set.Leader == null) Aim(entry, set.Position, Grid(set.Position));
+            else if (set.HasPosition) Aim(entry, set.Position, leader.Position.HasValue && !leader.Area ? leader.Destination : Grid(set.Position));
+        }
+        else if (task == FlightTask.Transport && !facts.OnGround
+            && TransportGuess.TryGuess(aircraft, hq, entry.Human, out GlobalPosition delivery, out string place))
+        {
+            entry.Guessed = true;
+            Aim(entry, delivery, place);
+        }
+        else if (objective && !entry.Human && !facts.OnGround && task != FlightTask.Transport)
+            Aim(entry, closest.Position, Grid(closest.Position));
+        else if (!facts.OnGround && FlightRules.IsAttack(task) && FlightRules.StillAttacking(facts))
+        {
+            entry.Guessed = true;
+            Aim(entry, memory.AttackedAt, Grid(memory.AttackedAt));
+        }
+        // Every aircraft in the air gets a line, if only a guess, unless it has the one to its leader.
+        if (!entry.Position.HasValue && !facts.OnGround && entry.Leader == null)
+        {
+            GlobalPosition area = AreaGuess.Guess(aircraft,
+                entry.Intent.Phase == FlightPhase.Rtb ? FlightTask.Rtb : task, ref memory.Area);
+            entry.Guessed = entry.Area = true;
+            string grid = Grid(area);
+            Aim(entry, area, grid.Length > 0 ? "around " + grid : "an area off the map");
+        }
+        entry.EtaMinutes = Eta(entry, here);
+        return entry;
+    }
+
+    // Live for every aircraft that is known to be going somewhere, at its airframe's cruise speed.
+    private static int? Eta(FlightEntry entry, GlobalPosition here)
+    {
+        if (!entry.Position.HasValue || entry.Area || entry.Intent.Phase is not (FlightPhase.EnRoute or FlightPhase.Rtb)) return null;
+        AircraftInfo info = entry.Aircraft.definition.aircraftInfo;
+        return info == null ? null : TaskMessage.Eta(Flat(entry.Position.Value - here).magnitude, FlightRules.CruiseSpeed(info.maxSpeed));
+    }
+
+    private static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
+
+    private static void Aim(FlightEntry entry, GlobalPosition position, string name)
+    {
+        entry.Position = position;
+        entry.Destination = name;
+    }
+
+    private static string Grid(GlobalPosition position) =>
+        SceneSingleton<DynamicMap>.i.gridLabels.GetGridPosition(position);
+
+    // Brings a follower's task up to date with its leader. False when there is nothing left to follow.
+    private static bool Track(SetTask set, FlightEntry leader)
+    {
+        if (leader == null || set.Leader == null || set.LeaderFlew && leader.AtBase)
+        {
+            // The leader is down. An escort is over; a mission can still be flown without them.
+            set.Leader = null;
+            return !set.Escort && set.HasPosition && set.Task is not (FlightTask.None or FlightTask.Escort);
+        }
+        set.LeaderFlew |= leader.Intent.Phase != FlightPhase.Ground;
+        if (set.Escort)
+        {
+            set.Position = leader.Aircraft.GlobalPosition();
+            return true;
+        }
+        if (leader.Intent.Phase == FlightPhase.Rtb) return true;
+        if (leader.Intent.Task != FlightTask.None) set.Task = leader.Intent.Task;
+        if (leader.Position.HasValue && !leader.Area)
+        {
+            if (set.HasPosition && Flat(leader.Position.Value - set.Position).magnitude > FlightRules.TargetArea)
+                set.Station.Redirect();
+            set.Position = leader.Position.Value;
+            set.HasPosition = true;
+        }
+        return true;
+    }
+
+    // Which of several selected targets says most about the task. Null when there is nothing to go by.
+    private static bool? PrefersAir(SetTask set, Memory memory)
+    {
+        if (set != null && set.Task is not (FlightTask.None or FlightTask.Escort))
+            return set.Task is FlightTask.Intercept or FlightTask.Cap;
+        return memory.HadAir || memory.HadSurface ? FlightRules.IsFighter(memory.Air, memory.Surface, memory.Radar) : null;
+    }
+
+    private static FlightIntent SetIntent(SetTask set, Aircraft aircraft, FactionHQ hq, GlobalPosition here,
+        in FlightFacts facts, Memory memory, bool atBase, FlightEntry leader, out bool finished)
+    {
+        if (set.Aircraft != aircraft)
+        {
+            set.Aircraft = aircraft;
+            set.Station = new StationTracker();
+            set.Declared = null;
+            if (set.TargetsDestroyed)
+            {
+                // Nothing left for the next aircraft to attack.
+                finished = true;
+                return default;
+            }
+        }
+        bool attack = FlightRules.IsAttack(set.Task);
+        bool engaged = attack && Engaged(set, aircraft, hq);
+        set.TargetsDestroyed = set.Targets.Count > 0 && !engaged && !AnyAlive(set.Targets);
+        bool joined = set.Leader != null && !set.Escort;
+        // Joined to somebody who has not said or shown where they are going: on the way until they do.
+        float distance = joined && !set.HasPosition ? float.MaxValue : Flat(here - set.Position).magnitude;
+        // Targets are spread around the point, and a wingman may have found some of their own.
+        if (attack && set.Task != FlightTask.Intercept && facts.LastTarget != TargetKind.None
+            && (joined || Flat(memory.AttackedAt - set.Position).magnitude <= FlightRules.TargetArea))
+            distance = Mathf.Min(distance, facts.LastTargetDistance);
+        FlightPhase phase = set.Station.Update(new StationFacts
+        {
+            Distance = distance,
+            Radius = FlightRules.StationRadius(set.Task, facts),
+            Attack = attack,
+            Engaged = engaged,
+            // A leader going home does not send home a wingman who still has weapons.
+            Over = set.TargetsDestroyed || joined && leader.Intent.Phase == FlightPhase.Rtb,
+            Following = set.Task == FlightTask.Escort,
+            Homeward = facts.HeadingHome,
+            // Following somebody, it is your own main weapons that count, not the ones their task needs.
+            Winchester = FlightRules.Winchester(facts) || !engaged
+                && FlightRules.Spent(set.Leader != null ? FlightRules.LikelyTask(facts) : set.Task, facts),
+            OnGround = facts.OnGround,
+            AtBase = atBase
+        }, Time.timeSinceLevelLoad);
+        finished = set.Station.Finished;
+        return new FlightIntent(set.Task, set.Declared ?? phase);
+    }
+
+    // Whether a live enemy belonging to this task is selected; every one that is gets remembered.
+    private static bool Engaged(SetTask set, Aircraft aircraft, FactionHQ hq)
+    {
+        bool engaged = false;
+        foreach (Unit unit in aircraft.weaponManager.GetTargetList())
+        {
+            if (unit == null || unit.disabled || unit.definition == null || unit.NetworkHQ == null || unit.NetworkHQ == hq
+                || !hq.TryGetKnownPosition(unit, out GlobalPosition position)) continue;
+            bool air = Kind(unit) == TargetKind.Air;
+            if (set.Task == FlightTask.Intercept ? !air
+                : air || Flat(position - set.Position).magnitude > FlightRules.TargetArea) continue;
+            set.Targets.Add(unit);
+            engaged = true;
+        }
+        return engaged;
+    }
+
+    private static bool AnyAlive(HashSet<Unit> units)
+    {
+        foreach (Unit unit in units)
+            if (unit != null && !unit.disabled) return true;
+        return false;
+    }
+
+    // The first selected enemy of the preferred sort your side has a position for, or else the first of any.
+    private static Unit Target(Aircraft aircraft, FactionHQ hq, bool? air, out GlobalPosition position)
+    {
+        Unit first = null;
+        position = default;
+        foreach (Unit unit in aircraft.weaponManager.GetTargetList())
+        {
+            if (unit == null || unit.disabled || unit.definition == null || unit.NetworkHQ == null || unit.NetworkHQ == hq
+                || !hq.TryGetKnownPosition(unit, out GlobalPosition known)) continue;
+            bool preferred = !air.HasValue || air.Value == (Kind(unit) == TargetKind.Air);
+            if (first != null && !preferred) continue;
+            first = unit;
+            position = known;
+            if (preferred) break;
+        }
+        return first;
+    }
+
+    private static TargetKind Kind(Unit unit)
+    {
+        if (unit is Aircraft || unit is Missile) return TargetKind.Air;
+        if (unit is Ship) return TargetKind.Ship;
+        TypeIdentity type = unit.definition.typeIdentity;
+        return type.radar > 0f && type.radar >= type.surface ? TargetKind.Radar : TargetKind.Surface;
+    }
+
+    private static Memory Remember(Aircraft aircraft)
+    {
+        if (!Seen.TryGetValue(aircraft, out Memory memory))
+            Seen[aircraft] = memory = new Memory { LastTarget = Time.timeSinceLevelLoad };
+        return memory;
+    }
+
+    private static void ReadWeapons(Aircraft aircraft, Unit target, Memory memory, ref FlightFacts facts)
+    {
+        if (facts.OnGround)
+        {
+            memory.Air = memory.Surface = memory.Radar = 0f;
+            memory.HadAir = memory.HadSurface = false;
+        }
+        float air = 0f, surface = 0f, radar = 0f;
+        bool airLeft = false, surfaceLeft = false;
+        bool ordnance = false, ordnanceLeft = false;
+        float gunAir = 0f, gunSurface = 0f;
+        foreach (WeaponStation station in aircraft.weaponStations)
+        {
+            WeaponInfo info = station.WeaponInfo;
+            if (info == null) continue;
+            bool loaded = station.Ammo > 0;
+            if (station.Cargo || info.cargo || info.mountedUnit || info.troops)
+            {
+                facts.CargoLoaded |= loaded;
+                continue;
+            }
+            RoleIdentity role = info.effectiveness;
+            if (info.jammer || info.sling || info.jato
+                || role.antiAir <= 0f && role.antiSurface <= 0f && role.antiRadar <= 0f) continue;
+            facts.Armed = true;
+            facts.AnyAmmo |= loaded;
+            if (loaded)
+            {
+                float range = info.targetRequirements.maxRange;
+                if (role.antiAir > 0f) facts.AirRange = Mathf.Max(facts.AirRange, range);
+                if (role.antiSurface > 0f) facts.SurfaceRange = Mathf.Max(facts.SurfaceRange, range);
+                if (role.antiRadar > 0f) facts.RadarRange = Mathf.Max(facts.RadarRange, range);
+            }
+            if (info.gun)
+            {
+                if (loaded) { gunAir += role.antiAir; gunSurface += role.antiSurface; }
+            }
+            else
+            {
+                ordnance = true;
+                ordnanceLeft |= loaded;
+                // Full capacity, not what is left: a spent station still says what the flight was for.
+                float weight = Mathf.Max(station.FullAmmo, station.Ammo) * Mathf.Max(1f, info.massPerRound);
+                var main = FlightRules.MainRole(role.antiAir, role.antiSurface, role.antiRadar);
+                air += main.Air * weight;
+                surface += main.Surface * weight;
+                radar += main.Radar * weight;
+                if (role.antiAir > Mathf.Max(role.antiSurface, role.antiRadar))
+                {
+                    memory.HadAir |= weight > 0f;
+                    airLeft |= loaded;
+                }
+                else
+                {
+                    memory.HadSurface |= weight > 0f;
+                    surfaceLeft |= loaded;
+                }
+            }
+            if (loaded && target != null && role.OpportunityAgainst(target.definition.typeIdentity) > 0f)
+                facts.WeaponRange = Mathf.Max(facts.WeaponRange, info.targetRequirements.maxRange);
+        }
+        facts.OrdnanceSpent = ordnance && !ordnanceLeft;
+        // Remembered, because jettisoned weapons leave no trace.
+        facts.AirRole = memory.Air = Mathf.Max(memory.Air, air);
+        facts.SurfaceRole = memory.Surface = Mathf.Max(memory.Surface, surface);
+        facts.RadarRole = memory.Radar = Mathf.Max(memory.Radar, radar);
+        facts.AirSpent = memory.HadAir && !airLeft;
+        facts.SurfaceSpent = memory.HadSurface && !surfaceLeft;
+        if (!memory.HadAir && !memory.HadSurface)
+        {
+            // Guns alone suit both; they count for whichever they are better at.
+            facts.AirRole = gunAir >= gunSurface ? gunAir : 0f;
+            facts.SurfaceRole = gunAir >= gunSurface ? 0f : gunSurface;
+        }
+    }
+
+    // Remembers what was attacked last, so that destroying or deselecting it does not move the task elsewhere.
+    private static void ReadAttack(Memory memory, GlobalPosition here, GlobalPosition target, bool atBase, ref FlightFacts facts)
+    {
+        float now = Time.timeSinceLevelLoad;
+        if (atBase) memory.Attacked = TargetKind.None;
+        else if (facts.Target is not (TargetKind.None or TargetKind.Air) && FlightRules.Committed(facts))
+        {
+            memory.Attacked = facts.Target;
+            memory.AttackedAt = target;
+            memory.AttackedTime = now;
+        }
+        if (memory.Attacked == TargetKind.None) return;
+        float distance = Flat(here - memory.AttackedAt).magnitude;
+        if (distance > FlightRules.NearTarget && now - memory.AttackedTime > 180f)
+        {
+            memory.Attacked = TargetKind.None;
+            return;
+        }
+        facts.LastTarget = memory.Attacked;
+        facts.LastTargetDistance = distance;
+    }
+
+    private static void ReadReturn(Aircraft aircraft, Airbase home, bool hasTarget, Memory memory, ref FlightFacts facts)
+    {
+        float now = Time.timeSinceLevelLoad;
+        if (facts.OnGround) memory.AirborneSince = memory.HomewardSince = -1f;
+        else if (memory.AirborneSince < 0f) memory.AirborneSince = now;
+        else if (now - memory.AirborneSince > 30f) memory.Flown = true;
+        if (hasTarget || facts.OnGround) memory.LastTarget = now;
+
+        // When this game is the host it runs the AI, so it knows this outright.
+        PilotBaseState state = aircraft.pilots != null && aircraft.pilots.Length > 0 && aircraft.pilots[0] != null
+            ? aircraft.pilots[0].currentState : null;
+        facts.Landing = state is AIPilotLandingState || state is AIPilotShortLandingState || state is AIHeloLandingState;
+        if (home == null || facts.OnGround || now - memory.AirborneSince < 60f) return;
+
+        Vector3 toHome = home.center.position - aircraft.transform.position;
+        toHome.y = 0f;
+        Vector3 forward = aircraft.transform.forward;
+        forward.y = 0f;
+        // Vertical landers often hover with the gear down, so for them it says nothing.
+        if (aircraft.gearDeployed && !hasTarget && toHome.magnitude < home.GetRadius() + 5000f
+            && aircraft.gearState == LandingGear.GearState.LockedExtended
+            && aircraft.GetAircraftParameters() is { verticalLanding: false })
+            facts.Landing = true;
+        // A turn that happens to sweep past the base is not going there.
+        if (hasTarget || Vector3.Dot(forward.normalized, toHome.normalized) <= 0.9f) memory.HomewardSince = -1f;
+        else if (memory.HomewardSince < 0f) memory.HomewardSince = now;
+        facts.HeadingHome = now - memory.LastTarget > 20f && memory.HomewardSince >= 0f && now - memory.HomewardSince >= 15f;
+    }
+}

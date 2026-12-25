@@ -1,0 +1,275 @@
+using System;
+
+namespace TaskBoard;
+
+internal enum FlightTask { None, Strike, Sead, AntiShip, Intercept, Cap, Recon, Transport, Rtb, Escort }
+internal enum FlightPhase { Ground, EnRoute, Active, Rtb }
+internal enum TargetKind { None, Air, Ship, Radar, Surface }
+
+// What a client can see of one aircraft. Nothing here needs the server to run the mod.
+internal struct FlightFacts
+{
+    public bool OnGround, Human;
+    public TargetKind Target;
+    public float TargetDistance, WeaponRange;
+    public bool CargoLoaded;
+    public bool Armed;              // carries any weapon, spent or not
+    public bool AnyAmmo;            // any weapon left, guns included
+    public bool OrdnanceSpent;      // carried more than guns, and all of that is gone
+    // What it took off with, by weight, each weapon under what it does best.
+    public float AirRole, SurfaceRole, RadarRole;
+    public bool SurfaceSpent, AirSpent;     // took off with that kind of ordnance, and it is all gone
+    public float AirRange, SurfaceRange, RadarRange;    // longest reach of what is still loaded
+    public bool Landing;            // known to be landing, or gear down at a friendly base
+    public bool HeadingHome;        // no target for a while and steadily pointed at the nearest usable base
+    public TargetKind LastTarget;   // the last thing on the ground or at sea it went for, once nothing is selected
+    public float LastTargetDistance;
+    public bool HasObjective;       // an AI without a target flies to the nearest mission objective
+    public float ObjectiveDistance;
+}
+
+internal readonly struct FlightIntent
+{
+    public readonly FlightTask Task;
+    public readonly FlightPhase Phase;
+    public readonly bool Likely;    // judged from the loadout, not from something the aircraft is doing
+
+    public FlightIntent(FlightTask task, FlightPhase phase, bool likely = false)
+    {
+        Task = task;
+        Phase = phase;
+        Likely = likely;
+    }
+}
+
+internal static class FlightRules
+{
+    internal const float ObjectiveRadius = 10000f;
+    // This close to what it was attacking, an aircraft with weapons left is still at it, whichever way it points.
+    internal const float NearTarget = 10000f;
+
+    internal static bool Winchester(in FlightFacts f) =>
+        f.Armed && !f.CargoLoaded && (!f.AnyAmmo || (f.OrdnanceSpent && f.Target == TargetKind.None));
+
+    internal static FlightIntent Resolve(in FlightFacts f)
+    {
+        if (f.OnGround) return new FlightIntent(LikelyTask(f), FlightPhase.Ground, true);
+        if (f.Landing || Winchester(f)) return new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb);
+        // The game's AI always delivers its cargo first; a player may do either.
+        if (f.CargoLoaded && (!f.Human || f.Target == TargetKind.None))
+            return new FlightIntent(FlightTask.Transport, FlightPhase.EnRoute);
+        bool committed = Committed(f);
+        // The main weapons are gone. A fight on the way home with what is left is still on the way home.
+        if (f.Human && !committed && Spent(LikelyTask(f), f)) return new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb, true);
+        if (committed)
+            return new FlightIntent(TaskAgainst(f.Target),
+                f.TargetDistance <= f.WeaponRange ? FlightPhase.Active : FlightPhase.EnRoute);
+        if (f.HasObjective && !f.Human)
+            return new FlightIntent(LikelyTask(f),
+                f.ObjectiveDistance <= ObjectiveRadius ? FlightPhase.Active : FlightPhase.EnRoute, true);
+        bool attacking = StillAttacking(f);
+        if (attacking && f.LastTargetDistance <= NearTarget)
+            return new FlightIntent(TaskAgainst(f.LastTarget), FlightPhase.Active, true);
+        if (f.HeadingHome) return new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb);
+        return new FlightIntent(attacking ? TaskAgainst(f.LastTarget) : LikelyTask(f), FlightPhase.EnRoute, true);
+    }
+
+    // Its last target is destroyed or no longer selected, and it has something left for the next one there.
+    internal static bool StillAttacking(in FlightFacts f) => f.LastTarget != TargetKind.None && !f.SurfaceSpent;
+
+    // The game's AI only selects what it is going for. A player's target counts when it suits the loadout
+    // they came with; anything else picked up on the way is secondary and does not change their task.
+    internal static bool Committed(in FlightFacts f)
+    {
+        if (f.Target == TargetKind.None) return false;
+        if (!f.Human) return true;
+        if (f.WeaponRange <= 0f) return false;
+        return LikelyTask(f) switch
+        {
+            FlightTask.Cap => f.Target == TargetKind.Air && !f.AirSpent,
+            FlightTask.Strike or FlightTask.Sead => f.Target != TargetKind.Air && !f.SurfaceSpent,
+            _ => f.TargetDistance <= f.WeaponRange     // no main weapons to go by, such as a transport
+        };
+    }
+
+    // Out of the weapons this task needs, whatever else is still aboard.
+    internal static bool Spent(FlightTask task, in FlightFacts f) => task switch
+    {
+        FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip => f.SurfaceSpent,
+        FlightTask.Intercept or FlightTask.Cap or FlightTask.Escort => f.AirSpent,
+        _ => false
+    };
+
+    internal static FlightTask TaskAgainst(TargetKind target) => target switch
+    {
+        TargetKind.Air => FlightTask.Intercept,
+        TargetKind.Ship => FlightTask.AntiShip,
+        TargetKind.Radar => FlightTask.Sead,
+        TargetKind.Surface => FlightTask.Strike,
+        _ => FlightTask.None
+    };
+
+    internal static FlightTask LikelyTask(in FlightFacts f)
+    {
+        if (f.CargoLoaded) return FlightTask.Transport;
+        if (f.AirRole <= 0f && f.SurfaceRole <= 0f && f.RadarRole <= 0f) return FlightTask.None;
+        if (IsFighter(f.AirRole, f.SurfaceRole, f.RadarRole)) return FlightTask.Cap;
+        return f.RadarRole > f.SurfaceRole ? FlightTask.Sead : FlightTask.Strike;
+    }
+
+    // Nobody carries bombs or ground missiles to fly CAP, while an attacker often has air-to-air missiles
+    // for self-defence. So it takes this many times more air-to-air, by weight, to be a fighter anyway:
+    // only a token ground load beside a full set of missiles.
+    internal const float GroundBias = 10f;
+
+    internal static bool IsFighter(float air, float surface, float radar) =>
+        air > 0f && air >= GroundBias * Math.Max(surface, radar);
+
+    // A weapon counts for what it does best. Most ground missiles can also hit aircraft, but are not
+    // brought for that.
+    internal static (float Air, float Surface, float Radar) MainRole(float air, float surface, float radar) =>
+        air > Math.Max(surface, radar) ? (air, 0f, 0f) : radar > surface ? (0f, 0f, radar) : (0f, surface, 0f);
+
+    // How badly an airbase wants engineers: the game's own formula, 0 when nothing is broken.
+    internal static float RepairNeed(float status, float distance) =>
+        (1f - status) * (1f - Math.Min(1f, Math.Max(0.01f, distance / 100000f)));
+
+    // How well a player's flight fits a destination, lower is better; none unless flying roughly at it.
+    // It is the distance, stretched by how far off the nose the place is: helicopters weave along valleys,
+    // so a near place somewhat to the side is likelier than a far one dead ahead. A place the mission
+    // wants this very cargo at comes before any other.
+    internal static float? HeadingScore(float distance, float degreesOff, float speed, bool wanted = false)
+    {
+        if (speed < 15f || degreesOff > (wanted ? 60f : 30f)) return null;
+        float turn = degreesOff / 45f;
+        return distance / 1000f * (1f + turn * turn) - (wanted ? 10000f : 0f);
+    }
+
+    // Guessed areas are squares this size, far too coarse to give any one unit away.
+    internal const float AreaSize = 10000f;
+    internal static int Square(float metres) => (int)Math.Floor(metres / AreaSize);
+    internal static float SquareCentre(int square) => (square + 0.5f) * AreaSize;
+
+    // How well an area suits, lower is better, and always an answer: near, ahead and with plenty in it.
+    internal static float AreaScore(float distance, float degreesOff, float weight, bool current)
+    {
+        float turn = degreesOff / 45f;
+        return (distance / 1000f + 5f) * (1f + turn * turn) / (1f + 0.1f * Math.Min(weight, 10f)) * (current ? 0.6f : 1f);
+    }
+
+    // Of the top speed in the game's encyclopedia, which is in km/h. The figure in the flight parameters
+    // is a placeholder for most aircraft.
+    internal static float CruiseSpeed(float topSpeedKmh) => topSpeedKmh / 3.6f * 0.75f;
+
+    // Scroll position (1 top, 0 bottom) that puts a row in the middle of a list, as far as the list goes.
+    internal static float ScrollTo(float rowMiddle, float view, float content) =>
+        content <= view ? 1f : 1f - Math.Min(1f, Math.Max(0f, (rowMiddle - view / 2f) / (content - view)));
+
+    internal const float MinimumAttackRadius = 5000f, TargetArea = 15000f;
+
+    internal static bool IsAttack(FlightTask task) =>
+        task is FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.Intercept;
+
+    // Attacks are on station within reach of the longest-ranged weapon left that suits them.
+    internal static float StationRadius(FlightTask task, in FlightFacts f) => task switch
+    {
+        FlightTask.Strike or FlightTask.AntiShip => Math.Max(MinimumAttackRadius, f.SurfaceRange),
+        FlightTask.Sead => Math.Max(MinimumAttackRadius, Math.Max(f.RadarRange, f.SurfaceRange)),
+        FlightTask.Intercept => Math.Max(MinimumAttackRadius, f.AirRange),
+        FlightTask.Cap => 20000f,
+        FlightTask.Transport => 3000f,
+        FlightTask.Escort => 10000f,
+        _ => 15000f
+    };
+
+    internal static string Name(FlightTask task) => task switch
+    {
+        FlightTask.Strike => "STRIKE",
+        FlightTask.Sead => "SEAD",
+        FlightTask.AntiShip => "ANTI-SHIP",
+        FlightTask.Intercept => "INTERCEPT",
+        FlightTask.Cap => "CAP",
+        FlightTask.Recon => "RECON",
+        FlightTask.Transport => "TRANSPORT",
+        FlightTask.Rtb => "RTB",
+        FlightTask.Escort => "ESCORT",
+        _ => "NO TASK"
+    };
+
+    internal static string Name(FlightPhase phase) => phase switch
+    {
+        FlightPhase.Ground => "ON GROUND",
+        FlightPhase.Active => "ACTIVE",
+        FlightPhase.Rtb => "RTB",
+        _ => "EN ROUTE"
+    };
+}
+
+// One moment of a task somebody set.
+internal struct StationFacts
+{
+    public float Distance;          // from the point that was clicked, or the last target there if that is nearer
+    public float Radius;            // on station within this: FlightRules.StationRadius
+    public bool Attack;             // ends with its targets rather than by leaving an area
+    public bool Engaged;            // attack: a live target of this task is selected
+    public bool Over;               // targets were selected, and none is left; or the leader is going home
+    public bool Following;          // an escort: the station moves, and falling behind is not leaving it
+    public bool Homeward;           // no target for a while and steadily pointed at the nearest usable base
+    public bool Winchester, OnGround, AtBase;
+}
+
+// A set task: en route, on station, then RTB once out of weapons, heading home, or gone from the station.
+// Landing at a base after that finishes it.
+internal sealed class StationTracker
+{
+    internal const float LeaveSeconds = 15f, LandedSeconds = 2f;
+    private bool _reached, _returning;
+    private float _outsideSince = -1f, _landedSince = -1f;
+
+    internal bool Flown { get; private set; }
+
+    // Sent somewhere else: on the way again.
+    internal void Redirect()
+    {
+        _reached = _returning = false;
+        _outsideSince = -1f;
+    }
+
+    internal bool Finished { get; private set; }
+
+    internal FlightPhase Update(in StationFacts f, float time)
+    {
+        if (f.OnGround)
+        {
+            _outsideSince = -1f;
+            if (!Flown || !f.AtBase) _landedSince = -1f;
+            else if (_landedSince < 0f) _landedSince = time;
+            else if (time - _landedSince >= LandedSeconds) Finished = true;
+            return FlightPhase.Ground;
+        }
+        _landedSince = -1f;
+        bool near = f.Attack && f.Distance <= FlightRules.NearTarget;
+        if (f.Winchester) _returning = true;
+        else if (f.Distance <= f.Radius)
+        {
+            _reached = true;
+            _outsideSince = -1f;
+            // Weapon range can cover most of the way home, so only being close by, or a new target, resumes an attack.
+            if (!f.Attack || f.Engaged || near) _returning = false;
+        }
+        else if (f.Following) _reached = _returning = false;
+        else if (_reached)
+        {
+            float leave = f.Radius * (f.Engaged ? 2f : 1.5f);
+            if (near) _returning = false;
+            if (near || f.Distance <= leave) _outsideSince = -1f;
+            else if (_outsideSince < 0f) _outsideSince = time;
+            else if (time - _outsideSince >= LeaveSeconds) _returning = true;
+        }
+        // Long-range weapons reach the target from most of the way home. Before getting there, pointing home
+        // means nothing unless the mission is over. Destroying one target is not leaving: there may be a next one.
+        if (f.Homeward && f.Distance > FlightRules.NearTarget && (_reached ? f.Attack : f.Over)) _returning = true;
+        Flown |= _returning || _reached || f.Over;
+        return _returning ? FlightPhase.Rtb : _reached ? FlightPhase.Active : FlightPhase.EnRoute;
+    }
+}

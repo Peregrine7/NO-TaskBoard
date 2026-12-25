@@ -1,0 +1,134 @@
+# Task Board
+
+**See what every friendly aircraft is up to, and where it is going.**
+
+Task Board is a mod for Nuclear Option that adds a **TASK** screen to the full-screen map. It lists your side's aircraft,
+players and AI, with their task, stage and approximate time to go, and draws a line on the map to where each one is headed.
+You can also set your own task, share it with your team, and join or escort other players.
+
+Only you need it installed: the server and other players do not.
+
+<!-- IMAGE 1: docs/images/overview.png -->
+
+## Features
+
+### The TASK screen
+
+Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
+
+- **Pilot and airframe.**
+- **Task:** STRIKE, SEAD, ANTI-SHIP, INTERCEPT, CAP, RECON, TRANSPORT, ESCORT or RTB.
+- **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
+- **Destination:** the target, airbase or grid square it is heading for.
+
+Click an aircraft in the list to centre the map on it. While you are dead or spectating, the camera follows it too. Click a
+friendly aircraft on the map and the list scrolls to it and highlights it.
+
+<!-- IMAGE 2: docs/images/task-list.png -->
+
+### Lines on the map and minimap
+
+**SHOW LINES** draws each aircraft's route on both maps. It is on by default and remembers your choice.
+
+| Task | Line |
+|---|---|
+| Strike, anti-ship | Red |
+| Intercept | Orange-red |
+| SEAD | Orange |
+| CAP | Yellow |
+| Transport | Blue |
+| Recon | Lilac |
+| Escort | Pink |
+| RTB | Green, to the nearest airbase that aircraft can land at |
+
+Guesses are drawn fainter than known destinations. The faintest lines, with no icon, only point to a likely area.
+
+<!-- IMAGE 3: docs/images/lines.gif -->
+
+### Set your own task
+
+Press **SET TASK**, click the map and choose. Your stage then updates by itself: en route, active, and RTB once you run out
+of weapons, head home or leave the area. Landing at a base ends the task, and **CLEAR** drops it at any time.
+
+<!-- IMAGE 4: docs/images/set-task.gif -->
+
+### Join or escort another player
+
+Right-click a player in the list and choose **JOIN MISSION** to take on their task, or **ESCORT** to follow them. Groups are
+listed together under their leader.
+
+<!-- IMAGE 5: docs/images/join-escort.gif -->
+
+### Share with your team
+
+**SHARE TASK** is off by default. When it is on, your task and its stage are posted to **team chat under your name**, such as
+`[TASK] CAP Fd42 EN ROUTE 6 MIN`, at most three times in 30 seconds. Teammates with Task Board see it on their TASK screen,
+and everyone else on your team can read it in chat.
+
+<!-- IMAGE 6: docs/images/share-task.png -->
+
+## How it knows
+
+Most tasks are **worked out, not reported**. Task Board looks at each aircraft's selected targets, weapons, cargo and
+position, so it is sometimes wrong. **(likely)** and **probably** mark a guess.
+
+- It takes more than a token load of ground weapons to count as an attacker, even alongside air-to-air missiles.
+- After a target is destroyed or deselected, a strike stays where that target was until the aircraft leaves.
+- Tasks that teammates share are marked **(shared)** and use the stage they report.
+
+It only reads **your own side's** aircraft. Enemy targets are placed where your side last knew them to be, so it does not
+reveal anything the game hides from you.
+
+## Install
+
+Needs [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) and was built for Nuclear Option 0.35.
+
+There is no packaged release yet, so for now [build it](#build-and-test). Then, with the game closed, put `TaskBoard.dll`,
+`LICENSE` and `THIRD-PARTY-NOTICES.md` in `BepInEx/plugins/TaskBoard/`.
+
+It works on its own, and is meant to work alongside [UI Plus](https://github.com/deworadityapanji-ai/UIPlus).
+
+## Settings
+
+In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with the mod:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
+| `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
+| `ShareTask` | `false` | Shares your task in team chat. Same as the SHARE TASK button. |
+
+## Build and test
+
+You need the .NET SDK (8 or later) and the game. If the game is not in the default Steam folder, create
+`TaskBoard/GameDir.local.targets`:
+
+```xml
+<Project>
+    <PropertyGroup>
+        <GameDir>D:\SteamLibrary\steamapps\common\Nuclear Option</GameDir>
+    </PropertyGroup>
+</Project>
+```
+
+Then:
+
+```
+dotnet build TaskBoard/TaskBoard.csproj -c Release
+dotnet run --project tests/TaskBoard.Tests
+```
+
+The DLL ends up in `TaskBoard/bin/Release/netstandard2.1/`.
+
+## Credits
+
+Task Board began as an addition to [UI Plus](https://github.com/deworadityapanji-ai/UIPlus) by **deworadityapanji-ai**, and
+still uses its small interface helpers and build setup. UI Plus itself descends from
+[ChaseCamPlus by CarloApri](https://github.com/CarloApri/NO-ChaseCamPlus). See
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for details.
+
+Written with the help of Claude, an AI assistant.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
