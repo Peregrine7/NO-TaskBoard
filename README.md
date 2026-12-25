@@ -19,6 +19,8 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
 - **Pilot and airframe.**
 - **Task:** STRIKE, SEAD, ANTI-SHIP, INTERCEPT, CAP, RECON, TRANSPORT, ESCORT or RTB. A transport
   carrying Q-4D drones shows DRONE STRIKE or DRONE CAP, depending on how the drones are armed.
+  MSL DEF is missile defence: an aircraft whose only weapon is an anti-missile laser. AWACS is one
+  carrying a surveillance radar.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
 - **Destination:** the target, airbase or grid square it is heading for.
 
@@ -33,17 +35,16 @@ friendly aircraft on the map and the list scrolls to it and highlights it.
 
 | Task | Line |
 |---|---|
-| Strike, anti-ship, drone strike | Red |
-| Intercept | Orange-red |
-| SEAD | Orange |
-| CAP, drone CAP | Yellow |
+| Strike, SEAD, anti-ship, drone strike | Red |
+| Intercept, CAP, drone CAP | Orange |
+| AWACS, missile defence | Yellow |
 | Transport | Blue |
 | Recon | Lilac |
 | Escort | Pink |
 | RTB | Green, to the nearest airbase that aircraft can land at |
 
 Guesses are drawn fainter than known destinations. The faintest lines, with no icon, are only a guess at a likely
-area or, for attackers, the nearest known enemy group or objective.
+area or, for attackers, the nearest known enemy group on the ground or objective.
 
 ![Task lines on the minimap in flight, with an escort line to the helicopter being escorted](docs/images/lines-minimap.webp)
 

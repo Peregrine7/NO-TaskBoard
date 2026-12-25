@@ -7,7 +7,7 @@ namespace TaskBoard;
 // Roughly where an aircraft is off to when nothing says so. An attacker is probably after the nearest enemy
 // group on the ground, or an objective; anything else gets an area of the map that suits its task, near and
 // ahead of it. Built only from enemies your side has already found, where it last knew them to be,
-// objectives the mission shows you and your own airbases.
+// objectives the mission shows you, and airbases.
 internal static class AreaGuess
 {
     private const float ObjectiveWeight = 5f;
@@ -32,6 +32,16 @@ internal static class AreaGuess
         }
         foreach (Airbase airbase in hq.GetAirbases())
             if (airbase != null && airbase.center != null) Add(Friendly, airbase.center.GlobalPosition(), 1f);
+        AddObjectives(hq);
+        if (Groups.Count > 0) return;
+        // No enemy found on the ground and no objective: their airbases are the best guess.
+        foreach (Airbase airbase in FactionRegistry.airbaseLookup.Values)
+            if (airbase != null && airbase.center != null && !airbase.AttachedAirbase
+                && airbase.CurrentHQ != null && airbase.CurrentHQ != hq) AddToGroup(airbase.center.GlobalPosition());
+    }
+
+    private static void AddObjectives(FactionHQ hq)
+    {
         if (!MissionPosition.TryGetActiveObjectives(hq, out List<Objective> objectives) || objectives == null) return;
         foreach (Objective objective in objectives)
         {
@@ -68,7 +78,8 @@ internal static class AreaGuess
         forward.y = 0f;
         (int X, int Z)? best = null;
         float bestScore = float.MaxValue;
-        if (Groups.Count > 0 && task is (FlightTask.Strike or FlightTask.Sead or FlightTask.DroneStrike))
+        bool strike = task is FlightTask.Strike or FlightTask.Sead or FlightTask.DroneStrike;
+        if (strike && Groups.Count > 0)
         {
             GlobalPosition middle = default;
             foreach (var group in Groups)
@@ -88,9 +99,10 @@ internal static class AreaGuess
         }
         Dictionary<(int X, int Z), float> areas = task switch
         {
-            FlightTask.Transport or FlightTask.Rtb => Friendly,
+            FlightTask.Transport or FlightTask.Rtb or FlightTask.MissileDefence or FlightTask.Awacs => Friendly,
             FlightTask.Cap or FlightTask.DroneCap or FlightTask.Intercept or FlightTask.Escort when Air.Count > 0 => Air,
-            _ => Surface.Count > 0 ? Surface : Air
+            // Ships, for a strike with nothing on the ground to go for; never aircraft.
+            _ => strike || Surface.Count > 0 ? Surface : Air
         };
         foreach (var area in areas)
         {

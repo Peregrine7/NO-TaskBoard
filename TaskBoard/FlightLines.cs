@@ -46,14 +46,13 @@ internal sealed class FlightLines : MonoBehaviour
         _recon = sprites.Field("reconObjective").GetValue<Sprite>();
     }
 
-    // Reds and oranges attack, yellow guards, cool colours are the safe ones.
+    // Red attacks the ground or ships, orange fights aircraft, yellow supports those who do.
     internal static Color Colour(FlightTask task) => task switch
     {
-        FlightTask.Strike or FlightTask.AntiShip or FlightTask.DroneStrike => new Color(1f, 0.45f, 0.35f),
-        FlightTask.Sead => new Color(1f, 0.65f, 0.2f),
+        FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.DroneStrike => new Color(1f, 0.4f, 0.33f),
+        FlightTask.Intercept or FlightTask.Cap or FlightTask.DroneCap => new Color(1f, 0.62f, 0.15f),
+        FlightTask.MissileDefence or FlightTask.Awacs => new Color(1f, 0.92f, 0.25f),
         FlightTask.Escort => new Color(1f, 0.5f, 0.75f),
-        FlightTask.Intercept => new Color(1f, 0.35f, 0.1f),
-        FlightTask.Cap or FlightTask.DroneCap => new Color(1f, 0.92f, 0.25f),
         FlightTask.Recon => new Color(0.8f, 0.7f, 1f),
         FlightTask.Transport => new Color(0.4f, 0.6f, 1f),
         FlightTask.Rtb => new Color(0.5f, 1f, 0.55f),

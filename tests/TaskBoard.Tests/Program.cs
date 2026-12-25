@@ -91,6 +91,25 @@ Task(new FlightFacts { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, fa
 Expect(FlightRules.ForWingman(FlightTask.DroneStrike) == FlightTask.Strike && FlightRules.ForWingman(FlightTask.DroneCap) == FlightTask.Cap
     && FlightRules.ForWingman(FlightTask.Sead) == FlightTask.Sead, true, "Joining a drone carrier");
 
+// Seen in play: a C-75 with only its anti-missile laser, listed as CAP.
+Expect(FlightRules.IsDefence(false, 0.01f, 0f, 0f, 0.2f), true, "The C-75 and EW-25 laser is defence");
+Expect(FlightRules.IsDefence(false, 0.93f, 0f, 0f, 0.56f), false, "A missile that can also hit missiles is a weapon");
+Expect(FlightRules.IsDefence(false, 0f, 0.48f, 0f, 0f), false, "So is a bomb");
+var guard = new FlightFacts { Human = true, Defence = true };
+Task(guard, FlightTask.MissileDefence, FlightPhase.EnRoute, true, "Only the laser aboard");
+Task(guard with { OnGround = true }, FlightTask.MissileDefence, FlightPhase.Ground, true, "Only the laser, still parked");
+Task(guard with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Strike, FlightPhase.EnRoute, true, "Bombs come before the laser");
+Task(guard with { CargoLoaded = true }, FlightTask.Transport, FlightPhase.EnRoute, false, "So does cargo");
+Task(guard with { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "The laser on its way home");
+var radarPlane = guard with { RadarFitted = true };
+Task(radarPlane, FlightTask.Awacs, FlightPhase.EnRoute, true, "The radar comes before the laser");
+Task(radarPlane with { AirRole = 5f, Armed = true, AnyAmmo = true }, FlightTask.Awacs, FlightPhase.EnRoute, true, "AWACS with self-defence missiles");
+Task(radarPlane with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Strike, FlightPhase.EnRoute, true, "Bombs come before the radar");
+Task(radarPlane with { RadarRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Sead, FlightPhase.EnRoute, true, "So do anti-radar missiles");
+Task(radarPlane with { CargoLoaded = true }, FlightTask.Transport, FlightPhase.EnRoute, false, "And cargo");
+Expect(FlightRules.ForWingman(FlightTask.Awacs) == FlightTask.Cap, true, "Joining an AWACS");
+Expect(FlightRules.IsDefence(true, 0.79f, 0.35f, 0f, 0.8f), false, "And any gun");
+
 // Where transports are probably going.
 Near(FlightRules.RepairNeed(1f, 20000f), 0f, "An intact airbase needs no engineers");
 Expect(FlightRules.RepairNeed(0f, 20000f) > FlightRules.RepairNeed(0.5f, 20000f), true, "A bare field needs them most");

@@ -67,7 +67,7 @@ internal static class FlightBoard
     {
         internal float AirborneSince = -1f, LastTarget;
         internal float Air, Surface, Radar;     // ordnance at take-off
-        internal bool HadAir, HadSurface;
+        internal bool HadAir, HadSurface, HadCargo;
         internal bool Flown;
         internal (int X, int Z)? Area;
         internal float HomewardSince = -1f;
@@ -540,11 +540,11 @@ internal static class FlightBoard
         if (facts.OnGround)
         {
             memory.Air = memory.Surface = memory.Radar = 0f;
-            memory.HadAir = memory.HadSurface = false;
+            memory.HadAir = memory.HadSurface = memory.HadCargo = false;
         }
         float air = 0f, surface = 0f, radar = 0f;
         bool airLeft = false, surfaceLeft = false;
-        bool ordnance = false, ordnanceLeft = false;
+        bool ordnance = false, ordnanceLeft = false, laser = false, jammer = false;
         float gunAir = 0f, gunSurface = 0f;
         foreach (WeaponStation station in aircraft.weaponStations)
         {
@@ -554,12 +554,19 @@ internal static class FlightBoard
             if (station.Cargo || info.cargo || info.mountedUnit || info.troops)
             {
                 facts.CargoLoaded |= loaded;
+                memory.HadCargo |= loaded;
                 if (loaded && info.mountedUnit) facts.Drones = FlightRules.DroneTask(info.weaponName, facts.Drones);
                 continue;
             }
             RoleIdentity role = info.effectiveness;
+            jammer |= info.jammer;
             if (info.jammer || info.sling || info.jato
                 || role.antiAir <= 0f && role.antiSurface <= 0f && role.antiRadar <= 0f) continue;
+            if (FlightRules.IsDefence(info.gun, role.antiAir, role.antiSurface, role.antiRadar, role.antiMissile))
+            {
+                laser = true;
+                continue;
+            }
             facts.Armed = true;
             facts.AnyAmmo |= loaded;
             if (loaded)
@@ -598,6 +605,10 @@ internal static class FlightBoard
                 facts.WeaponRange = Mathf.Max(facts.WeaponRange, info.targetRequirements.maxRange);
         }
         facts.OrdnanceSpent = ordnance && !ordnanceLeft;
+        foreach (HardpointSet set in aircraft.weaponManager.hardpointSets)
+            facts.RadarFitted |= set?.mount.WeaponMount is { } fitted && fitted != null && fitted.radar;
+        // A transport is not on defence once it has delivered.
+        facts.Defence = laser && !jammer && !memory.HadCargo;
         // Remembered, because jettisoned weapons leave no trace.
         facts.AirRole = memory.Air = Mathf.Max(memory.Air, air);
         facts.SurfaceRole = memory.Surface = Mathf.Max(memory.Surface, surface);

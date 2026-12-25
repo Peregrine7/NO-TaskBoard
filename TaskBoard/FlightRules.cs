@@ -2,7 +2,7 @@ using System;
 
 namespace TaskBoard;
 
-internal enum FlightTask { None, Strike, Sead, AntiShip, Intercept, Cap, Recon, Transport, Rtb, Escort, DroneStrike, DroneCap }
+internal enum FlightTask { None, Strike, Sead, AntiShip, Intercept, Cap, Recon, Transport, Rtb, Escort, DroneStrike, DroneCap, MissileDefence, Awacs }
 internal enum FlightPhase { Ground, EnRoute, Active, Rtb }
 internal enum TargetKind { None, Air, Ship, Radar, Surface }
 
@@ -14,6 +14,8 @@ internal struct FlightFacts
     public float TargetDistance, WeaponRange;
     public bool CargoLoaded;
     public FlightTask Drones;       // what the drones aboard are for, or none
+    public bool RadarFitted;        // brought a surveillance radar
+    public bool Defence;            // brought an anti-missile laser, and neither cargo nor a jammer
     public bool Armed;              // carries any weapon, spent or not
     public bool AnyAmmo;            // any weapon left, guns included
     public bool OrdnanceSpent;      // carried more than guns, and all of that is gone
@@ -54,11 +56,11 @@ internal static class FlightRules
 
     internal static bool IsDrones(FlightTask task) => task is FlightTask.DroneStrike or FlightTask.DroneCap;
 
-    // What somebody joining this task flies: they bring no drones of their own.
+    // What somebody joining this task flies: they bring no drones, laser or radar of their own.
     internal static FlightTask ForWingman(FlightTask task) => task switch
     {
         FlightTask.DroneStrike => FlightTask.Strike,
-        FlightTask.DroneCap => FlightTask.Cap,
+        FlightTask.DroneCap or FlightTask.MissileDefence or FlightTask.Awacs => FlightTask.Cap,
         _ => task
     };
 
@@ -138,7 +140,10 @@ internal static class FlightRules
     {
         if (f.Drones != FlightTask.None) return f.Drones;
         if (f.CargoLoaded) return FlightTask.Transport;
-        if (f.AirRole <= 0f && f.SurfaceRole <= 0f && f.RadarRole <= 0f) return FlightTask.None;
+        // Air-to-air missiles beside the radar are for its own protection.
+        if (f.RadarFitted && f.SurfaceRole <= 0f && f.RadarRole <= 0f) return FlightTask.Awacs;
+        if (f.AirRole <= 0f && f.SurfaceRole <= 0f && f.RadarRole <= 0f)
+            return f.Defence ? FlightTask.MissileDefence : FlightTask.None;
         if (IsFighter(f.AirRole, f.SurfaceRole, f.RadarRole)) return FlightTask.Cap;
         return f.RadarRole > f.SurfaceRole ? FlightTask.Sead : FlightTask.Strike;
     }
@@ -155,6 +160,10 @@ internal static class FlightRules
     // brought for that.
     internal static (float Air, float Surface, float Radar) MainRole(float air, float surface, float radar) =>
         air > Math.Max(surface, radar) ? (air, 0f, 0f) : radar > surface ? (0f, 0f, radar) : (0f, surface, 0f);
+
+    // For shooting down missiles, such as the C-75's laser. It is no weapon to fight with.
+    internal static bool IsDefence(bool gun, float air, float surface, float radar, float missile) =>
+        !gun && missile > Math.Max(air, Math.Max(surface, radar));
 
     // How badly an airbase wants engineers: the game's own formula, 0 when nothing is broken.
     internal static float RepairNeed(float status, float distance) =>
@@ -237,6 +246,8 @@ internal static class FlightRules
         FlightTask.Escort => "ESCORT",
         FlightTask.DroneStrike => "DRONE STRIKE",
         FlightTask.DroneCap => "DRONE CAP",
+        FlightTask.MissileDefence => "MSL DEF",
+        FlightTask.Awacs => "AWACS",
         _ => "NO TASK"
     };
 
