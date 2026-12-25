@@ -62,6 +62,8 @@ listed together under their leader.
 
 ![Right-clicking a player on the TASK screen to join their mission or escort them](docs/images/join-escort.png)
 
+![An escort listed under the transport it is following](docs/images/escort-group.png)
+
 ### Share with your team
 
 **SHARE TASK** is on by default and remembers your choice. With it on, setting a task does two things:
