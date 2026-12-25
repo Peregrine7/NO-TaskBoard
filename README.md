@@ -45,7 +45,7 @@ friendly aircraft on the map and the list scrolls to it and highlights it.
 Guesses are drawn fainter than known destinations. The faintest lines, with no icon, are only a guess at a likely
 area or, for attackers, the nearest known enemy group or objective.
 
-![Task lines on the minimap in flight, with an escort line to the helicopter being escorted](docs/images/lines-minimap.gif)
+![Task lines on the minimap in flight, with an escort line to the helicopter being escorted](docs/images/lines-minimap.webp)
 
 <!-- IMAGE 3: docs/images/lines.gif -->
 
@@ -66,7 +66,7 @@ listed together under their leader.
 
 ![An escort listed under the transport it is following](docs/images/escort-group.png)
 
-![Selecting a transport on the map, then right-clicking it in the list to escort it](docs/images/escort.gif)
+![Selecting a transport on the map, then right-clicking it in the list to escort it](docs/images/escort.webp)
 
 ### Share with your team
 
