@@ -4,13 +4,16 @@ using UnityEngine;
 
 namespace TaskBoard;
 
-// Roughly where an aircraft is off to when nothing says so: an area of the map that suits its task, near
-// and ahead of it. Areas are whole map squares, never a unit, and are built only from enemies your side
-// has already found, objectives the mission shows you and your own airbases.
+// Roughly where an aircraft is off to when nothing says so. An attacker is probably after the nearest enemy
+// group on the ground, or an objective; anything else gets an area of the map that suits its task, near and
+// ahead of it. Built only from enemies your side has already found, where it last knew them to be,
+// objectives the mission shows you and your own airbases.
 internal static class AreaGuess
 {
     private const float ObjectiveWeight = 5f;
     private static readonly Dictionary<(int X, int Z), float> Air = new(), Surface = new(), Friendly = new();
+    // Enemies on the ground close together, and the middle of them.
+    private static readonly Dictionary<(int X, int Z), (Vector3 Sum, int Count)> Groups = new();
 
     // Once for all aircraft, before any is read.
     internal static void Collect(FactionHQ hq)
@@ -18,12 +21,14 @@ internal static class AreaGuess
         Air.Clear();
         Surface.Clear();
         Friendly.Clear();
+        Groups.Clear();
         foreach (PersistentID id in hq.trackingDatabase.Keys)
         {
             if (!UnitRegistry.TryGetUnit(id, out Unit unit) || unit == null || unit.disabled || unit.definition == null
                 || unit is Missile || unit is PilotDismounted || unit.NetworkHQ == null || unit.NetworkHQ == hq
                 || !hq.TryGetKnownPosition(unit, out GlobalPosition position)) continue;
             Add(unit is Aircraft ? Air : Surface, position, 1f);
+            if (unit is GroundVehicle or Building) AddToGroup(position);
         }
         foreach (Airbase airbase in hq.GetAirbases())
             if (airbase != null && airbase.center != null) Add(Friendly, airbase.center.GlobalPosition(), 1f);
@@ -36,6 +41,7 @@ internal static class AreaGuess
                 Add(Air, target.Position, ObjectiveWeight);
                 Add(Surface, target.Position, ObjectiveWeight);
                 Add(Friendly, target.Position, ObjectiveWeight);
+                AddToGroup(target.Position);
             }
         }
     }
@@ -47,20 +53,45 @@ internal static class AreaGuess
         areas[square] = before + weight;
     }
 
-    // `last` keeps an aircraft's guess from jumping between two areas that suit it equally well.
+    private static void AddToGroup(GlobalPosition position)
+    {
+        var square = (FlightRules.GroupSquare(position.x), FlightRules.GroupSquare(position.z));
+        Groups.TryGetValue(square, out var before);
+        Groups[square] = (before.Sum + new Vector3(position.x, 0f, position.z), before.Count + 1);
+    }
+
+    // `last` keeps an aircraft's guess from jumping between two places that suit it equally well.
     internal static GlobalPosition Guess(Aircraft aircraft, FlightTask task, ref (int X, int Z)? last)
     {
         GlobalPosition here = aircraft.GlobalPosition();
         Vector3 forward = aircraft.transform.forward;
         forward.y = 0f;
+        (int X, int Z)? best = null;
+        float bestScore = float.MaxValue;
+        if (Groups.Count > 0 && task is (FlightTask.Strike or FlightTask.Sead or FlightTask.DroneStrike))
+        {
+            GlobalPosition middle = default;
+            foreach (var group in Groups)
+            {
+                Vector3 at = group.Value.Sum / group.Value.Count;
+                var place = new GlobalPosition(at.x, 0f, at.z);
+                Vector3 to = place - here;
+                to.y = 0f;
+                float score = FlightRules.GroupScore(to.magnitude, Vector3.Angle(forward, to), last == group.Key);
+                if (score >= bestScore) continue;
+                bestScore = score;
+                best = group.Key;
+                middle = place;
+            }
+            last = best;
+            return middle;
+        }
         Dictionary<(int X, int Z), float> areas = task switch
         {
             FlightTask.Transport or FlightTask.Rtb => Friendly,
             FlightTask.Cap or FlightTask.DroneCap or FlightTask.Intercept or FlightTask.Escort when Air.Count > 0 => Air,
             _ => Surface.Count > 0 ? Surface : Air
         };
-        (int X, int Z)? best = null;
-        float bestScore = float.MaxValue;
         foreach (var area in areas)
         {
             Vector3 to = Centre(area.Key) - here;
@@ -77,7 +108,10 @@ internal static class AreaGuess
             GlobalPosition ahead = here + forward.normalized * 20000f;
             best = (FlightRules.Square(ahead.x), FlightRules.Square(ahead.z));
         }
-        return Centre(best.Value);
+        GlobalPosition centre = Centre(best.Value);
+        // Off the middle of the square, so that it is not written over another guess there.
+        return task is FlightTask.Cap or FlightTask.DroneCap
+            ? new GlobalPosition(centre.x, 0f, centre.z + FlightRules.CapOffset) : centre;
     }
 
     private static GlobalPosition Centre((int X, int Z) square) =>

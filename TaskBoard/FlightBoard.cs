@@ -94,12 +94,14 @@ internal static class FlightBoard
     internal static void SetOwnTask(FlightTask task, GlobalPosition position)
     {
         _own = new SetTask(task, position);
+        TaskSharing.Announce(_own);
         _next = 0f;
     }
 
     internal static void Follow(Player leader, bool escort)
     {
         _own = new SetTask(leader, escort);
+        TaskSharing.Announce(_own);
         _next = 0f;
     }
 
@@ -163,6 +165,10 @@ internal static class FlightBoard
                 _own = null;
                 TaskSharing.Reset();
             }
+            // Your task ends with the aircraft it was flown in. One set before you had any waits for the first.
+            // Ejecting counts too, even while the empty aircraft flies on.
+            if (_own?.Aircraft is { } flown && (flown == null || flown.disabled
+                || GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != flown)) _own = null;
             Rebuild(map.HQ);
             Changed?.Invoke();
             TaskSharing.Tick(map.HQ, _own, Entries.Find(e => e.Mine));
@@ -367,7 +373,7 @@ internal static class FlightBoard
                 entry.Intent.Phase == FlightPhase.Rtb ? FlightTask.Rtb : task, ref memory.Area);
             entry.Guessed = entry.Area = true;
             string grid = Grid(area);
-            Aim(entry, area, grid.Length > 0 ? "around " + grid : "an area off the map");
+            Aim(entry, area, grid.Length > 0 ? "around " + grid : "to an area off the map");
         }
         entry.EtaMinutes = Eta(entry, here);
         return entry;

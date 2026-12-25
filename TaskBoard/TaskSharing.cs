@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NuclearOption.Chat;
 using NuclearOption.Networking;
 using Steamworks;
 using UnityEngine;
@@ -7,11 +8,11 @@ using UnityEngine;
 namespace TaskBoard;
 
 // Shares the task you set with teammates who have Task Board, from game to game through Steam, so it works
-// on any server and nobody without the mod notices. Sending is off until you turn it on; what teammates
-// share is always read.
+// on any server. Everybody else gets one line of team chat when you set a task, and nothing after that.
+// SHARE TASK turns both off; what teammates share is always read.
 internal static class TaskSharing
 {
-    private const float RequestSeconds = 60f;
+    private const float RequestSeconds = 60f, AnnounceAfter = 2f, AnnounceWithin = 20f, RepeatAfter = 60f;
     private static readonly Dictionary<Player, ShareLink> Links = new();
     private static readonly Dictionary<ulong, float> Requests = new();
     private static readonly List<Player> Gone = new();
@@ -19,8 +20,53 @@ internal static class TaskSharing
     private static readonly List<(ulong from, string text)> Messages = new();
     private static bool _listening, _warned, _linked;
 
+    // The line of team chat waiting to be posted, and the last one that was.
+    private static SetTask _announce;
+    private static float _announceFrom, _announcedAt;
+    private static string _announced;
+
+    // You have just set this task. Waits a moment, so that a slip put right at once is not posted as well.
+    internal static void Announce(SetTask own)
+    {
+        _announce = Plugin.ShareTask.Value ? own : null;
+        _announceFrom = Time.unscaledTime + AnnounceAfter;
+    }
+
+    private static void Post(SetTask own)
+    {
+        float now = Time.unscaledTime;
+        if (_announce == null || now < _announceFrom) return;
+        // Cleared, replaced or no longer shared, or chat has been busy for so long that it is old news.
+        if (_announce != own || !Plugin.ShareTask.Value || !PlayerSettings.chatEnabled || now > _announceFrom + AnnounceWithin)
+        {
+            _announce = null;
+            return;
+        }
+        string text = null;
+        if (own.Leader is null)
+        {
+            string grid = SceneSingleton<DynamicMap>.i.gridLabels.GetGridPosition(own.Position);
+            if (!string.IsNullOrEmpty(grid)) text = FlightRules.Announcement(own.Task, grid);
+        }
+        // The game shows [@id] as the player's name.
+        else if (own.Leader != null && own.Leader.SteamID != 0)
+            text = (own.Escort ? "Escorting " : "Joining the mission of ") + own.Leader.MentionArg;
+        if (text == null || text == _announced && now - _announcedAt < RepeatAfter)
+        {
+            _announce = null;
+            return;
+        }
+        if (NetworkSceneSingleton<ChatManager>.i == null || !ChatManager.CanSend(text, false, false)) return;
+        _announce = null;
+        _announced = text;
+        _announcedAt = now;
+        ChatManager.SendChatMessage(text, false);
+    }
+
     internal static void Reset()
     {
+        _announce = null;
+        _announced = null;
         Links.Clear();
         Requests.Clear();
     }
@@ -31,6 +77,7 @@ internal static class TaskSharing
         if (GameManager.gameState != GameState.Multiplayer) return;
         try
         {
+            Post(own);
             if (!SteamLink.Ready) return;
             if (!_listening)
             {

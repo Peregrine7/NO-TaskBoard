@@ -321,7 +321,7 @@ internal sealed class TaskScreen : MonoBehaviour
         if (entry.Position.HasValue)
         {
             float distance = FastMath.Distance(entry.Aircraft.GlobalPosition(), entry.Position.Value);
-            left += $"\n{dim}{(entry.Guessed ? "probably " : "")}to {Plain(entry.Destination)}</color>";
+            left += $"\n{dim}{(entry.Guessed ? "probably " : "")}{(entry.Area ? "" : "to ")}{Plain(entry.Destination)}</color>";
             right += $"\n{dim}{UnitConverter.DistanceReading(distance)}"
                 + (entry.EtaMinutes.HasValue ? $"  ~{entry.EtaMinutes} min" : "") + "</color>";
         }

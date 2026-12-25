@@ -171,10 +171,22 @@ internal static class FlightRules
         return distance / 1000f * (1f + turn * turn) - (wanted ? 10000f : 0f);
     }
 
-    // Guessed areas are squares this size, far too coarse to give any one unit away.
+    // Guessed areas are squares this size.
     internal const float AreaSize = 10000f;
     internal static int Square(float metres) => (int)Math.Floor(metres / AreaSize);
     internal static float SquareCentre(int square) => (square + 0.5f) * AreaSize;
+    internal const float CapOffset = 2500f;
+
+    // Enemies on the ground within a square this size are one group.
+    internal const float GroupSize = 4000f;
+    internal static int GroupSquare(float metres) => (int)Math.Floor(metres / GroupSize);
+
+    // How likely an attacker is after a group, lower is better: the nearest, unless it has clearly turned away.
+    internal static float GroupScore(float distance, float degreesOff, bool current)
+    {
+        float turn = degreesOff / 90f;
+        return (distance / 1000f + 2f) * (1f + turn * turn) * (current ? 0.7f : 1f);
+    }
 
     // How well an area suits, lower is better, and always an answer: near, ahead and with plenty in it.
     internal static float AreaScore(float distance, float degreesOff, float weight, bool current)
@@ -226,6 +238,19 @@ internal static class FlightRules
         FlightTask.DroneStrike => "DRONE STRIKE",
         FlightTask.DroneCap => "DRONE CAP",
         _ => "NO TASK"
+    };
+
+    // A task somebody has just set, for teammates without the mod.
+    internal static string Announcement(FlightTask task, string grid) => task switch
+    {
+        FlightTask.Strike => "Flying a strike near " + grid,
+        FlightTask.Sead => "Going after air defences near " + grid,
+        FlightTask.AntiShip => "Attacking ships near " + grid,
+        FlightTask.Intercept => "Intercepting enemy aircraft near " + grid,
+        FlightTask.Cap => "Flying CAP around " + grid,
+        FlightTask.Recon => "Scouting around " + grid,
+        FlightTask.Transport => "Flying a transport to " + grid,
+        _ => null
     };
 
     internal static string Name(FlightPhase phase) => phase switch

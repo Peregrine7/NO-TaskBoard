@@ -236,10 +236,22 @@ Near(FlightRules.ScrollTo(300f, 800f, 400f), 1f, "List: a short one does not scr
 Near(FlightRules.CruiseSpeed(480f), 100f, "UH-90 cruise");
 Near(FlightRules.SquareCentre(FlightRules.Square(-100f)), -5000f, "Guessed areas west of the origin");
 Near(FlightRules.SquareCentre(FlightRules.Square(12345f)), 15000f, "Guessed areas are square centres");
+Expect(FlightRules.GroupScore(10000f, 60f, false) < FlightRules.GroupScore(20000f, 0f, false), true, "Strikes: the nearest group, though not dead ahead");
+Expect(FlightRules.GroupScore(3000f, 180f, false) < FlightRules.GroupScore(40000f, 0f, false), true, "Strikes: a very near one even when facing away");
+Expect(FlightRules.GroupScore(20000f, 180f, false) > FlightRules.GroupScore(30000f, 0f, false), true, "Strikes: not one well behind");
+Expect(FlightRules.GroupScore(21000f, 0f, true) < FlightRules.GroupScore(20000f, 0f, false), true, "Strikes: a guess does not flicker");
+Expect(FlightRules.GroupSquare(-1f) == -1 && FlightRules.GroupSquare(3999f) == 0 && FlightRules.GroupSquare(4000f) == 1, true, "Group squares");
 Expect(FlightRules.AreaScore(20000f, 0f, 3f, false) < FlightRules.AreaScore(60000f, 0f, 3f, false), true, "The nearer area");
 Expect(FlightRules.AreaScore(40000f, 0f, 3f, false) < FlightRules.AreaScore(20000f, 170f, 3f, false), true, "Not one behind it");
 Expect(FlightRules.AreaScore(22000f, 0f, 3f, true) < FlightRules.AreaScore(20000f, 0f, 3f, false), true, "A guess does not flicker");
 
+foreach (FlightTask task in Enum.GetValues<FlightTask>())
+{
+    bool settable = TaskMessage.TryParse(TaskMessage.Set(task, 0f, 0f, null), out _);
+    string text = FlightRules.Announcement(task, "Fd42");
+    Expect(text != null, settable, $"Every task that can be set has a line of chat, and no other: {task}");
+    Expect(text == null || text.EndsWith(" Fd42") && text.Length <= 128, true, $"Names the place: {text}");
+}
 var link = new ShareLink();
 Expect(link.Due(TaskMessage.Clear, 0f), false, "Nothing to share at first");
 Expect(link.Due("A", 1f), true, "A task is sent at once");

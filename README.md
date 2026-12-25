@@ -8,7 +8,7 @@ You can also set your own task, share it with your team, and join or escort othe
 
 Only you need it installed: the server and other players do not.
 
-<!-- IMAGE 1: docs/images/overview.png -->
+![The full-screen map with the TASK screen open, and lines from friendly aircraft to where they are going](docs/images/overview.jpg)
 
 ## Features
 
@@ -42,14 +42,16 @@ friendly aircraft on the map and the list scrolls to it and highlights it.
 | Escort | Pink |
 | RTB | Green, to the nearest airbase that aircraft can land at |
 
-Guesses are drawn fainter than known destinations. The faintest lines, with no icon, only point to a likely area.
+Guesses are drawn fainter than known destinations. The faintest lines, with no icon, are only a guess at a likely
+area or, for attackers, the nearest known enemy group or objective.
 
 <!-- IMAGE 3: docs/images/lines.gif -->
 
 ### Set your own task
 
 Press **SET TASK**, click the map and choose. Your stage then updates by itself: en route, active, and RTB once you run out
-of weapons, head home or leave the area. Landing at a base ends the task, and **CLEAR** drops it at any time.
+of weapons, head home or leave the area. Landing at a base or losing your aircraft ends the task,
+and **CLEAR** drops it at any time.
 
 <!-- IMAGE 4: docs/images/set-task.gif -->
 
@@ -62,14 +64,17 @@ listed together under their leader.
 
 ### Share with your team
 
-**SHARE TASK** is on by default, and remembers your choice. While it is on, teammates who also have Task Board see your task, its exact place and its
-stage on their TASK screen and map.
+**SHARE TASK** is on by default and remembers your choice. With it on, setting a task does two things:
 
-It goes straight from your game to theirs through Steam. **Nothing appears in game chat or Steam Chat**, the server is not
-involved, and players without Task Board do not notice anything. Task Board only accepts messages from players on your own
-side whom you have not muted or blocked, and asks Steam to use its relays, so that players do not see each other's IP address.
+- **Teammates with Task Board** see your task, its exact place and its stage on their TASK screen and map. This goes straight
+  from your game to theirs through Steam, not through chat or the server, and stays up to date by itself.
+- **Everyone else on your team** gets **one line of team chat under your name**, such as `Flying CAP around Fd42`. Nothing
+  more is posted as you fly, land or clear the task.
 
-<!-- IMAGE 6: docs/images/share-task.png -->
+Task Board only accepts tasks from players on your own side whom you have not muted or blocked, and asks Steam to use its
+relays, so that players do not see each other's IP address.
+
+<!-- IMAGE 6: docs/images/shared-task.png -->
 
 ## How it knows
 
@@ -100,7 +105,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 |---|---|---|
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
-| `ShareTask` | `true` | Shares your task with teammates who have Task Board. Same as the SHARE TASK button. |
+| `ShareTask` | `true` | Shares your task with teammates, and posts a line of team chat when you set it. Same as the SHARE TASK button. |
 
 ## Build and test
 
