@@ -58,7 +58,7 @@ of weapons, head home or leave the area. Landing at a base ends the task, and **
 Right-click a player in the list and choose **JOIN MISSION** to take on their task, or **ESCORT** to follow them. Groups are
 listed together under their leader.
 
-<!-- IMAGE 5: docs/images/join-escort.gif -->
+![Right-clicking a player on the TASK screen to join their mission or escort them](docs/images/join-escort.png)
 
 ### Share with your team
 
