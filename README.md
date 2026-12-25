@@ -66,6 +66,8 @@ listed together under their leader.
 
 ![An escort listed under the transport it is following](docs/images/escort-group.png)
 
+![Selecting a transport on the map, then right-clicking it in the list to escort it](docs/images/escort.gif)
+
 ### Share with your team
 
 **SHARE TASK** is on by default and remembers your choice. With it on, setting a task does two things:
