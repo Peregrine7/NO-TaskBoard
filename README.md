@@ -45,6 +45,8 @@ friendly aircraft on the map and the list scrolls to it and highlights it.
 Guesses are drawn fainter than known destinations. The faintest lines, with no icon, are only a guess at a likely
 area or, for attackers, the nearest known enemy group or objective.
 
+![Task lines on the minimap in flight, with an escort line to the helicopter being escorted](docs/images/lines-minimap.gif)
+
 <!-- IMAGE 3: docs/images/lines.gif -->
 
 ### Set your own task
@@ -59,6 +61,8 @@ and **CLEAR** drops it at any time.
 
 Right-click a player in the list and choose **JOIN MISSION** to take on their task, or **ESCORT** to follow them. Groups are
 listed together under their leader.
+
+![Selecting a transport on the map, then right-clicking it in the list to escort it](docs/images/escort.gif)
 
 ![Right-clicking a player on the TASK screen to join their mission or escort them](docs/images/join-escort.png)
 
