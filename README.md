@@ -25,7 +25,7 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
 Click an aircraft in the list to centre the map on it. While you are dead or spectating, the camera follows it too. Click a
 friendly aircraft on the map and the list scrolls to it and highlights it.
 
-<!-- IMAGE 2: docs/images/task-list.png -->
+![The TASK screen, listing each aircraft with its task, stage, destination and time to go](docs/images/task-list.png)
 
 ### Lines on the map and minimap
 
