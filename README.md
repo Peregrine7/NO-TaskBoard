@@ -62,8 +62,6 @@ and **CLEAR** drops it at any time.
 Right-click a player in the list and choose **JOIN MISSION** to take on their task, or **ESCORT** to follow them. Groups are
 listed together under their leader.
 
-![Selecting a transport on the map, then right-clicking it in the list to escort it](docs/images/escort.gif)
-
 ![Right-clicking a player on the TASK screen to join their mission or escort them](docs/images/join-escort.png)
 
 ![An escort listed under the transport it is following](docs/images/escort-group.png)
