@@ -1,108 +1,132 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using HarmonyLib;
-using NuclearOption.Chat;
 using NuclearOption.Networking;
 using Steamworks;
 using UnityEngine;
 
 namespace TaskBoard;
 
-// Shares the task you set through team chat, which works on any server. Off until you turn it on,
-// because the messages are posted under your name. Tasks teammates share are always read.
+// Shares the task you set with teammates who have Task Board, from game to game through Steam, so it works
+// on any server and nobody without the mod notices. Sending is off until you turn it on; what teammates
+// share is always read.
 internal static class TaskSharing
 {
-    private static ShareSchedule _schedule = new();
+    private const float RequestSeconds = 60f;
+    private static readonly Dictionary<Player, ShareLink> Links = new();
+    private static readonly Dictionary<ulong, float> Requests = new();
+    private static readonly List<Player> Gone = new();
+    private static readonly List<ulong> Answered = new();
+    private static readonly List<(ulong from, string text)> Messages = new();
+    private static bool _listening, _warned, _linked;
 
-    internal static void Reset() => _schedule = new ShareSchedule();
-
-    // `own` is the task you set, if any, and `landed` says your last one ended with a landing.
-    // `mine` is your aircraft's entry, or null while you have none.
-    internal static void Tick(SetTask own, bool landed, FlightEntry mine)
+    internal static void Reset()
     {
-        if (GameManager.gameState != GameState.Multiplayer || !PlayerSettings.chatEnabled) return;
-        ChatManager chat = NetworkSceneSingleton<ChatManager>.i;
-        if (chat == null) return;
+        Links.Clear();
+        Requests.Clear();
+    }
 
-        string state = "";
+    // `own` is the task you set, if any. `mine` is your aircraft's entry, or null while you have none.
+    internal static void Tick(FactionHQ hq, SetTask own, FlightEntry mine)
+    {
+        if (GameManager.gameState != GameState.Multiplayer) return;
+        try
+        {
+            if (!SteamLink.Ready) return;
+            if (!_listening)
+            {
+                _listening = true;
+                SteamLink.Requested += id => Requests[id] = Time.unscaledTime;
+                SteamLink.Failed += id =>
+                {
+                    if (Find(id) is { } player && Links.TryGetValue(player, out ShareLink link)) link.Failed(Time.unscaledTime);
+                };
+            }
+            Answer(hq);
+            Receive(hq);
+            Send(hq, Plugin.ShareTask.Value ? State(own, mine) : TaskMessage.Clear);
+        }
+        catch (Exception e)
+        {
+            if (!_warned) Plugin.Logger.LogWarning("Task sharing: " + e);
+            _warned = true;
+        }
+    }
+
+    private static string State(SetTask own, FlightEntry mine)
+    {
         FlightPhase? phase = mine?.Intent.Phase;
-        bool told = _schedule.LastSent == TaskMessage.Landed;
-        if (Plugin.ShareTask.Value && (landed && _schedule.LastSent.Length > 0
-            || own != null && phase == FlightPhase.Ground && own.Station.Flown)) state = TaskMessage.Landed;
-        else if (Plugin.ShareTask.Value && own != null)
-        {
-            if (mine == null && told) return;
-            // By reference: once the leader has left there is no place to name instead.
-            if (own.Leader is not null)
-            {
-                if (own.Leader != null && own.Leader.SteamID != 0) state = TaskMessage.FollowState(own.Escort, own.Leader.SteamID, phase);
-            }
-            else
-            {
-                string grid = SceneSingleton<DynamicMap>.i.gridLabels.GetGridPosition(own.Position);
-                if (!string.IsNullOrEmpty(grid)) state = TaskMessage.State(own.Task, grid, phase);
-            }
-            // Losing your aircraft is not news about the task: say nothing until you are in the next one.
-            if (state.Length > 0 && mine == null && _schedule.LastSent.StartsWith(state)) return;
-        }
-        // Teammates already dropped the task when you landed, so there is nothing to clear.
-        if (state.Length == 0 && told) return;
-        float now = Time.timeSinceLevelLoad;
-        // Give the aircraft time to pick up speed after take-off, or the ETA would be nonsense.
-        float settle = phase == FlightPhase.EnRoute
-            && (told || _schedule.LastSent.EndsWith(FlightRules.Name(FlightPhase.Ground))) ? 20f : 3f;
-        if (!_schedule.Due(state, settle, now)) return;
-        string message = state.Length == 0 ? TaskMessage.Clear
-            : phase == FlightPhase.EnRoute && state != TaskMessage.Landed ? TaskMessage.WithEta(state, mine.EtaMinutes) : state;
-        // Counts the player's own messages as well; when the limit is reached this waits its turn.
-        if (!ChatManager.CanSend(message, false, false)) return;
-        ChatManager.SendChatMessage(message, false);
-        _schedule.Sent(state, now);
+        // Down again after the mission. What the mission was no longer matters.
+        if (own == null || phase == FlightPhase.Ground && own.Station.Flown) return TaskMessage.Clear;
+        // By reference: once the leader has left there is no place to name instead.
+        if (own.Leader is null) return TaskMessage.Set(own.Task, own.Position.x, own.Position.z, phase);
+        return own.Leader != null && own.Leader.SteamID != 0
+            ? TaskMessage.Follow(own.Escort, own.Leader.SteamID, phase) : TaskMessage.Clear;
     }
 
-    internal static void Receive(string message, Player player, bool allChat)
+    private static Player Find(ulong id) =>
+        UnitRegistry.playerLookupSteamId.TryGetValue(new CSteamID(id), out Player player) && player != null ? player : null;
+
+    // Another player on your side whom you have not blocked or muted.
+    private static bool IsTeammate(Player player, FactionHQ hq) =>
+        player != null && player.SteamID != 0 && player.HQ == hq
+        && !GameManager.MutedList.Contains(player) && !GameManager.BlockList.Contains(player)
+        && !(GameManager.GetLocalPlayer<Player>(out var me) && me == player);
+
+    // Only teammates get through at all. Somebody still joining may turn into one, so requests wait a while.
+    private static void Answer(FactionHQ hq)
     {
-        DynamicMap map = SceneSingleton<DynamicMap>.i;
-        if (!Plugin.TaskScreen.Value || allChat || player == null || map == null || map.HQ == null
-            || player.HQ != map.HQ || GameManager.MutedList.Contains(player) || GameManager.BlockList.Contains(player)
-            || GameManager.GetLocalPlayer<Player>(out var me) && me == player) return;
-        if (TaskMessage.Ends(message))
+        Answered.Clear();
+        foreach (var request in Requests)
         {
-            FlightBoard.SetShared(player, null);
-            return;
+            bool teammate = IsTeammate(Find(request.Key), hq);
+            if (teammate) SteamLink.Accept(request.Key);
+            if (teammate || Time.unscaledTime - request.Value > RequestSeconds) Answered.Add(request.Key);
         }
-        if (TaskMessage.TryParseFollow(message, out bool escort, out ulong id, out FlightPhase? stage))
-        {
-            if (UnitRegistry.playerLookupSteamId.TryGetValue(new CSteamID(id), out Player leader)
-                && leader != null && leader != player && leader.HQ == player.HQ)
-                FlightBoard.SetShared(player, new SetTask(leader, escort) { Aircraft = player.Aircraft, Declared = stage });
-            return;
-        }
-        if (!TaskMessage.TryParse(message, out FlightTask task, out string grid, out FlightPhase? phase)) return;
-        Traverse labels = Traverse.Create(map.gridLabels);
-        var (x, z) = TaskMessage.GridCentre(grid, labels.Field("offsetX").GetValue<int>(), labels.Field("offsetY").GetValue<int>());
-        var position = new GlobalPosition(x, 0f, z);
-        // A square that is not on this map.
-        if (map.gridLabels.GetGridPosition(position) != grid) return;
-        FlightBoard.SetShared(player, new SetTask(task, position) { Aircraft = player.Aircraft, Declared = phase });
+        foreach (ulong id in Answered) Requests.Remove(id);
     }
-}
 
-[HarmonyPatch]
-internal static class TaskChatPatch
-{
-    // Mirage generates the name with a numeric suffix.
-    private static IEnumerable<MethodBase> TargetMethods() => AccessTools.GetDeclaredMethods(typeof(ChatManager)).Where(m =>
-        m.Name.StartsWith("UserCode_TargetReceiveMessage") && m.GetParameters() is { Length: 4 } p
-        && p[1].ParameterType == typeof(string) && p[2].ParameterType == typeof(Player) && p[3].ParameterType == typeof(bool));
-
-    private static bool Prepare() => TargetMethods().Any();
-
-    // The text as sent, before the game filters it for display.
-    private static void Prefix(string __1, Player __2, bool __3)
+    private static void Receive(FactionHQ hq)
     {
-        try { TaskSharing.Receive(__1, __2, __3); }
-        catch (System.Exception e) { Plugin.Logger.LogWarning("Shared task ignored: " + e.Message); }
+        Messages.Clear();
+        SteamLink.Read(Messages);
+        foreach (var (from, text) in Messages)
+        {
+            Player player = Find(from);
+            if (!IsTeammate(player, hq) || !TaskMessage.TryParse(text, out TaskMessage message)) continue;
+            if (Links.TryGetValue(player, out ShareLink link)) link.Heard();
+            if (!_linked && SteamLink.Relayed(from) is { } relayed)
+            {
+                _linked = true;
+                Plugin.Logger.LogInfo($"Task sharing reached a teammate ({(relayed ? "through Steam's relays" : "DIRECTLY, which should not happen")}).");
+            }
+            if (message.Ends) FlightBoard.SetShared(player, null);
+            else if (message.Leader == 0)
+                Share(player, new SetTask(message.Task, new GlobalPosition(message.X, 0f, message.Z)), message);
+            else if (Find(message.Leader) is { } leader && leader != player && leader.HQ == hq)
+                Share(player, new SetTask(leader, message.Task == FlightTask.Escort), message);
+        }
+    }
+
+    private static void Share(Player player, SetTask task, in TaskMessage message)
+    {
+        task.Aircraft = player.Aircraft;
+        task.Declared = message.Phase;
+        FlightBoard.SetShared(player, task);
+    }
+
+    private static void Send(FactionHQ hq, string state)
+    {
+        Gone.Clear();
+        foreach (Player player in Links.Keys)
+            if (!IsTeammate(player, hq)) Gone.Add(player);
+        foreach (Player player in Gone) Links.Remove(player);
+        foreach (Player player in UnitRegistry.playerLookupSteamId.Values)
+        {
+            if (!IsTeammate(player, hq)) continue;
+            if (!Links.TryGetValue(player, out ShareLink link)) Links[player] = link = new ShareLink();
+            if (!link.Due(state, Time.unscaledTime)) continue;
+            if (SteamLink.Send(player.SteamID, state)) link.Sent(state);
+            else link.Failed(Time.unscaledTime);
+        }
     }
 }

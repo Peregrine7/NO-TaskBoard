@@ -56,7 +56,7 @@ internal static class AreaGuess
         Dictionary<(int X, int Z), float> areas = task switch
         {
             FlightTask.Transport or FlightTask.Rtb => Friendly,
-            FlightTask.Cap or FlightTask.Intercept or FlightTask.Escort when Air.Count > 0 => Air,
+            FlightTask.Cap or FlightTask.DroneCap or FlightTask.Intercept or FlightTask.Escort when Air.Count > 0 => Air,
             _ => Surface.Count > 0 ? Surface : Air
         };
         (int X, int Z)? best = null;

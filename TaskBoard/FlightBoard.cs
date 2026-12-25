@@ -87,7 +87,6 @@ internal static class FlightBoard
     private static bool _warned;
 
     private static SetTask _own;
-    private static bool _landed;    // your last task ended with a landing, not by being cleared
     private static readonly Dictionary<Player, SetTask> Shared = new();
     private static readonly List<Player> Left = new();
     internal static bool HasOwnTask => _own != null;
@@ -95,14 +94,12 @@ internal static class FlightBoard
     internal static void SetOwnTask(FlightTask task, GlobalPosition position)
     {
         _own = new SetTask(task, position);
-        _landed = false;
         _next = 0f;
     }
 
     internal static void Follow(Player leader, bool escort)
     {
         _own = new SetTask(leader, escort);
-        _landed = false;
         _next = 0f;
     }
 
@@ -123,7 +120,6 @@ internal static class FlightBoard
     internal static void ClearOwnTask()
     {
         _own = null;
-        _landed = false;
         _next = 0f;
     }
 
@@ -145,7 +141,6 @@ internal static class FlightBoard
             Entries.Clear();
             Shared.Clear();
             _own = null;
-            _landed = false;
             _side = null;
             TaskSharing.Reset();
         }
@@ -166,12 +161,11 @@ internal static class FlightBoard
                 _side = map.HQ;
                 Shared.Clear();
                 _own = null;
-                _landed = false;
                 TaskSharing.Reset();
             }
             Rebuild(map.HQ);
             Changed?.Invoke();
-            TaskSharing.Tick(_own, _landed, Entries.Find(e => e.Mine));
+            TaskSharing.Tick(map.HQ, _own, Entries.Find(e => e.Mine));
         }
         catch (Exception e)
         {
@@ -319,7 +313,6 @@ internal static class FlightBoard
             if (finished)
             {
                 Drop(aircraft, mine);
-                if (mine) _landed = facts.OnGround;
                 entry.Shared = false;
                 set = null;
             }
@@ -346,7 +339,7 @@ internal static class FlightBoard
             }
         }
         // Whatever a player has selected is where their line goes, whether or not it is what they came for.
-        else if (target != null && task != FlightTask.Transport && (entry.Human || !entry.Intent.Likely))
+        else if (target != null && task != FlightTask.Transport && (entry.Human || !entry.Intent.Likely && !FlightRules.IsDrones(task)))
             Aim(entry, targetPosition, target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName)
                 ? target.definition.bogeyName : target.definition.unitName);
         else if (set != null)
@@ -354,7 +347,7 @@ internal static class FlightBoard
             if (set.Leader == null) Aim(entry, set.Position, Grid(set.Position));
             else if (set.HasPosition) Aim(entry, set.Position, leader.Position.HasValue && !leader.Area ? leader.Destination : Grid(set.Position));
         }
-        else if (task == FlightTask.Transport && !facts.OnGround
+        else if ((task == FlightTask.Transport || FlightRules.IsDrones(task)) && !facts.OnGround
             && TransportGuess.TryGuess(aircraft, hq, entry.Human, out GlobalPosition delivery, out string place))
         {
             entry.Guessed = true;
@@ -385,7 +378,7 @@ internal static class FlightBoard
     {
         if (!entry.Position.HasValue || entry.Area || entry.Intent.Phase is not (FlightPhase.EnRoute or FlightPhase.Rtb)) return null;
         AircraftInfo info = entry.Aircraft.definition.aircraftInfo;
-        return info == null ? null : TaskMessage.Eta(Flat(entry.Position.Value - here).magnitude, FlightRules.CruiseSpeed(info.maxSpeed));
+        return info == null ? null : FlightRules.Eta(Flat(entry.Position.Value - here).magnitude, FlightRules.CruiseSpeed(info.maxSpeed));
     }
 
     private static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
@@ -415,7 +408,7 @@ internal static class FlightBoard
             return true;
         }
         if (leader.Intent.Phase == FlightPhase.Rtb) return true;
-        if (leader.Intent.Task != FlightTask.None) set.Task = leader.Intent.Task;
+        if (leader.Intent.Task != FlightTask.None) set.Task = FlightRules.ForWingman(leader.Intent.Task);
         if (leader.Position.HasValue && !leader.Area)
         {
             if (set.HasPosition && Flat(leader.Position.Value - set.Position).magnitude > FlightRules.TargetArea)
@@ -555,6 +548,7 @@ internal static class FlightBoard
             if (station.Cargo || info.cargo || info.mountedUnit || info.troops)
             {
                 facts.CargoLoaded |= loaded;
+                if (loaded && info.mountedUnit) facts.Drones = FlightRules.DroneTask(info.weaponName, facts.Drones);
                 continue;
             }
             RoleIdentity role = info.effectiveness;

@@ -21,8 +21,8 @@ public class Plugin : BaseUnityPlugin
             "Add a TASK button to the full-screen map: what each friendly aircraft is doing, lines to where it is going, and a task you can set for yourself. Applies from the next mission.");
         ShowLines = Config.Bind("Tasks", "ShowLines", true,
             "Draw a line from each friendly aircraft to where it is going, on the full-screen map and the minimap. The SHOW LINES button on the TASK screen changes this too.");
-        ShareTask = Config.Bind("Tasks", "ShareTask", false,
-            "Share the task you set in the TASK screen with your team: posts a short team chat message under your name when you set or clear it and when its state changes, at most three in 30 seconds. Teammates with Task Board see it in their TASK screen.");
+        ShareTask = Config.Bind("Tasks", "ShareTask", true,
+            "Share the task you set in the TASK screen with your team. Teammates with Task Board see it in their TASK screen; it goes to them through Steam, not chat, so nobody else notices.");
         new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();
         Logger.LogInfo($"{MyPluginInfo.PLUGIN_NAME} {MyPluginInfo.PLUGIN_VERSION} is loaded.");
     }

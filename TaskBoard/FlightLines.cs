@@ -49,11 +49,11 @@ internal sealed class FlightLines : MonoBehaviour
     // Reds and oranges attack, yellow guards, cool colours are the safe ones.
     internal static Color Colour(FlightTask task) => task switch
     {
-        FlightTask.Strike or FlightTask.AntiShip => new Color(1f, 0.45f, 0.35f),
+        FlightTask.Strike or FlightTask.AntiShip or FlightTask.DroneStrike => new Color(1f, 0.45f, 0.35f),
         FlightTask.Sead => new Color(1f, 0.65f, 0.2f),
         FlightTask.Escort => new Color(1f, 0.5f, 0.75f),
         FlightTask.Intercept => new Color(1f, 0.35f, 0.1f),
-        FlightTask.Cap => new Color(1f, 0.92f, 0.25f),
+        FlightTask.Cap or FlightTask.DroneCap => new Color(1f, 0.92f, 0.25f),
         FlightTask.Recon => new Color(0.8f, 0.7f, 1f),
         FlightTask.Transport => new Color(0.4f, 0.6f, 1f),
         FlightTask.Rtb => new Color(0.5f, 1f, 0.55f),
@@ -62,9 +62,9 @@ internal sealed class FlightLines : MonoBehaviour
 
     private Sprite Icon(FlightTask task) => task switch
     {
-        FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip => _strike,
+        FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.DroneStrike => _strike,
         FlightTask.Intercept => GameAssets.i.targetUnitSprite,
-        FlightTask.Cap => GameAssets.i.aircraftSprite,
+        FlightTask.Cap or FlightTask.DroneCap => GameAssets.i.aircraftSprite,
         FlightTask.Recon => _recon,
         FlightTask.Escort => null,      // the leader's own icon is already there
         FlightTask.Rtb => GameAssets.i.airbaseSprite,

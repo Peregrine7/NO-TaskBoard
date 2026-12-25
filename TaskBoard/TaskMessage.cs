@@ -1,121 +1,111 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace TaskBoard;
 
-// A shared task as an ordinary team chat line, readable without the mod:
-//   [TASK] CAP Fd42 EN ROUTE 6 MIN     [TASK] CAP Fd42 RTB     [TASK] LANDED     [TASK] CLEAR
-internal static class TaskMessage
+// What one Task Board tells another about the task its player has set. Nobody sees this text:
+//   TB1 SET CAP -37500 26500 EnRoute     TB1 JOIN 7656119... Active     TB1 ESCORT 7656119... -     TB1 CLEAR
+internal readonly struct TaskMessage
 {
-    internal const string Clear = "[TASK] CLEAR";
-    // Down again after the mission. What the mission was no longer matters.
-    internal const string Landed = "[TASK] LANDED";
-    private const string LandedBefore = "[TASK] ON GROUND";     // what the first builds with sharing sent
-
-    // The sender has no task any more.
-    internal static bool Ends(string message) => message is Clear or Landed or LandedBefore;
+    private const string Version = "TB1", NoPhase = "-";
+    internal const string Clear = Version + " CLEAR";
+    internal const int MaxLength = 128;
+    private const float MapLimit = 1000000f;
 
     private static readonly FlightTask[] Tasks =
     {
         FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.Intercept, FlightTask.Cap,
         FlightTask.Recon, FlightTask.Transport
     };
-    private static readonly FlightPhase[] Phases =
-        { FlightPhase.Ground, FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb };
-    private static readonly Regex Shape = new(
-        @"^\[TASK\] (?<task>[A-Z-]{3,10}) (?<grid>[A-Z][a-j][0-9]{2,3})(?: (?<phase>ON GROUND|EN ROUTE|ACTIVE|RTB)(?: <?[0-9]{1,3} MIN)?)?$",
-        RegexOptions.CultureInvariant);
 
-    // [TASK] ESCORT [@7656119...] ACTIVE: the game shows its own [@id] mentions as the player's name.
-    private static readonly Regex FollowShape = new(
-        @"^\[TASK\] (?<role>ESCORT|JOIN) \[@(?<id>[0-9]{1,20})\](?: (?<phase>ON GROUND|EN ROUTE|ACTIVE|RTB)(?: <?[0-9]{1,3} MIN)?)?$",
-        RegexOptions.CultureInvariant);
+    internal readonly FlightTask Task;      // none for a clear or a join; a joined task is the leader's
+    internal readonly float X, Z;
+    internal readonly ulong Leader;         // Steam ID; 0 unless following somebody
+    internal readonly FlightPhase? Phase;
 
-    internal static string FollowState(bool escort, ulong leader, FlightPhase? phase) =>
-        $"[TASK] {(escort ? "ESCORT" : "JOIN")} [@{leader}]" + (phase.HasValue ? " " + FlightRules.Name(phase.Value) : "");
-
-    internal static bool TryParseFollow(string text, out bool escort, out ulong leader, out FlightPhase? phase)
+    private TaskMessage(FlightTask task, float x, float z, ulong leader, FlightPhase? phase)
     {
-        escort = false;
-        leader = 0;
-        phase = null;
-        if (string.IsNullOrEmpty(text) || text.Length > 96) return false;
-        Match match = FollowShape.Match(text);
-        if (!match.Success || !ulong.TryParse(match.Groups["id"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out leader))
-            return false;
-        escort = match.Groups["role"].Value == "ESCORT";
-        phase = Phase(match);
+        Task = task;
+        X = x;
+        Z = z;
+        Leader = leader;
+        Phase = phase;
+    }
+
+    internal bool Ends => Task == FlightTask.None && Leader == 0;
+
+    // To the nearest 10 m, so that the same place always makes the same message.
+    internal static string Set(FlightTask task, float x, float z, FlightPhase? phase) =>
+        $"{Version} SET {task} {Metres(x)} {Metres(z)} {phase?.ToString() ?? NoPhase}";
+
+    internal static string Follow(bool escort, ulong leader, FlightPhase? phase) =>
+        $"{Version} {(escort ? "ESCORT" : "JOIN")} {leader.ToString(CultureInfo.InvariantCulture)} {phase?.ToString() ?? NoPhase}";
+
+    private static string Metres(float value) => ((int)Math.Round(value / 10f) * 10).ToString(CultureInfo.InvariantCulture);
+
+    // Comes from another computer, so anything that is not exactly right is refused.
+    internal static bool TryParse(string text, out TaskMessage message)
+    {
+        message = default;
+        if (string.IsNullOrEmpty(text) || text.Length > MaxLength) return false;
+        if (text == Clear) return true;
+        string[] parts = text.Split(' ');
+        if (parts[0] != Version || !TryPhase(parts[parts.Length - 1], out FlightPhase? phase)) return false;
+        if (parts.Length == 6 && parts[1] == "SET")
+        {
+            FlightTask task = Array.Find(Tasks, t => t.ToString() == parts[2]);
+            if (task == FlightTask.None || !TryMetres(parts[3], out float x) || !TryMetres(parts[4], out float z)) return false;
+            message = new TaskMessage(task, x, z, 0, phase);
+            return true;
+        }
+        if (parts.Length != 4 || parts[1] is not ("JOIN" or "ESCORT")
+            || !ulong.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out ulong leader) || leader == 0) return false;
+        message = new TaskMessage(parts[1] == "ESCORT" ? FlightTask.Escort : FlightTask.None, 0f, 0f, leader, phase);
         return true;
     }
 
-    private static FlightPhase? Phase(Match match) => match.Groups["phase"].Success
-        ? Array.Find(Phases, p => FlightRules.Name(p) == match.Groups["phase"].Value) : null;
-
-    // Everything but the ETA: a new message is worth sending only when this changes.
-    internal static string State(FlightTask task, string grid, FlightPhase? phase) =>
-        $"[TASK] {FlightRules.Name(task)} {grid}" + (phase.HasValue ? " " + FlightRules.Name(phase.Value) : "");
-
-    internal static string WithEta(string state, int? minutes) =>
-        minutes.HasValue ? $"{state} {Math.Min(999, Math.Max(1, minutes.Value))} MIN" : state;
-
-    internal static bool TryParse(string text, out FlightTask task, out string grid, out FlightPhase? phase)
+    private static bool TryMetres(string text, out float value)
     {
-        task = FlightTask.None;
-        grid = null;
+        bool read = int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int metres);
+        value = metres;
+        return read && Math.Abs(value) <= MapLimit;
+    }
+
+    private static bool TryPhase(string text, out FlightPhase? phase)
+    {
         phase = null;
-        if (string.IsNullOrEmpty(text) || text.Length > 64) return false;
-        Match match = Shape.Match(text);
-        if (!match.Success) return false;
-        task = Array.Find(Tasks, t => FlightRules.Name(t) == match.Groups["task"].Value);
-        if (task == FlightTask.None) return false;
-        grid = match.Groups["grid"].Value;
-        phase = Phase(match);
-        return true;
+        if (text == NoPhase) return true;
+        foreach (FlightPhase known in new[] { FlightPhase.Ground, FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb })
+            if (known.ToString() == text) phase = known;
+        return phase.HasValue;
     }
-
-    // The centre of a 1 km map square: the reverse of the game's GridLabels.GetGridPosition.
-    internal static (float x, float z) GridCentre(string grid, int offsetX, int offsetY)
-    {
-        int row = (grid[0] - 'A') * 10 + (grid[1] - 'a');
-        int column = int.Parse(grid.Substring(2), CultureInfo.InvariantCulture);
-        return (column * 1000f + 500f - offsetX, offsetY - row * 1000f - 500f);
-    }
-
-    // Straight-line minutes to go at cruise speed, so it is right from take-off on.
-    internal static int? Eta(float distance, float cruise) =>
-        cruise < 1f ? null : Math.Max(1, (int)Math.Ceiling(distance / cruise / 60f));
 }
 
-// When to send. The server allows five chat messages in 30 seconds and penalises more, so this keeps to
-// three, leaves the rest for the player's own chat, and waits for a state to settle before telling anyone.
-internal sealed class ShareSchedule
+// What one teammate has been told. Whether they have Task Board only shows by it getting through, so
+// after a failure they are tried again, less and less often.
+internal sealed class ShareLink
 {
-    internal const int Limit = 3;
-    internal const float Window = 30f;
-    private readonly Queue<float> _sent = new();
-    private string _wanted = "";
-    private float _since;
+    internal const float FirstRetry = 30f, LastRetry = 300f;
+    private string _told;
+    private float _wait, _next;
 
-    internal string LastSent { get; private set; } = "";
+    // Somebody who was never told anything need not hear that it has ended.
+    internal bool Due(string state, float now) =>
+        now >= _next && state != _told && (state != TaskMessage.Clear || _told != null);
 
-    // An empty state means there is nothing to share, which itself needs telling after a share.
-    internal bool Due(string state, float settle, float now)
+    internal void Sent(string state) => _told = state;
+
+    internal void Failed(float now)
     {
-        if (state != _wanted)
-        {
-            _wanted = state;
-            _since = now;
-        }
-        if (state == LastSent || now - _since < settle) return false;
-        while (_sent.Count > 0 && now - _sent.Peek() > Window) _sent.Dequeue();
-        return _sent.Count < Limit;
+        _told = null;
+        _wait = _wait <= 0f ? FirstRetry : Math.Min(LastRetry, _wait * 2f);
+        _next = now + _wait;
     }
 
-    internal void Sent(string state, float now)
+    // Something came from them, so they do have it.
+    internal void Heard()
     {
-        LastSent = state;
-        _sent.Enqueue(now);
+        _wait = 0f;
+        _next = 0f;
     }
 }

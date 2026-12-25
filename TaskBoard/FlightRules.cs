@@ -2,7 +2,7 @@ using System;
 
 namespace TaskBoard;
 
-internal enum FlightTask { None, Strike, Sead, AntiShip, Intercept, Cap, Recon, Transport, Rtb, Escort }
+internal enum FlightTask { None, Strike, Sead, AntiShip, Intercept, Cap, Recon, Transport, Rtb, Escort, DroneStrike, DroneCap }
 internal enum FlightPhase { Ground, EnRoute, Active, Rtb }
 internal enum TargetKind { None, Air, Ship, Radar, Surface }
 
@@ -13,6 +13,7 @@ internal struct FlightFacts
     public TargetKind Target;
     public float TargetDistance, WeaponRange;
     public bool CargoLoaded;
+    public FlightTask Drones;       // what the drones aboard are for, or none
     public bool Armed;              // carries any weapon, spent or not
     public bool AnyAmmo;            // any weapon left, guns included
     public bool OrdnanceSpent;      // carried more than guns, and all of that is gone
@@ -48,6 +49,23 @@ internal static class FlightRules
     // This close to what it was attacking, an aircraft with weapons left is still at it, whichever way it points.
     internal const float NearTarget = 10000f;
 
+    // The game's AI drops its drones this far from where they are wanted.
+    internal const float DroneRange = 20000f;
+
+    internal static bool IsDrones(FlightTask task) => task is FlightTask.DroneStrike or FlightTask.DroneCap;
+
+    // What somebody joining this task flies: they bring no drones of their own.
+    internal static FlightTask ForWingman(FlightTask task) => task switch
+    {
+        FlightTask.DroneStrike => FlightTask.Strike,
+        FlightTask.DroneCap => FlightTask.Cap,
+        _ => task
+    };
+
+    // The game tells the two kinds of drone load apart by name only. With both aboard it is a strike.
+    internal static FlightTask DroneTask(string weaponName, FlightTask others) =>
+        others != FlightTask.DroneStrike && weaponName != null && weaponName.Contains("A2A") ? FlightTask.DroneCap : FlightTask.DroneStrike;
+
     internal static bool Winchester(in FlightFacts f) =>
         f.Armed && !f.CargoLoaded && (!f.AnyAmmo || (f.OrdnanceSpent && f.Target == TargetKind.None));
 
@@ -55,6 +73,13 @@ internal static class FlightRules
     {
         if (f.OnGround) return new FlightIntent(LikelyTask(f), FlightPhase.Ground, true);
         if (f.Landing || Winchester(f)) return new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb);
+        if (f.Drones != FlightTask.None)
+        {
+            // The AI takes them to the nearest objective, whatever it has selected; a player to their target.
+            bool there = f.Human ? f.Target != TargetKind.None && f.TargetDistance <= DroneRange
+                : f.HasObjective && f.ObjectiveDistance <= DroneRange;
+            return new FlightIntent(f.Drones, there ? FlightPhase.Active : FlightPhase.EnRoute);
+        }
         // The game's AI always delivers its cargo first; a player may do either.
         if (f.CargoLoaded && (!f.Human || f.Target == TargetKind.None))
             return new FlightIntent(FlightTask.Transport, FlightPhase.EnRoute);
@@ -111,6 +136,7 @@ internal static class FlightRules
 
     internal static FlightTask LikelyTask(in FlightFacts f)
     {
+        if (f.Drones != FlightTask.None) return f.Drones;
         if (f.CargoLoaded) return FlightTask.Transport;
         if (f.AirRole <= 0f && f.SurfaceRole <= 0f && f.RadarRole <= 0f) return FlightTask.None;
         if (IsFighter(f.AirRole, f.SurfaceRole, f.RadarRole)) return FlightTask.Cap;
@@ -161,6 +187,10 @@ internal static class FlightRules
     // is a placeholder for most aircraft.
     internal static float CruiseSpeed(float topSpeedKmh) => topSpeedKmh / 3.6f * 0.75f;
 
+    // Straight-line minutes to go at cruise speed, so it is right from take-off on.
+    internal static int? Eta(float distance, float cruise) =>
+        cruise < 1f ? null : Math.Max(1, (int)Math.Ceiling(distance / cruise / 60f));
+
     // Scroll position (1 top, 0 bottom) that puts a row in the middle of a list, as far as the list goes.
     internal static float ScrollTo(float rowMiddle, float view, float content) =>
         content <= view ? 1f : 1f - Math.Min(1f, Math.Max(0f, (rowMiddle - view / 2f) / (content - view)));
@@ -193,6 +223,8 @@ internal static class FlightRules
         FlightTask.Transport => "TRANSPORT",
         FlightTask.Rtb => "RTB",
         FlightTask.Escort => "ESCORT",
+        FlightTask.DroneStrike => "DRONE STRIKE",
+        FlightTask.DroneCap => "DRONE CAP",
         _ => "NO TASK"
     };
 

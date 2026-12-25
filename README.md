@@ -17,7 +17,8 @@ Only you need it installed: the server and other players do not.
 Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
 
 - **Pilot and airframe.**
-- **Task:** STRIKE, SEAD, ANTI-SHIP, INTERCEPT, CAP, RECON, TRANSPORT, ESCORT or RTB.
+- **Task:** STRIKE, SEAD, ANTI-SHIP, INTERCEPT, CAP, RECON, TRANSPORT, ESCORT or RTB. A transport
+  carrying Q-4D drones shows DRONE STRIKE or DRONE CAP, depending on how the drones are armed.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
 - **Destination:** the target, airbase or grid square it is heading for.
 
@@ -32,10 +33,10 @@ friendly aircraft on the map and the list scrolls to it and highlights it.
 
 | Task | Line |
 |---|---|
-| Strike, anti-ship | Red |
+| Strike, anti-ship, drone strike | Red |
 | Intercept | Orange-red |
 | SEAD | Orange |
-| CAP | Yellow |
+| CAP, drone CAP | Yellow |
 | Transport | Blue |
 | Recon | Lilac |
 | Escort | Pink |
@@ -61,9 +62,12 @@ listed together under their leader.
 
 ### Share with your team
 
-**SHARE TASK** is off by default. When it is on, your task and its stage are posted to **team chat under your name**, such as
-`[TASK] CAP Fd42 EN ROUTE 6 MIN`, at most three times in 30 seconds. Teammates with Task Board see it on their TASK screen,
-and everyone else on your team can read it in chat.
+**SHARE TASK** is on by default, and remembers your choice. While it is on, teammates who also have Task Board see your task, its exact place and its
+stage on their TASK screen and map.
+
+It goes straight from your game to theirs through Steam. **Nothing appears in game chat or Steam Chat**, the server is not
+involved, and players without Task Board do not notice anything. Task Board only accepts messages from players on your own
+side whom you have not muted or blocked, and asks Steam to use its relays, so that players do not see each other's IP address.
 
 <!-- IMAGE 6: docs/images/share-task.png -->
 
@@ -96,7 +100,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 |---|---|---|
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
-| `ShareTask` | `false` | Shares your task in team chat. Same as the SHARE TASK button. |
+| `ShareTask` | `true` | Shares your task with teammates who have Task Board. Same as the SHARE TASK button. |
 
 ## Build and test
 

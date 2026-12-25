@@ -73,6 +73,24 @@ Task(fighter with { Target = TargetKind.Surface, WeaponRange = 0f }, FlightTask.
 Task(fighter with { AirSpent = true, Target = TargetKind.None }, FlightTask.Rtb, FlightPhase.Rtb, true, "A fighter out of missiles");
 Expect(FlightRules.Spent(FlightTask.Cap, nuker with { SurfaceSpent = true }), false, "Dropping bombs does not end a CAP");
 
+// A C-75 with Q-4D drones. Only the names of the loads tell them apart.
+Expect(FlightRules.DroneTask("Q-4D (A2G)", FlightTask.None) == FlightTask.DroneStrike, true, "A2G drones are a strike");
+Expect(FlightRules.DroneTask("Q-4D (A2A)", FlightTask.None) == FlightTask.DroneCap, true, "A2A drones are a CAP");
+Expect(FlightRules.DroneTask("Q-4D (A2A)", FlightTask.DroneStrike) == FlightTask.DroneStrike, true, "Both kinds are a strike");
+Expect(FlightRules.DroneTask("Q-4D (A2G)", FlightTask.DroneCap) == FlightTask.DroneStrike, true, "In either order");
+Expect(FlightRules.DroneTask(null, FlightTask.None) == FlightTask.DroneStrike, true, "A drone without a name");
+var carrier = new FlightFacts { CargoLoaded = true, Drones = FlightTask.DroneStrike, HasObjective = true, ObjectiveDistance = 50000f };
+Task(carrier, FlightTask.DroneStrike, FlightPhase.EnRoute, false, "AI bringing drones");
+Task(carrier with { ObjectiveDistance = 15000f }, FlightTask.DroneStrike, FlightPhase.Active, false, "AI within drop range");
+Task(carrier with { Drones = FlightTask.DroneCap }, FlightTask.DroneCap, FlightPhase.EnRoute, false, "AI bringing fighter drones");
+Task(carrier with { OnGround = true }, FlightTask.DroneStrike, FlightPhase.Ground, true, "Drones loaded, still parked");
+Task(carrier with { Human = true, ObjectiveDistance = 1000f }, FlightTask.DroneStrike, FlightPhase.EnRoute, false, "Objectives are not assumed for players with drones");
+Task(carrier with { Human = true, Target = TargetKind.Surface, TargetDistance = 15000f }, FlightTask.DroneStrike, FlightPhase.Active, false, "Player with drones near a target");
+Task(carrier with { Drones = FlightTask.None }, FlightTask.Transport, FlightPhase.EnRoute, false, "Other cargo is still a transport");
+Task(new FlightFacts { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "Drones away and flying home");
+Expect(FlightRules.ForWingman(FlightTask.DroneStrike) == FlightTask.Strike && FlightRules.ForWingman(FlightTask.DroneCap) == FlightTask.Cap
+    && FlightRules.ForWingman(FlightTask.Sead) == FlightTask.Sead, true, "Joining a drone carrier");
+
 // Where transports are probably going.
 Near(FlightRules.RepairNeed(1f, 20000f), 0f, "An intact airbase needs no engineers");
 Expect(FlightRules.RepairNeed(0f, 20000f) > FlightRules.RepairNeed(0.5f, 20000f), true, "A bare field needs them most");
@@ -131,17 +149,6 @@ wingman.Redirect();
 Phase(wingman, On(90000f), 2f, FlightPhase.EnRoute, "The leader picked somewhere far away");
 Phase(wingman, On(90000f), 30f, FlightPhase.EnRoute, "Getting there is not leaving the station");
 Expect(wingman.Flown, true, "It has still flown a mission");
-foreach (bool role in new[] { true, false })
-    foreach (FlightPhase? stage in new FlightPhase?[] { null, FlightPhase.Ground, FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb })
-    {
-        string line = TaskMessage.WithEta(TaskMessage.FollowState(role, 76561198000000001UL, stage), stage == FlightPhase.EnRoute ? 3 : null);
-        Expect(TaskMessage.TryParseFollow(line, out bool readRole, out ulong readId, out var readStage)
-            && readRole == role && readId == 76561198000000001UL && readStage == stage, true, $"Round trip: {line}");
-        Expect(TaskMessage.TryParse(line, out _, out _, out _), false, $"Not a place: {line}");
-    }
-foreach (string notFollow in new[] { "", "[TASK] ESCORT Bob", "[TASK] ESCORT [@]", "[TASK] FOLLOW [@1]", "[TASK] JOIN [@99999999999999999999]", "[TASK] CAP Fd42" })
-    Expect(TaskMessage.TryParseFollow(notFollow, out _, out _, out _), false, $"Not a follow: {notFollow}");
-
 StationFacts Attack(float distance) => new() { Distance = distance, Radius = 10000f, Attack = true };
 var attack = new StationTracker();
 Phase(attack, Attack(30000f) with { Engaged = true }, 0f, FlightPhase.EnRoute, "Strike en route");
@@ -180,34 +187,35 @@ Near(FlightRules.StationRadius(FlightTask.Sead, ranges), 40000f, "SEAD uses anti
 Near(FlightRules.StationRadius(FlightTask.Intercept, ranges), 30000f, "Intercept uses air-to-air range");
 Near(FlightRules.StationRadius(FlightTask.Strike, new FlightFacts()), 5000f, "Attack radius has a floor");
 Near(FlightRules.StationRadius(FlightTask.Cap, ranges), 20000f, "CAP keeps its area");
-Expect(TaskMessage.Landed == "[TASK] LANDED", true, "The call after landing does not name the mission");
-foreach (string end in new[] { "[TASK] LANDED", "[TASK] ON GROUND", "[TASK] CLEAR" })
-    Expect(TaskMessage.Ends(end), true, $"Ends the task: {end}");
-Expect(TaskMessage.Ends("[TASK] CAP Fd42 ON GROUND"), false, "Waiting to take off does not");
-Expect(TaskMessage.TryParse(TaskMessage.Landed, out _, out _, out _), false, "Landing is not a task");
-
-// Shared tasks travel as team chat.
-foreach (FlightTask shared in new[] { FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.Intercept,
-    FlightTask.Cap, FlightTask.Recon, FlightTask.Transport })
-    foreach (FlightPhase? sharedPhase in new FlightPhase?[] { null, FlightPhase.Ground, FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb })
+// Shared tasks, as one Task Board tells another.
+FlightPhase?[] stages = { null, FlightPhase.Ground, FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb };
+foreach (FlightPhase? stage in stages)
+{
+    foreach (FlightTask shared in new[] { FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.Intercept,
+        FlightTask.Cap, FlightTask.Recon, FlightTask.Transport })
     {
-        string line = TaskMessage.WithEta(TaskMessage.State(shared, "Fd42", sharedPhase), sharedPhase == FlightPhase.EnRoute ? 6 : null);
-        Expect(TaskMessage.TryParse(line, out var readTask, out var readGrid, out var readPhase)
-            && readTask == shared && readGrid == "Fd42" && readPhase == sharedPhase, true, $"Round trip: {line}");
-        Expect(line.Length <= 128, true, $"Fits in chat: {line}");
+        string line = TaskMessage.Set(shared, -37504f, 26496f, stage);
+        Expect(TaskMessage.TryParse(line, out var read) && read.Task == shared && read.X == -37500f && read.Z == 26500f
+            && read.Leader == 0 && read.Phase == stage && !read.Ends, true, $"Round trip: {line}");
+        Expect(line.Length <= TaskMessage.MaxLength, true, $"Short enough: {line}");
     }
-Expect(TaskMessage.WithEta(TaskMessage.State(FlightTask.Cap, "Fd42", FlightPhase.EnRoute), 6) == "[TASK] CAP Fd42 EN ROUTE 6 MIN", true, "Message wording");
-foreach (string notTask in new[] { "", "CAP Fd42", "[TASK] CLEAR", "[TASK] RTB Fd42", "[TASK] CAP <b>42", "[TASK] CAP Fz42", "[TASK] CAP Fd4", "[TASK] NUKE Fd42",
-    "[TASK] CAP Fd42 EN ROUTE 6 MIN extra", "x [TASK] CAP Fd42", "[TASK] CAP Fd9999" })
-    Expect(TaskMessage.TryParse(notTask, out _, out _, out _), false, $"Not a task: {notTask}");
-var (gridX, gridZ) = TaskMessage.GridCentre("Fd42", 80000, 80000);
-Near(gridX, -37500f, "Grid column centre");
-Near(gridZ, 26500f, "Grid row centre");
-Near(TaskMessage.GridCentre("Aa155", 80000, 80000).x, 75500f, "Three-digit grid column");
-Expect(TaskMessage.Eta(60000f, 250f) == 4, true, "ETA in minutes");
-Expect(TaskMessage.Eta(0f, 250f) == 1, true, "ETA is at least a minute");
-Expect(TaskMessage.Eta(60000f, 0f).HasValue, false, "No ETA for an airframe without a speed");
-Expect(TaskMessage.Eta(13000f, FlightRules.CruiseSpeed(1060f)) == 1, true, "VT-7 just after take-off: a minute, not nine");
+    foreach (bool role in new[] { true, false })
+    {
+        string line = TaskMessage.Follow(role, 76561198000000001UL, stage);
+        Expect(TaskMessage.TryParse(line, out var read) && read.Task == (role ? FlightTask.Escort : FlightTask.None)
+            && read.Leader == 76561198000000001UL && read.Phase == stage && !read.Ends, true, $"Round trip: {line}");
+    }
+}
+Expect(TaskMessage.TryParse(TaskMessage.Clear, out var cleared) && cleared.Ends, true, "Clearing ends the task");
+Expect(TaskMessage.Set(FlightTask.Cap, 101f, 0f, null) == TaskMessage.Set(FlightTask.Cap, 99f, 0f, null), true, "The same place is the same message");
+foreach (string bad in new[] { "", " ", "TB1", "TB1 ", "TB2 CLEAR", "TB1 CLEAR now", "TB1 SET", "TB1 SET Cap 0 0", "TB1 SET Rtb 0 0 Rtb", "TB1 SET None 0 0 -",
+    "TB1 SET 5 0 0 -", "TB1 SET Cap NaN 0 -", "TB1 SET Cap 1e9 0 -", "TB1 SET Cap 2000000000 0 -", "TB1 SET Cap 0 0 2", "TB1 SET Cap 0 0 - -",
+    "TB1 JOIN 0 -", "TB1 JOIN -5 -", "TB1 ESCORT Bob -", "TB1 JOIN 99999999999999999999 -", "TB1 LEAD 1 -", "[TASK] CAP Fd42", new string('x', 5000) })
+    Expect(TaskMessage.TryParse(bad, out _), false, $"Refused: {bad[..Math.Min(40, bad.Length)]}");
+Expect(FlightRules.Eta(60000f, 250f) == 4, true, "ETA in minutes");
+Expect(FlightRules.Eta(0f, 250f) == 1, true, "ETA is at least a minute");
+Expect(FlightRules.Eta(60000f, 0f).HasValue, false, "No ETA for an airframe without a speed");
+Expect(FlightRules.Eta(13000f, FlightRules.CruiseSpeed(1060f)) == 1, true, "VT-7 just after take-off: a minute, not nine");
 // Seen in play: a VT-7 with eight AGM-48s and four AAM-29s, listed as CAP while attacking a tank.
 Expect(FlightRules.MainRole(0.5f, 0.64f, 0f) == (0f, 0.64f, 0f), true, "An AGM counts against the ground only");
 Expect(FlightRules.MainRole(0f, 0f, 1f) == (0f, 0f, 1f), true, "An ARM counts against radars");
@@ -232,22 +240,28 @@ Expect(FlightRules.AreaScore(20000f, 0f, 3f, false) < FlightRules.AreaScore(6000
 Expect(FlightRules.AreaScore(40000f, 0f, 3f, false) < FlightRules.AreaScore(20000f, 170f, 3f, false), true, "Not one behind it");
 Expect(FlightRules.AreaScore(22000f, 0f, 3f, true) < FlightRules.AreaScore(20000f, 0f, 3f, false), true, "A guess does not flicker");
 
-var share = new ShareSchedule();
-Expect(share.Due("", 0f, 0f), false, "Nothing to share at first");
-Expect(share.Due("A", 3f, 1f), false, "A new state settles first");
-Expect(share.Due("A", 3f, 4f), true, "A settled state is sent");
-share.Sent("A", 4f);
-Expect(share.Due("A", 3f, 100f), false, "An unchanged state is never repeated");
-Expect(share.Due("B", 3f, 101f), false, "Flicker starts");
-Expect(share.Due("A", 3f, 102f), false, "Flicker back sends nothing");
-foreach (float at in new[] { 110f, 111f, 112f })
-{
-    Expect(share.Due("S" + at, 0f, at), true, "Within the limit");
-    share.Sent("S" + at, at);
-}
-Expect(share.Due("late", 0f, 120f), false, "Held at the limit");
-Expect(share.Due("late", 0f, 141f), true, "Sent once the window has passed");
-Expect(share.Due("", 0f, 141f), true, "Clearing a shared task is told too");
+var link = new ShareLink();
+Expect(link.Due(TaskMessage.Clear, 0f), false, "Nothing to share at first");
+Expect(link.Due("A", 1f), true, "A task is sent at once");
+link.Sent("A");
+Expect(link.Due("A", 100f), false, "An unchanged task is never repeated");
+Expect(link.Due("B", 101f), true, "A change is");
+link.Failed(101f);
+Expect(link.Due("B", 120f), false, "No answer: wait before trying again");
+Expect(link.Due("B", 131f), true, "Then try again");
+Expect(link.Due(TaskMessage.Clear, 131f), false, "Never got through: nothing to clear");
+link.Failed(131f);
+Expect(link.Due("B", 180f), false, "Wait longer each time");
+Expect(link.Due("B", 191f), true, "And try again");
+for (int i = 0; i < 20; i++) link.Failed(1000f);
+Expect(link.Due("B", 1299f), false, "Seldom in the end");
+Expect(link.Due("B", 1300f), true, "But never give up: they may only be loading");
+link.Heard();
+Expect(link.Due("B", 1001f), true, "Hearing from them means trying at once");
+link.Sent("B");
+Expect(link.Due(TaskMessage.Clear, 1002f), true, "Clearing a shared task is told too");
+link.Sent(TaskMessage.Clear);
+Expect(link.Due(TaskMessage.Clear, 1003f), false, "Once");
 
 if (failures > 0)
 {
