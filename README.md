@@ -101,6 +101,9 @@ and turns red when somebody calls for help.
 - **HELP!** calls teammates to your aircraft. It follows you, and ends after 3 minutes, when you land at a base or lose the
   aircraft, or when you press it again. To call without opening the map, bind **Task Board Request Help** in the game's
   flight controls, to a key or a joystick button. It has no key until you give it one.
+
+  <img src="docs/images/help-key.png" width="520" alt="Task Board Request Help in the game's controls, set to Ctrl + Shift + Z">
+
 - **CREATE REQUEST** offers three kinds. You can have one at a time; right-click it to remove it, or to join it yourself
   if it is a task on the map. It goes after 15 minutes with
   nobody on it.
