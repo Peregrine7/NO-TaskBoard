@@ -295,6 +295,10 @@ Expect(FlightRules.GroupScore(21000f, 0f, true) < FlightRules.GroupScore(20000f,
 Expect(FlightRules.GroupSquare(-1f) == -1 && FlightRules.GroupSquare(3999f) == 0 && FlightRules.GroupSquare(4000f) == 1, true, "Group squares");
 Expect(FlightRules.AreaScore(20000f, 0f, 3f, false) < FlightRules.AreaScore(60000f, 0f, 3f, false), true, "The nearer area");
 Expect(FlightRules.AreaScore(40000f, 0f, 3f, false) < FlightRules.AreaScore(20000f, 170f, 3f, false), true, "Not one behind it");
+// Seen in play: a transport 2 km short of a friendly airbase without hangars, shown going to open sea.
+Expect(FlightRules.HeadingScore(2000f, 10f, 80f) < FlightRules.HeadingScore(15000f, 0f, 80f), true, "The dead airbase right in front");
+Expect(FlightRules.AreaScore(2000f, 10f, 5f, false) < FlightRules.AreaScore(3000f, 130f, 1f, true), true, "Also when it is moving too slowly to tell");
+Expect(FlightRules.AreaScore(30000f, 0f, 1f, false) < FlightRules.AreaScore(3000f, 170f, 1f, false), true, "Not back to the airbase it has just left");
 Expect(FlightRules.AreaScore(22000f, 0f, 3f, true) < FlightRules.AreaScore(20000f, 0f, 3f, false), true, "A guess does not flicker");
 
 foreach (FlightTask task in Enum.GetValues<FlightTask>())

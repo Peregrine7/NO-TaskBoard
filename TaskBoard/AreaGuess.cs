@@ -15,6 +15,8 @@ internal static class AreaGuess
     // Enemies on the ground close together, and the middle of them.
     private static readonly Dictionary<(int X, int Z), (Vector3 Sum, int Count)> Groups = new();
     private static readonly List<GlobalPosition> Found = new();
+    // Where cargo could go: your airbases and the objectives. Leaving is how close to one you are still taking off.
+    private static readonly List<(GlobalPosition Position, float Weight, float Leaving)> Deliveries = new();
     private static readonly HashSet<Airbase> FoundAirbases = new();
 
     // The game's map leaves out airbases that are not yours, so one counts only once your side has found
@@ -29,6 +31,7 @@ internal static class AreaGuess
         Friendly.Clear();
         Groups.Clear();
         Found.Clear();
+        Deliveries.Clear();
         FoundAirbases.Clear();
         foreach (PersistentID id in hq.trackingDatabase.Keys)
         {
@@ -41,7 +44,14 @@ internal static class AreaGuess
             Found.Add(position);
         }
         foreach (Airbase airbase in hq.GetAirbases())
-            if (airbase != null && airbase.center != null) Add(Friendly, airbase.center.GlobalPosition(), 1f);
+        {
+            if (airbase == null || airbase.center == null) continue;
+            GlobalPosition centre = airbase.center.GlobalPosition();
+            Add(Friendly, centre, 1f);
+            // Nobody takes off from one without hangars, and it needs the cargo most.
+            if (airbase.AnyHangarsAvailable()) Deliveries.Add((centre, 1f, airbase.GetRadius()));
+            else Deliveries.Add((centre, ObjectiveWeight, 0f));
+        }
         AddObjectives(hq);
         foreach (Airbase airbase in FactionRegistry.airbaseLookup.Values)
         {
@@ -68,6 +78,7 @@ internal static class AreaGuess
                 Add(Air, target.Position, ObjectiveWeight);
                 Add(Surface, target.Position, ObjectiveWeight);
                 Add(Friendly, target.Position, ObjectiveWeight);
+                Deliveries.Add((target.Position, ObjectiveWeight, 0f));
                 AddToGroup(target.Position);
             }
         }
@@ -113,6 +124,28 @@ internal static class AreaGuess
             }
             last = best;
             return middle;
+        }
+        // Cargo goes to a place, not to an area: the middle of a square can be open sea.
+        if (task == FlightTask.Transport)
+        {
+            GlobalPosition delivery = default;
+            foreach (var place in Deliveries)
+            {
+                Vector3 to = place.Position - here;
+                to.y = 0f;
+                if (to.magnitude < place.Leaving) continue;
+                var square = (FlightRules.Square(place.Position.x), FlightRules.Square(place.Position.z));
+                float score = FlightRules.AreaScore(to.magnitude, Vector3.Angle(forward, to), place.Weight, last == square);
+                if (score >= bestScore) continue;
+                bestScore = score;
+                best = square;
+                delivery = place.Position;
+            }
+            if (best.HasValue)
+            {
+                last = best;
+                return delivery;
+            }
         }
         Dictionary<(int X, int Z), float> areas = task switch
         {

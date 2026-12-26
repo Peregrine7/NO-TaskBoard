@@ -44,12 +44,16 @@ internal static class TransportGuess
         // The AI's planes airdrop everything but drones at an airbase; its helicopters go by what is aboard.
         if (!human && cargo != Cargo.Drones && aircraft.GetControlsFilter() is not HeloControlsFilter)
         {
-            AddRepair(hq, here, false);
+            AddRepair(hq, here);
             if (Places.Count == 0) AddFrontAirbase(hq, here);
         }
         // The AI delivers its first slot first. A player may be going anywhere any slot is good for.
         else if (!human) Add(cargo, hq, here, false);
-        else foreach (Cargo carried in Aboard) Add(carried, hq, here, true);
+        else
+        {
+            foreach (Cargo carried in Aboard) Add(carried, hq, here, true);
+            if (Aboard.Exists(carried => carried != Cargo.Drones)) AddDeadAirbases(hq);
+        }
 
         float best = float.MaxValue;
         foreach (Place place in Places)
@@ -104,7 +108,7 @@ internal static class TransportGuess
         switch (cargo)
         {
             case Cargo.Repair:
-                AddRepair(hq, here, human);
+                AddRepair(hq, here);
                 break;
             case Cargo.LandSupply:
             case Cargo.NavalSupply:
@@ -126,14 +130,22 @@ internal static class TransportGuess
         }
     }
 
-    // Engineers go where most is broken. Players also set up fields that have no working hangar.
-    private static void AddRepair(FactionHQ hq, GlobalPosition here, bool human)
+    // Your own airbases without a working hangar, grey on the map. Players bring them all sorts of cargo.
+    private static void AddDeadAirbases(FactionHQ hq)
+    {
+        foreach (Airbase airbase in hq.GetAirbases())
+            if (airbase != null && airbase.center != null && !airbase.AttachedAirbase && !airbase.AnyHangarsAvailable())
+                Places.Add(At(airbase, 0f));
+    }
+
+    // Engineers go where most is broken.
+    private static void AddRepair(FactionHQ hq, GlobalPosition here)
     {
         foreach (Airbase airbase in hq.GetAirbases())
         {
             if (airbase == null || airbase.AttachedAirbase) continue;
             float need = FlightRules.RepairNeed(airbase.GetStatus(), FastMath.Distance(here, airbase.center.GlobalPosition()));
-            if (need > 0f || human && !airbase.AnyHangarsAvailable()) Places.Add(At(airbase, need));
+            if (need > 0f) Places.Add(At(airbase, need));
         }
     }
 
