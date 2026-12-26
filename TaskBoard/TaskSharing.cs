@@ -50,7 +50,9 @@ internal static class TaskSharing
         }
         // The game shows [@id] as the player's name.
         else if (own.Leader != null && own.Leader.SteamID != 0)
-            text = (own.Escort ? "Escorting " : "Joining the mission of ") + own.Leader.MentionArg;
+            text = own.Escort ? "Escorting " + own.Leader.MentionArg : FlightRules.Joining(own.Task, own.Leader.MentionArg);
+        if (text != null && own.Aircraft != null && own.Aircraft.definition != null)
+            text = FlightRules.WithAirframe(own.Aircraft.definition.unitName, text);
         if (text == null || text == _announced && now - _announcedAt < RepeatAfter)
         {
             _announce = null;

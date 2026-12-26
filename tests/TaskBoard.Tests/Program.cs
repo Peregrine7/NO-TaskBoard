@@ -107,6 +107,9 @@ Task(radarPlane with { AirRole = 5f, Armed = true, AnyAmmo = true }, FlightTask.
 Task(radarPlane with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Strike, FlightPhase.EnRoute, true, "Bombs come before the radar");
 Task(radarPlane with { RadarRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Sead, FlightPhase.EnRoute, true, "So do anti-radar missiles");
 Task(radarPlane with { CargoLoaded = true }, FlightTask.Transport, FlightPhase.EnRoute, false, "And cargo");
+Task(radarPlane with { AirRole = 5f, Armed = true, OrdnanceSpent = true, AirSpent = true }, FlightTask.Awacs, FlightPhase.EnRoute, true,
+    "AWACS that has fired its missiles is still AWACS");
+Near(FlightRules.StationRadius(FlightTask.DroneStrike, new FlightFacts()), FlightRules.DroneRange, "Drones are dropped from further out");
 Expect(FlightRules.ForWingman(FlightTask.Awacs) == FlightTask.Cap, true, "Joining an AWACS");
 Expect(FlightRules.IsDefence(true, 0.79f, 0.35f, 0f, 0.8f), false, "And any gun");
 
@@ -210,8 +213,7 @@ Near(FlightRules.StationRadius(FlightTask.Cap, ranges), 20000f, "CAP keeps its a
 FlightPhase?[] stages = { null, FlightPhase.Ground, FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb };
 foreach (FlightPhase? stage in stages)
 {
-    foreach (FlightTask shared in new[] { FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.Intercept,
-        FlightTask.Cap, FlightTask.Recon, FlightTask.Transport })
+    foreach (FlightTask shared in FlightRules.Settable)
     {
         string line = TaskMessage.Set(shared, -37504f, 26496f, stage);
         Expect(TaskMessage.TryParse(line, out var read) && read.Task == shared && read.X == -37500f && read.Z == 26500f
@@ -266,11 +268,23 @@ Expect(FlightRules.AreaScore(22000f, 0f, 3f, true) < FlightRules.AreaScore(20000
 
 foreach (FlightTask task in Enum.GetValues<FlightTask>())
 {
+    // Except for what is not chosen from the menu: going home, and escorting, which starts from a player.
+    Expect(Array.IndexOf(FlightRules.Settable, task) >= 0,
+        task is not (FlightTask.None or FlightTask.Rtb or FlightTask.Escort), $"Can be set: {task}");
     bool settable = TaskMessage.TryParse(TaskMessage.Set(task, 0f, 0f, null), out _);
     string text = FlightRules.Announcement(task, "Fd42");
     Expect(text != null, settable, $"Every task that can be set has a line of chat, and no other: {task}");
     Expect(text == null || text.EndsWith(" Fd42") && text.Length <= 128, true, $"Names the place: {text}");
 }
+foreach (FlightTask task in FlightRules.Settable)
+    Expect(FlightRules.Joining(FlightRules.ForWingman(task), "[@1]").EndsWith(" with [@1]"), true, $"Joining names the mission: {task}");
+Expect(FlightRules.Joining(FlightTask.Cap, "[@1]") == "Joining CAP with [@1]", true, "Joining CAP");
+Expect(FlightRules.Joining(FlightTask.None, "[@1]") == "Joining [@1]", true, "Joining somebody with no known task");
+foreach (var (airframe, line) in new[] { ("KR-67 Ifrit", "Ifrit joining CAP with [@1]"), ("SAH-46 Chicane", "Chicane joining CAP with [@1]"),
+    ("T/A-30 Compass", "Compass joining CAP with [@1]"), ("Black Hawk", "Black Hawk joining CAP with [@1]"),
+    ("Ifrit", "Ifrit joining CAP with [@1]"), ("", "Joining CAP with [@1]"), (null, "Joining CAP with [@1]") })
+    Expect(FlightRules.WithAirframe(airframe, FlightRules.Joining(FlightTask.Cap, "[@1]")) == line, true, $"Airframe first: {airframe}");
+Expect(FlightRules.WithAirframe("UH-90 Ibis", FlightRules.Announcement(FlightTask.Transport, "Fd42")) == "Ibis flying a transport to Fd42", true, "Airframe before your own task");
 var link = new ShareLink();
 Expect(link.Due(TaskMessage.Clear, 0f), false, "Nothing to share at first");
 Expect(link.Due("A", 1f), true, "A task is sent at once");

@@ -10,12 +10,6 @@ namespace TaskBoard;
 // that spot. Dragging still pans the map, because the game reads that from the mouse directly.
 internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
 {
-    private static readonly FlightTask[] Choices =
-    {
-        FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.Intercept, FlightTask.Cap,
-        FlightTask.Recon, FlightTask.Transport
-    };
-
     private static TaskPicker _open;
     private Button _template;
     private GameObject _menu;
@@ -60,7 +54,7 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
     {
         if (_menu != null) Destroy(_menu);
         var choices = new List<(string, UnityAction)>();
-        foreach (FlightTask task in Choices)
+        foreach (FlightTask task in FlightRules.Settable)
             choices.Add((FlightRules.Name(task), () =>
             {
                 FlightBoard.SetOwnTask(task, position);

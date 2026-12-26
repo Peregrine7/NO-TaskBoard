@@ -54,6 +54,17 @@ internal static class FlightRules
     // The game's AI drops its drones this far from where they are wanted.
     internal const float DroneRange = 20000f;
 
+    // What a player can set, in the order of the menu, and what Task Boards accept from each other.
+    internal static readonly FlightTask[] Settable =
+    {
+        FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.DroneStrike,
+        FlightTask.Intercept, FlightTask.Cap, FlightTask.DroneCap,
+        FlightTask.Awacs, FlightTask.MissileDefence, FlightTask.Recon, FlightTask.Transport
+    };
+
+    // Flown with a radar or a laser, so running out of weapons does not end it.
+    internal static bool IsSupport(FlightTask task) => task is FlightTask.Awacs or FlightTask.MissileDefence;
+
     internal static bool IsDrones(FlightTask task) => task is FlightTask.DroneStrike or FlightTask.DroneCap;
 
     // What somebody joining this task flies: they bring no drones, laser or radar of their own.
@@ -69,7 +80,7 @@ internal static class FlightRules
         others != FlightTask.DroneStrike && weaponName != null && weaponName.Contains("A2A") ? FlightTask.DroneCap : FlightTask.DroneStrike;
 
     internal static bool Winchester(in FlightFacts f) =>
-        f.Armed && !f.CargoLoaded && (!f.AnyAmmo || (f.OrdnanceSpent && f.Target == TargetKind.None));
+        f.Armed && !f.CargoLoaded && !IsSupport(LikelyTask(f)) && (!f.AnyAmmo || (f.OrdnanceSpent && f.Target == TargetKind.None));
 
     internal static FlightIntent Resolve(in FlightFacts f)
     {
@@ -228,6 +239,8 @@ internal static class FlightRules
         FlightTask.Sead => Math.Max(MinimumAttackRadius, Math.Max(f.RadarRange, f.SurfaceRange)),
         FlightTask.Intercept => Math.Max(MinimumAttackRadius, f.AirRange),
         FlightTask.Cap => 20000f,
+        FlightTask.DroneStrike or FlightTask.DroneCap => DroneRange,
+        FlightTask.Awacs => 30000f,
         FlightTask.Transport => 3000f,
         FlightTask.Escort => 10000f,
         _ => 15000f
@@ -259,10 +272,42 @@ internal static class FlightRules
         FlightTask.AntiShip => "Attacking ships near " + grid,
         FlightTask.Intercept => "Intercepting enemy aircraft near " + grid,
         FlightTask.Cap => "Flying CAP around " + grid,
+        FlightTask.DroneStrike => "Flying a drone strike near " + grid,
+        FlightTask.DroneCap => "Flying drone CAP around " + grid,
+        FlightTask.Awacs => "Flying AWACS around " + grid,
+        FlightTask.MissileDefence => "Flying missile defence around " + grid,
         FlightTask.Recon => "Scouting around " + grid,
         FlightTask.Transport => "Flying a transport to " + grid,
         _ => null
     };
+
+    // "KR-67 Ifrit" is an Ifrit. A name without a type number is left whole.
+    internal static string Nickname(string airframe)
+    {
+        airframe = airframe?.Trim() ?? "";
+        int space = airframe.IndexOf(' ');
+        return space > 0 && airframe.IndexOfAny("0123456789".ToCharArray(), 0, space) >= 0 ? airframe.Substring(space + 1).Trim() : airframe;
+    }
+
+    // "Ifrit joining CAP with ...". Just "Joining CAP with ..." before you have an aircraft.
+    internal static string WithAirframe(string airframe, string line)
+    {
+        string name = Nickname(airframe);
+        return name.Length == 0 ? line : name + " " + char.ToLowerInvariant(line[0]) + line.Substring(1);
+    }
+
+    // The same for joining somebody, by what you will be flying. Their task may not be known yet.
+    internal static string Joining(FlightTask task, string player) => task switch
+    {
+        FlightTask.Strike => "Joining a strike with ",
+        FlightTask.Sead => "Joining SEAD with ",
+        FlightTask.AntiShip => "Joining a ship strike with ",
+        FlightTask.Intercept => "Joining an intercept with ",
+        FlightTask.Cap => "Joining CAP with ",
+        FlightTask.Recon => "Joining recon with ",
+        FlightTask.Transport => "Joining a transport run with ",
+        _ => "Joining "
+    } + player;
 
     internal static string Name(FlightPhase phase) => phase switch
     {

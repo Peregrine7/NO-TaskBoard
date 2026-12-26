@@ -52,7 +52,7 @@ area or, for attackers, the nearest known enemy group on the ground or objective
 
 ### Set your own task
 
-Press **SET TASK**, click the map and choose. Your stage then updates by itself: en route, active, and RTB once you run out
+Press **SET TASK**, click the map and choose from any task in the list above except ESCORT and RTB. Your stage then updates by itself: en route, active, and RTB once you run out
 of weapons, head home or leave the area. Landing at a base or losing your aircraft ends the task,
 and **CLEAR** drops it at any time.
 
@@ -75,7 +75,7 @@ listed together under their leader.
 
 - **Teammates with Task Board** see your task, its exact place and its stage on their TASK screen and map. This goes straight
   from your game to theirs through Steam, not through chat or the server, and stays up to date by itself.
-- **Everyone else on your team** gets **one line of team chat under your name**, such as `Flying CAP around Fd42`. Nothing
+- **Everyone else on your team** gets **one line of team chat under your name**, such as `Ifrit flying CAP around Fd42`. Nothing
   more is posted as you fly, land or clear the task.
 
 Task Board only accepts tasks from players on your own side whom you have not muted or blocked, and asks Steam to use its

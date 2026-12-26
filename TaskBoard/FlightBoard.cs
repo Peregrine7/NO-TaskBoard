@@ -429,7 +429,7 @@ internal static class FlightBoard
     private static bool? PrefersAir(SetTask set, Memory memory)
     {
         if (set != null && set.Task is not (FlightTask.None or FlightTask.Escort))
-            return set.Task is FlightTask.Intercept or FlightTask.Cap;
+            return set.Task is FlightTask.Intercept or FlightTask.Cap or FlightTask.DroneCap || FlightRules.IsSupport(set.Task);
         return memory.HadAir || memory.HadSurface ? FlightRules.IsFighter(memory.Air, memory.Surface, memory.Radar) : null;
     }
 
@@ -469,8 +469,8 @@ internal static class FlightBoard
             Following = set.Task == FlightTask.Escort,
             Homeward = facts.HeadingHome,
             // Following somebody, it is your own main weapons that count, not the ones their task needs.
-            Winchester = FlightRules.Winchester(facts) || !engaged
-                && FlightRules.Spent(set.Leader != null ? FlightRules.LikelyTask(facts) : set.Task, facts),
+            Winchester = !FlightRules.IsSupport(set.Task) && (FlightRules.Winchester(facts) || !engaged
+                && FlightRules.Spent(set.Leader != null ? FlightRules.LikelyTask(facts) : set.Task, facts)),
             OnGround = facts.OnGround,
             AtBase = atBase
         }, Time.timeSinceLevelLoad);

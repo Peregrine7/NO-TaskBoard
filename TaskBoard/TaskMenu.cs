@@ -21,6 +21,10 @@ internal static class TaskMenu
         // Open towards the middle, so the menu never runs off the edge.
         menu.pivot = new Vector2(at.x > sheet.rect.center.x ? 1f : 0f, at.y > sheet.rect.center.y ? 1f : 0f);
         menu.sizeDelta = new Vector2(Width + 8f, choices.Count * RowHeight + 8f);
+        // Nor off the top or bottom, should it be longer than half the map.
+        float height = menu.sizeDelta.y;
+        at.y = menu.pivot.y > 0f ? Mathf.Max(at.y, Mathf.Min(sheet.rect.yMax, sheet.rect.yMin + height))
+            : Mathf.Min(at.y, Mathf.Max(sheet.rect.yMin, sheet.rect.yMax - height));
         menu.localPosition = at;
         for (int i = 0; i < choices.Count; i++)
         {

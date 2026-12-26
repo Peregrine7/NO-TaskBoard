@@ -12,12 +12,6 @@ internal readonly struct TaskMessage
     internal const int MaxLength = 128;
     private const float MapLimit = 1000000f;
 
-    private static readonly FlightTask[] Tasks =
-    {
-        FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.Intercept, FlightTask.Cap,
-        FlightTask.Recon, FlightTask.Transport
-    };
-
     internal readonly FlightTask Task;      // none for a clear or a join; a joined task is the leader's
     internal readonly float X, Z;
     internal readonly ulong Leader;         // Steam ID; 0 unless following somebody
@@ -53,7 +47,7 @@ internal readonly struct TaskMessage
         if (parts[0] != Version || !TryPhase(parts[parts.Length - 1], out FlightPhase? phase)) return false;
         if (parts.Length == 6 && parts[1] == "SET")
         {
-            FlightTask task = Array.Find(Tasks, t => t.ToString() == parts[2]);
+            FlightTask task = Array.Find(FlightRules.Settable, t => t.ToString() == parts[2]);
             if (task == FlightTask.None || !TryMetres(parts[3], out float x) || !TryMetres(parts[4], out float z)) return false;
             message = new TaskMessage(task, x, z, 0, phase);
             return true;
