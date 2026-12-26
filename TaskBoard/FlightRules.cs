@@ -346,20 +346,9 @@ internal static class FlightRules
         _ => "NO TASK"
     };
 
-    // "Feldspar International Airport" is Feldspar. The rows have little room, and players say it that way too.
-    internal static string ShortName(string airbase)
-    {
-        string name = (airbase ?? "").Replace("<", "").Replace(">", "").Replace("[", "").Replace("]", "").Trim();
-        foreach (string kind in new[] { " International Airport", " Auxiliary Airstrip", " Naval Airbase", " Airport", " Airbase", " Airstrip", " Airfield", " Heliport" })
-        {
-            if (!name.EndsWith(kind, StringComparison.OrdinalIgnoreCase)) continue;
-            string bare = name.Substring(0, name.Length - kind.Length).Trim();
-            // Too plain on its own.
-            if (bare.Length > 0 && bare != "City") name = bare;
-            break;
-        }
-        return name.Length > 40 ? name.Substring(0, 40).Trim() : name;
-    }
+    // An airbase's name whole, as the mission gives it, less only the marks that would format text or chat.
+    internal static string PlaceName(string airbase) =>
+        (airbase ?? "").Replace("<", "").Replace(">", "").Replace("[", "").Replace("]", "").Trim();
 
     // Beside the task in the list: "Fd42", "Maris Fd42", "NW of Maris Fd42".
     internal static string Destination(in Where where)
@@ -372,18 +361,23 @@ internal static class FlightRules
         return $"{side} of {where.Name} {where.Grid}";
     }
 
-    // One letter less of a destination too long for its line, keeping the grid reference: "NW of Durgha Moun.. Fd42".
-    internal static string Shorten(string destination)
+    // One letter less of a name too long for its line: "Somebody with a long na..".
+    internal static string Shorten(string name)
     {
-        string grid = "";
-        int space = destination.LastIndexOf(' ');
-        if (space > 0 && destination.Length - space == 5 && char.IsDigit(destination[space + 4]))
-        {
-            grid = destination.Substring(space);
-            destination = destination.Substring(0, space);
-        }
-        destination = destination.TrimEnd('.');
-        return destination.Length < 2 ? destination + grid : destination.Substring(0, destination.Length - 1).TrimEnd() + ".." + grid;
+        name = name.TrimEnd('.');
+        return name.Length < 2 ? name : name.Substring(0, name.Length - 1).TrimEnd() + "..";
+    }
+
+    // `text` on one line or, if it is too long, two. Whatever does not fit on the second is cut off.
+    // `fits` says whether a piece fits on line 0, which it may share, or line 1.
+    internal static string Wrap(string text, Func<string, int, bool> fits)
+    {
+        if (fits(text, 0)) return text;
+        int split = text.LastIndexOf(' ');
+        while (split > 0 && !fits(text.Substring(0, split), 0)) split = text.LastIndexOf(' ', split - 1);
+        string first = split > 0 ? text.Substring(0, split) : "", second = text.Substring(split > 0 ? split + 1 : 0);
+        while (second.Length > 3 && !fits(second, 1)) second = Shorten(second);
+        return first + "\n" + second;
     }
 
     // A task somebody has just set, for teammates without the mod.

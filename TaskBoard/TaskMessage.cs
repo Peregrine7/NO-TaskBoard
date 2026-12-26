@@ -85,12 +85,18 @@ internal sealed class ShareLink
     internal const float FirstRetry = 30f, LastRetry = 300f;
     private string _told;
     private float _wait, _next;
+    private bool _heard, _again;
 
-    // Somebody who was never told anything need not hear that it has ended.
-    internal bool Due(string state, float now) =>
-        now >= _next && state != _told && (state != TaskMessage.Clear || _told != null);
+    // Somebody who was never told anything need not hear that it has ended, except as a hello: that is how
+    // two Task Boards find out about each other before either has a task to share.
+    internal bool Due(string state, float now, bool hello = false) =>
+        now >= _next && (state != _told || _again) && (state != TaskMessage.Clear || hello || _told is not (null or TaskMessage.Clear));
 
-    internal void Sent(string state) => _told = state;
+    internal void Sent(string state)
+    {
+        _told = state;
+        _again = false;
+    }
 
     internal void Failed(float now)
     {
@@ -104,5 +110,8 @@ internal sealed class ShareLink
     {
         _wait = 0f;
         _next = 0f;
+        // They may not have been listening yet for what they were told before. Once, or the two would never stop.
+        _again |= !_heard;
+        _heard = true;
     }
 }

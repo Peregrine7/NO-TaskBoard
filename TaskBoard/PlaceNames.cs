@@ -30,7 +30,7 @@ internal static class PlaceNames
         {
             // Not ships: they move.
             if (airbase == null || airbase.AttachedAirbase || airbase.center == null || airbase.SavedAirbase == null) continue;
-            string name = FlightRules.ShortName(airbase.SavedAirbase.DisplayName);
+            string name = FlightRules.PlaceName(airbase.SavedAirbase.DisplayName);
             GlobalPosition centre = airbase.center.GlobalPosition();
             float east = position.x - centre.x, north = position.z - centre.z;
             float distance = east * east + north * north;
@@ -49,7 +49,7 @@ internal static class PlaceNames
         if (Plugin.PlaceNames.Value && where.Grid.Length > 0 && target is Building
             && target.GetAirbase() is { } airbase && airbase != null && !airbase.AttachedAirbase && airbase.SavedAirbase != null)
         {
-            string name = FlightRules.ShortName(airbase.SavedAirbase.DisplayName);
+            string name = FlightRules.PlaceName(airbase.SavedAirbase.DisplayName);
             if (name.Length > 0) where = new Where(where.Grid, name);
         }
         return FlightRules.Destination(where);

@@ -225,5 +225,5 @@ internal static class TransportGuess
     }
 
     private static Place At(Airbase airbase, float need, bool wanted = false) =>
-        new(airbase.center.GlobalPosition(), FlightRules.ShortName(airbase.SavedAirbase.DisplayName), need, wanted);
+        new(airbase.center.GlobalPosition(), FlightRules.PlaceName(airbase.SavedAirbase.DisplayName), need, wanted);
 }

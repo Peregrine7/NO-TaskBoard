@@ -27,8 +27,14 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
   missile it shows MSL DEF, missile defence.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
 - **Destination:** beside the task, the airbase or grid square it is heading for. Within 10 km of an airbase, that is
-  named too, such as "NW of Maris Fd42". Only airbases your side holds, or has found the enemy at, are named.
+  named too, such as "NW of Maris Airport Fd42". Long names run onto a second line, and are cut at the end of that.
+  Only airbases your side holds, or has found the enemy at, are named.
 - **Target:** underneath, what it has selected to attack.
+
+A thin line at the left of each player's row is **green** if they have Task Board and **grey** if they are not known to.
+
+You, and everyone in your group if you have joined or are leading one, stay at the top while the list below scrolls. The
+**PLAYERS** button shows that list. **TASKS**, beside it, is empty for now.
 
 Click an aircraft in the list to centre the map on it. While you are dead or spectating, the camera follows it too. Click a
 friendly aircraft on the map and the list scrolls to it and highlights it.
@@ -88,6 +94,9 @@ them. Groups are listed together under their leader. Your own row is the dark on
   from your game to theirs through Steam, not through chat or the server, and stays up to date by itself.
 - **Everyone else on your team** gets **one line of team chat under your name**, such as `Ifrit flying CAP around Fd42`. Nothing
   more is posted as you fly, land or clear the task.
+
+With it on, your game also tells teammates' games that you have Task Board, for the green line in their list. Players who have
+it turned off, or an older version and no task to share, look the same as those without the mod.
 
 Task Board only accepts tasks from players on your own side whom you have not muted or blocked, and asks Steam to use its
 relays, so that players do not see each other's IP address.

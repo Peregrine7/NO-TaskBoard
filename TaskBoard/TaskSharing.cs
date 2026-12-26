@@ -18,6 +18,8 @@ internal static class TaskSharing
     private static readonly List<Player> Gone = new();
     private static readonly List<ulong> Answered = new();
     private static readonly List<(ulong from, string text)> Messages = new();
+    // Who has been heard from since the game was started: they have Task Board.
+    private static readonly HashSet<ulong> Known = new();
     private static bool _listening, _warned, _linked;
 
     // The line of team chat waiting to be posted, and the last one that was.
@@ -52,7 +54,13 @@ internal static class TaskSharing
         else if (Mention(own.Leader) is { } leader)
             text = own.Escort ? "Escorting " + leader : FlightRules.Joining(own.Task, leader);
         if (text != null && own.Aircraft != null && own.Aircraft.definition != null)
-            text = FlightRules.WithAirframe(own.Aircraft.definition.unitName, text);
+        {
+            string airframe = own.Aircraft.definition.unitName, plain = text;
+            text = FlightRules.WithAirframe(airframe, plain);
+            // Too long for one chat message with the name of the place: the grid reference alone, then.
+            if (text.Length > TaskMessage.MaxLength && own.Leader is null)
+                text = FlightRules.WithAirframe(airframe, FlightRules.Announcement(own.Task, PlaceNames.Describe(own.Position, own.Task).Grid));
+        }
         if (text == null || text == _announced && now - _announcedAt < RepeatAfter)
         {
             _announce = null;
@@ -80,6 +88,8 @@ internal static class TaskSharing
         Links.Clear();
         Requests.Clear();
     }
+
+    internal static bool HasMod(Player player) => player != null && Known.Contains(player.SteamID);
 
     // `own` is the task you set, if any. `mine` is your aircraft's entry, or null while you have none.
     internal static void Tick(FactionHQ hq, SetTask own, FlightEntry mine)
@@ -155,7 +165,9 @@ internal static class TaskSharing
         {
             Player player = Find(from);
             if (!IsTeammate(player, hq) || !TaskMessage.TryParse(text, out TaskMessage message)) continue;
-            if (Links.TryGetValue(player, out ShareLink link)) link.Heard();
+            Known.Add(from);
+            if (!Links.TryGetValue(player, out ShareLink link)) Links[player] = link = new ShareLink();
+            link.Heard();
             if (!_linked && SteamLink.Relayed(from) is { } relayed)
             {
                 _linked = true;
@@ -192,7 +204,7 @@ internal static class TaskSharing
         {
             if (!IsTeammate(player, hq)) continue;
             if (!Links.TryGetValue(player, out ShareLink link)) Links[player] = link = new ShareLink();
-            if (!link.Due(state, Time.unscaledTime)) continue;
+            if (!link.Due(state, Time.unscaledTime, Plugin.ShareTask.Value)) continue;
             if (SteamLink.Send(player.SteamID, state)) link.Sent(state);
             else link.Failed(Time.unscaledTime);
         }

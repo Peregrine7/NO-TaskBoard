@@ -346,10 +346,16 @@ Same(FlightRules.Announcement(FlightTask.Cap, new Where("Fd42", "Maris", "north-
 Same(FlightRules.Announcement(FlightTask.Cap, new Where("Fd42", "Maris")), "Flying CAP around Maris Fd42");
 Same(FlightRules.Announcement(FlightTask.Transport, new Where("Fd42", "Maris")), "Flying a transport to Maris Fd42");
 Same(FlightRules.Announcement(FlightTask.Transport, new Where("Fd42", "Maris", "east")), "Flying a transport east of Maris Fd42");
-Same(FlightRules.Shorten("NW of Durgha Mountain Fd42"), "NW of Durgha Mountai.. Fd42");
-Same(FlightRules.Shorten("NW of Durgha M.. Fd42"), "NW of Durgha.. Fd42");
-Same(FlightRules.Shorten("to Durgha Mountain Complex"), "to Durgha Mountain Comple..");
+Same(FlightRules.Shorten("Durgha Mountain"), "Durgha Mountai..");
+Same(FlightRules.Shorten("Durgha M.."), "Durgha..");
 Same(FlightRules.Shorten("a"), "a");
+Same(FlightRules.Shorten(""), "");
+// Long names go onto one more line, and are cut at the end of that: ten letters here on the first, twenty on the second.
+foreach (var (text, wrapped) in new[] { ("Maris Fd42", "Maris Fd42"), ("", ""), ("SW of N18 Highway strip Kc146", "SW of N18\nHighway strip Kc146"),
+    ("SW of N18 Highway strip, I7 Kc146", "SW of N18\nHighway strip, I7.."), ("International Fd42", "\nInternational Fd42"),
+    ("A Llanfairpwllgwyngyllgogerych Fd42", "A\nLlanfairpwllgwyngy..") })
+    Same(FlightRules.Wrap(text, (piece, line) => piece.Length <= (line == 0 ? 10 : 20)), wrapped);
+Same(FlightRules.Wrap("abcdef gh", (_, _) => false), "\na..");
 // A strike 1.5 km off is on the airbase; a CAP there is still to one side of it.
 Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Sead)), "Maris Fd42");
 Same(FlightRules.Announcement(FlightTask.Sead, Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Sead)), "Going after air defences at Maris Fd42");
@@ -363,10 +369,11 @@ foreach (FlightTask task in FlightRules.Settable)
         string said = FlightRules.WithAirframe("SFB-81 Darkreach", FlightRules.Announcement(task, new Where("Fd42", new string('x', 40), side)));
         Expect(said.Length <= 128 && !said.Contains("  "), true, $"Fits in one chat message: {said}");
     }
-foreach (var (full, brief) in new[] { ("Maris Airport", "Maris"), ("Feldspar International Airport", "Feldspar"), ("Vigil Cay Naval Airbase", "Vigil Cay"),
-    ("Ashwood Auxiliary Airstrip", "Ashwood"), ("City Airport", "City Airport"), ("Helibase J3", "Helibase J3"), ("Airport", "Airport"),
-    ("<b>Red Belt</b> Airstrip", "bRed Belt/b"), ("", ""), (null, "") })
-    Same(FlightRules.ShortName(full), brief);
+// Names are left whole.
+foreach (string name in new[] { "Maris Airport", "Feldspar International Airport", "N18 Highway strip, I7", new string('x', 60), "" })
+    Same(FlightRules.PlaceName(name), name);
+Same(FlightRules.PlaceName("<b>Red Belt</b> [2] "), "bRed Belt/b 2");
+Same(FlightRules.PlaceName(null), "");
 Expect(FlightRules.Joining(FlightTask.Cap, "[@1]") == "Joining CAP with [@1]", true, "Joining CAP");
 Expect(FlightRules.Joining(FlightTask.None, "[@1]") == "Joining [@1]", true, "Joining somebody with no known task");
 // The SET TASK menu, with ratings from the game's own data.
@@ -422,6 +429,31 @@ link.Sent("B");
 Expect(link.Due(TaskMessage.Clear, 1002f), true, "Clearing a shared task is told too");
 link.Sent(TaskMessage.Clear);
 Expect(link.Due(TaskMessage.Clear, 1003f), false, "Once");
+var hello = new ShareLink();
+Expect(hello.Due(TaskMessage.Clear, 0f, true), true, "A hello goes out without a task");
+hello.Sent(TaskMessage.Clear);
+Expect(hello.Due(TaskMessage.Clear, 1f, true), false, "One hello");
+hello.Heard();
+Expect(hello.Due(TaskMessage.Clear, 2f, false), false, "No hello while not sharing");
+Expect(hello.Due(TaskMessage.Clear, 2f, true), true, "Answered the first time they are heard");
+hello.Sent(TaskMessage.Clear);
+hello.Heard();
+Expect(hello.Due(TaskMessage.Clear, 3f, true), false, "But only the first time");
+Expect(hello.Due("A", 3f, true), true, "A task after a hello");
+hello.Sent("A");
+Expect(hello.Due("A", 4f, true), false, "Not repeated");
+Expect(hello.Due(TaskMessage.Clear, 4f, false), true, "Sharing turned off: the task is cleared");
+var cut = new ShareLink();
+cut.Sent("A");
+cut.Heard();
+Expect(cut.Due(TaskMessage.Clear, 0f, false), true, "Cleared even if first heard from just before");
+// Two of them, talking until neither has anything left to say.
+var (one, two) = (new ShareLink(), new ShareLink());
+int said2 = 0;
+for (float now = 0f; now < 20f; now++)
+    foreach (var (from, to) in new[] { (one, two), (two, one) })
+        if (from.Due(TaskMessage.Clear, now, true)) { from.Sent(TaskMessage.Clear); to.Heard(); said2++; }
+Expect(said2 is >= 2 and <= 4, true, $"Two hellos end: {said2}");
 
 if (failures > 0)
 {

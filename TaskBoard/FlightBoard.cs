@@ -83,6 +83,8 @@ internal static class FlightBoard
     }
 
     internal static readonly List<FlightEntry> Entries = new();
+    // How many of them, from the first, are you and the group you are in. None while you have no aircraft.
+    internal static int OwnGroup { get; private set; }
     internal static event Action Changed;
 
     private static readonly Dictionary<Aircraft, Memory> Seen = new();
@@ -264,6 +266,7 @@ internal static class FlightBoard
         FlightEntry mine = Entries.Find(e => e.Mine);
         while (mine?.Leader != null) mine = mine.Leader;
         if (mine != null) AddGroup(mine, 0);
+        OwnGroup = Ordered.Count;
         foreach (FlightEntry entry in Entries)
             if (entry.Leader == null && entry != mine) AddGroup(entry, 0);
         Entries.Clear();
@@ -349,7 +352,7 @@ internal static class FlightBoard
         FlightTask task = entry.Intent.Task;
         if (entry.Intent.Phase == FlightPhase.Rtb)
         {
-            if (home != null) Aim(entry, home.center.GlobalPosition(), FlightRules.ShortName(home.SavedAirbase.DisplayName));
+            if (home != null) Aim(entry, home.center.GlobalPosition(), FlightRules.PlaceName(home.SavedAirbase.DisplayName));
         }
         else if (entry.Escort)
         {
