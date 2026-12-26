@@ -18,6 +18,7 @@ internal sealed class TaskScreen : MonoBehaviour
     // All the room there is beside the map. The game's own screens are 650 tall.
     private const float Width = 450f, Height = 900f, Margin = 10f, Header = 84f;
     private const float RowHeight = 44f, TallRowHeight = 62f;
+    private static char _arrow;
     private static readonly Color Dim = new(0.62f, 0.68f, 0.64f);
 
     internal static TaskScreen Instance;
@@ -317,10 +318,11 @@ internal sealed class TaskScreen : MonoBehaviour
         Indent(row, entry.Depth, TaskColours.Of(intent.Task));
         string note = entry.Leader != null && !entry.Escort ? " (joined)" : entry.Shared ? " (shared)" : "";
         string stage = entry.Landed ? "LANDED" : FlightRules.Name(intent.Phase);
-        string where = entry.Position.HasValue ? Fit(row, FlightRules.Name(intent.Task) + note + " ", Plain(entry.Destination), stage) : "";
+        string arrow = $" {Arrow(row.Left)} ";
+        string where = entry.Position.HasValue ? arrow + Fit(row, FlightRules.Name(intent.Task) + note + arrow, Plain(entry.Destination), stage) : "";
         string left = $"{Plain(entry.Pilot)}{(entry.Mine ? " (you)" : "")}\n"
             + $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(intent.Task))}>{FlightRules.Name(intent.Task)}</color>"
-            + $"{dim}{note}</color> {where}";
+            + $"{dim}{note}</color>{where}";
         string right = $"{dim}{Plain(entry.Airframe)}</color>\n{stage}";
         if (entry.Position.HasValue)
         {
@@ -332,6 +334,13 @@ internal sealed class TaskScreen : MonoBehaviour
         row.Left.text = left;
         row.Right.text = right;
         row.Size.minHeight = row.Size.preferredHeight = entry.Position.HasValue ? TallRowHeight : RowHeight;
+    }
+
+    // The game's own font has no arrow; the one TextMeshPro falls back to does.
+    private static char Arrow(TMP_Text label)
+    {
+        if (_arrow == '\0') _arrow = label.font != null && label.font.HasCharacter('\u2192', true, true) ? '\u2192' : '>';
+        return _arrow;
     }
 
     private static string TargetName(Unit target) =>

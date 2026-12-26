@@ -16,7 +16,7 @@ internal static class TransportGuess
     private readonly struct Place
     {
         internal readonly GlobalPosition Position;
-        internal readonly string Name;      // with its preposition
+        internal readonly string Name;
         internal readonly float Need;
         internal readonly bool Wanted;      // a mission objective for this very cargo
 
@@ -167,7 +167,7 @@ internal static class TransportGuess
             if (unit != null && !unit.disabled && unit.definition != null && (naval ? unit is Ship : unit is GroundVehicle))
             {
                 float missing = unit.GetAmmoValue().Missing;
-                if (missing > 0f) Places.Add(new Place(unit.GlobalPosition(), "to " + unit.definition.unitName, missing));
+                if (missing > 0f) Places.Add(new Place(unit.GlobalPosition(), unit.definition.unitName, missing));
             }
     }
 
@@ -225,5 +225,5 @@ internal static class TransportGuess
     }
 
     private static Place At(Airbase airbase, float need, bool wanted = false) =>
-        new(airbase.center.GlobalPosition(), "to " + FlightRules.ShortName(airbase.SavedAirbase.DisplayName), need, wanted);
+        new(airbase.center.GlobalPosition(), FlightRules.ShortName(airbase.SavedAirbase.DisplayName), need, wanted);
 }

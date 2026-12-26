@@ -3,7 +3,7 @@ using NuclearOption.SavedMission;
 
 namespace TaskBoard;
 
-// Airbase names for places near one: "on Maris Fd42", "NW of Maris Fd42". The game names nothing else on its
+// Airbase names for places near one: "Maris Fd42", "NW of Maris Fd42". The game names nothing else on its
 // maps. Only airbases your side holds or has found the enemy at, since the map leaves the others out. Once
 // known, one stays known for the rest of the mission.
 internal static class PlaceNames
@@ -52,9 +52,8 @@ internal static class PlaceNames
             string name = FlightRules.ShortName(airbase.SavedAirbase.DisplayName);
             if (name.Length > 0) where = new Where(where.Grid, name);
         }
-        return FlightRules.Destination(where, task, false);
+        return FlightRules.Destination(where);
     }
 
-    internal static string InList(GlobalPosition position, FlightTask task, bool area = false) =>
-        FlightRules.Destination(Describe(position, task), task, area);
+    internal static string InList(GlobalPosition position, FlightTask task) => FlightRules.Destination(Describe(position, task));
 }

@@ -323,7 +323,7 @@ foreach (FlightTask task in FlightRules.Settable)
 // Places named after the airbase near them.
 void Same(string got, string expected) => Expect(got == expected, true, $"\"{expected}\", got \"{got}\"");
 foreach (var (east, north, listed, said) in new[] {
-    (500f, -900f, "on Maris Fd42", "Flying a strike on Maris Fd42"),
+    (500f, -900f, "Maris Fd42", "Flying a strike on Maris Fd42"),
     (0f, 5000f, "N of Maris Fd42", "Flying a strike north of Maris Fd42"),
     (-4000f, 4000f, "NW of Maris Fd42", "Flying a strike north-west of Maris Fd42"),
     (4000f, 4500f, "NE of Maris Fd42", "Flying a strike north-east of Maris Fd42"),
@@ -333,34 +333,30 @@ foreach (var (east, north, listed, said) in new[] {
     (-100f, -9900f, "S of Maris Fd42", "Flying a strike south of Maris Fd42"),
     (-3000f, -3000f, "SW of Maris Fd42", "Flying a strike south-west of Maris Fd42"),
     (-5000f, 100f, "W of Maris Fd42", "Flying a strike west of Maris Fd42"),
-    (8000f, 8000f, "near Fd42", "Flying a strike near Fd42") })
+    (8000f, 8000f, "Fd42", "Flying a strike near Fd42") })
 {
     Where where = Where.From("Fd42", "Maris", east, north, FlightTask.Strike);
-    Same(FlightRules.Destination(where, FlightTask.Strike, false), listed);
+    Same(FlightRules.Destination(where), listed);
     Same(FlightRules.Announcement(FlightTask.Strike, where), said);
 }
-Same(FlightRules.Destination(new Where("Fd42", "Maris"), FlightTask.Cap, true), "around Maris Fd42");
-Same(FlightRules.Destination(new Where("Fd42"), FlightTask.Cap, true), "around Fd42");
-Same(FlightRules.Destination(new Where(null), FlightTask.Cap, true), "off the map");
+Same(FlightRules.Destination(new Where("Fd42", "Maris")), "Maris Fd42");
+Same(FlightRules.Destination(new Where("Fd42")), "Fd42");
+Same(FlightRules.Destination(new Where(null)), "off the map");
 Same(FlightRules.Announcement(FlightTask.Cap, new Where("Fd42", "Maris", "north-west")), "Flying CAP north-west of Maris Fd42");
 Same(FlightRules.Announcement(FlightTask.Cap, new Where("Fd42", "Maris")), "Flying CAP around Maris Fd42");
 Same(FlightRules.Announcement(FlightTask.Transport, new Where("Fd42", "Maris")), "Flying a transport to Maris Fd42");
 Same(FlightRules.Announcement(FlightTask.Transport, new Where("Fd42", "Maris", "east")), "Flying a transport east of Maris Fd42");
-Same(FlightRules.Destination(new Where("Fd42"), FlightTask.Transport, false), "to Fd42");
-Same(FlightRules.Destination(new Where("Fd42", "Maris"), FlightTask.Strike, true), "near Maris Fd42");
-Same(FlightRules.Destination(new Where("Fd42", "Maris"), FlightTask.AntiShip, false), "at Maris Fd42");
-Same(FlightRules.Destination(new Where("Fd42"), FlightTask.Intercept, false), "near Fd42");
 Same(FlightRules.Shorten("NW of Durgha Mountain Fd42"), "NW of Durgha Mountai.. Fd42");
 Same(FlightRules.Shorten("NW of Durgha M.. Fd42"), "NW of Durgha.. Fd42");
 Same(FlightRules.Shorten("to Durgha Mountain Complex"), "to Durgha Mountain Comple..");
 Same(FlightRules.Shorten("a"), "a");
 // A strike 1.5 km off is on the airbase; a CAP there is still to one side of it.
-Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Sead), FlightTask.Sead, false), "on Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Sead)), "Maris Fd42");
 Same(FlightRules.Announcement(FlightTask.Sead, Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Sead)), "Going after air defences at Maris Fd42");
-Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Cap), FlightTask.Cap, false), "N of Maris Fd42");
-Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 300f, FlightTask.Cap), FlightTask.Cap, false), "around Maris Fd42");
-Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 2100f, FlightTask.Strike), FlightTask.Strike, false), "N of Maris Fd42");
-Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Transport), FlightTask.Transport, false), "to Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Cap)), "N of Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 300f, FlightTask.Cap)), "Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 2100f, FlightTask.Strike)), "N of Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Transport)), "Maris Fd42");
 foreach (FlightTask task in FlightRules.Settable)
     foreach (string side in new[] { null, "south-west" })
     {

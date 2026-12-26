@@ -10,7 +10,7 @@ internal sealed class FlightEntry
 {
     internal Aircraft Aircraft;
     internal string Pilot, Airframe;
-    internal string Destination;        // follows the task: "on Maris Fd42"
+    internal string Destination;        // a place, or whom it escorts
     internal FlightIntent Intent;
     internal GlobalPosition? Position;
     internal Unit Target;       // the enemy selected at that position, or at EscortTarget; none for a waypoint
@@ -349,7 +349,7 @@ internal static class FlightBoard
         FlightTask task = entry.Intent.Task;
         if (entry.Intent.Phase == FlightPhase.Rtb)
         {
-            if (home != null) Aim(entry, home.center.GlobalPosition(), "to " + FlightRules.ShortName(home.SavedAirbase.DisplayName));
+            if (home != null) Aim(entry, home.center.GlobalPosition(), FlightRules.ShortName(home.SavedAirbase.DisplayName));
         }
         else if (entry.Escort)
         {
@@ -396,7 +396,7 @@ internal static class FlightBoard
             GlobalPosition area = AreaGuess.Guess(aircraft,
                 entry.Intent.Phase == FlightPhase.Rtb ? FlightTask.Rtb : task, ref memory.Area);
             entry.Guessed = entry.Area = true;
-            Aim(entry, area, PlaceNames.InList(area, task, true));
+            Aim(entry, area, PlaceNames.InList(area, task));
         }
         entry.EtaMinutes = Eta(entry, here);
         return entry;

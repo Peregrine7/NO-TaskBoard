@@ -361,21 +361,12 @@ internal static class FlightRules
         return name.Length > 40 ? name.Substring(0, 40).Trim() : name;
     }
 
-    // Follows the task in the list: STRIKE "on Maris Fd42", CAP "NW of Maris Fd42", TRANSPORT "to Fd42".
-    internal static string Destination(in Where where, FlightTask task, bool area)
+    // Beside the task in the list: "Fd42", "Maris Fd42", "NW of Maris Fd42".
+    internal static string Destination(in Where where)
     {
         if (where.Grid.Length == 0) return "off the map";
-        string at = task switch
-        {
-            FlightTask.Strike or FlightTask.Sead or FlightTask.DroneStrike => "on",
-            FlightTask.AntiShip or FlightTask.Intercept or FlightTask.None => "at",
-            FlightTask.Transport or FlightTask.Rtb => "to",
-            _ => "around"
-        };
-        bool attack = at is "on" or "at";
-        if (attack && (area || where.Name == null)) at = "near";
-        if (where.Name == null) return $"{at} {where.Grid}";
-        if (where.Side == null) return $"{at} {where.Name} {where.Grid}";
+        if (where.Name == null) return where.Grid;
+        if (where.Side == null) return $"{where.Name} {where.Grid}";
         string[] words = where.Side.Split('-');
         string side = char.ToUpperInvariant(words[0][0]) + (words.Length > 1 ? char.ToUpperInvariant(words[1][0]).ToString() : "");
         return $"{side} of {where.Name} {where.Grid}";
