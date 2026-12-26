@@ -54,12 +54,17 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
     {
         if (_menu != null) Destroy(_menu);
         var choices = new List<(string, UnityAction)>();
+        Load? load = FlightBoard.OwnLoad();
         foreach (FlightTask task in FlightRules.Settable)
+        {
+            // Only what your aircraft and its load are fit for; everything before you have one.
+            if (load.HasValue && !load.Value.Suits(task)) continue;
             choices.Add((FlightRules.Name(task), () =>
             {
                 FlightBoard.SetOwnTask(task, position);
                 Finish();
             }));
+        }
         choices.Add(("CANCEL", Finish));
         _menu = TaskMenu.Show((RectTransform)transform, click, _template, choices);
     }

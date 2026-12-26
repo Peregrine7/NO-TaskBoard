@@ -280,6 +280,32 @@ foreach (FlightTask task in FlightRules.Settable)
     Expect(FlightRules.Joining(FlightRules.ForWingman(task), "[@1]").EndsWith(" with [@1]"), true, $"Joining names the mission: {task}");
 Expect(FlightRules.Joining(FlightTask.Cap, "[@1]") == "Joining CAP with [@1]", true, "Joining CAP");
 Expect(FlightRules.Joining(FlightTask.None, "[@1]") == "Joining [@1]", true, "Joining somebody with no known task");
+// The SET TASK menu, with ratings from the game's own data.
+string Menu(Load load) => string.Join(" ", Array.FindAll(FlightRules.Settable, t => load.Suits(t)));
+Load Carrying(params (bool gun, float air, float surface, float radar, float missile)[] weapons)
+{
+    var load = new Load();
+    foreach (var w in weapons) load.AddWeapon(w.gun, w.air, w.surface, w.radar, w.missile);
+    return load;
+}
+var cannon = (true, 0.2f, 0.2f, 0f, 0f);
+var doorGun = (true, 0.12f, 0.12f, 0f, 0f);
+var aam = (false, 0.93f, 0f, 0f, 0.56f);
+var agm = (false, 0.5f, 0.64f, 0f, 0f);
+var arm = (false, 0f, 0f, 1f, 0f);
+var laserTurret = (false, 0.01f, 0f, 0f, 0.2f);
+void Offers(Load load, string tasks, string why) => Expect(Menu(load) == tasks, true, $"{why}: {Menu(load)}");
+Offers(Carrying(cannon, aam), "Intercept Cap Recon", "Fighter");
+Offers(Carrying(cannon, agm), "Strike Sead AntiShip Recon", "Ground attack, cannon aside");
+Offers(Carrying(cannon, agm, aam), "Strike Sead AntiShip Intercept Cap Recon", "Both");
+Offers(Carrying(cannon, arm), "Sead Recon", "Anti-radar missiles");
+Offers(Carrying(cannon), "Strike Intercept Cap Recon", "Cannon only");
+Offers(Carrying(), "Recon", "Nothing aboard");
+Offers(Carrying(doorGun) with { Cargo = true }, "Strike Recon Transport", "Helicopter with troops and door guns");
+Offers(Carrying(laserTurret) with { Radar = true }, "Awacs MissileDefence Recon", "C-75 with radar and laser");
+Offers(new Load { CapDrones = true }, "DroneCap Recon", "C-75 with A2A drones");
+Offers(new Load { StrikeDrones = true }, "DroneStrike Recon", "C-75 with A2G drones");
+Offers(new Load { Jammer = true }, "Sead Recon", "Jammer");
 foreach (var (airframe, line) in new[] { ("KR-67 Ifrit", "Ifrit joining CAP with [@1]"), ("SAH-46 Chicane", "Chicane joining CAP with [@1]"),
     ("T/A-30 Compass", "Compass joining CAP with [@1]"), ("Black Hawk", "Black Hawk joining CAP with [@1]"),
     ("Ifrit", "Ifrit joining CAP with [@1]"), ("", "Joining CAP with [@1]"), (null, "Joining CAP with [@1]") })

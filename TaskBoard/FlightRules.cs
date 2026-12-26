@@ -45,6 +45,53 @@ internal readonly struct FlightIntent
     }
 }
 
+// What an aircraft has aboard, as far as it decides which tasks its player can set.
+internal struct Load
+{
+    public bool Cargo, StrikeDrones, CapDrones, Radar, Laser, Jammer;
+    public bool AirWeapon, SurfaceWeapon, RadarWeapon;      // missiles, bombs and rockets, by what each is mainly for
+    public bool AirGun, SurfaceGun;
+
+    // A door gun is no use against aircraft.
+    private const float AirGunRating = 0.2f;
+
+    internal void AddWeapon(bool gun, float air, float surface, float radar, float missile)
+    {
+        if (gun)
+        {
+            AirGun |= air >= AirGunRating;
+            SurfaceGun |= surface > 0f;
+        }
+        else if (FlightRules.IsDefence(false, air, surface, radar, missile)) Laser = true;
+        else
+        {
+            AirWeapon |= air > Math.Max(surface, radar);
+            SurfaceWeapon |= surface > 0f && surface >= air;
+            RadarWeapon |= radar > 0f;
+        }
+    }
+
+    // Guns only decide it for an aircraft that has nothing else to fight with.
+    internal readonly bool Suits(FlightTask task)
+    {
+        bool gunsOnly = !AirWeapon && !SurfaceWeapon && !RadarWeapon;
+        return task switch
+        {
+            FlightTask.Strike => SurfaceWeapon || gunsOnly && SurfaceGun,
+            FlightTask.AntiShip => SurfaceWeapon,
+            FlightTask.Sead => SurfaceWeapon || RadarWeapon || Jammer,
+            FlightTask.Intercept or FlightTask.Cap => AirWeapon || gunsOnly && AirGun,
+            FlightTask.DroneStrike => StrikeDrones,
+            FlightTask.DroneCap => CapDrones,
+            FlightTask.Awacs => Radar,
+            FlightTask.MissileDefence => Laser,
+            FlightTask.Transport => Cargo,
+            FlightTask.Recon => true,
+            _ => false
+        };
+    }
+}
+
 internal static class FlightRules
 {
     internal const float ObjectiveRadius = 10000f;

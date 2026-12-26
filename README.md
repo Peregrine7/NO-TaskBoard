@@ -52,7 +52,8 @@ area or, for attackers, the nearest known enemy group on the ground or objective
 
 ### Set your own task
 
-Press **SET TASK**, click the map and choose from any task in the list above except ESCORT and RTB. Your stage then updates by itself: en route, active, and RTB once you run out
+Press **SET TASK**, click the map and choose. The menu offers what your aircraft and its load are fit for, or
+everything if you have no aircraft yet. Your stage then updates by itself: en route, active, and RTB once you run out
 of weapons, head home or leave the area. Landing at a base or losing your aircraft ends the task,
 and **CLEAR** drops it at any time.
 

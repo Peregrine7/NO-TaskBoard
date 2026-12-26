@@ -535,6 +535,43 @@ internal static class FlightBoard
         return memory;
     }
 
+    // What you have aboard now. Parked, a spent weapon counts too, as it can be reloaded.
+    // Null without an aircraft, when there is nothing to go by.
+    internal static Load? OwnLoad()
+    {
+        if (!GameManager.GetLocalPlayer<Player>(out var me) || me.Aircraft is not { } aircraft || aircraft == null || aircraft.disabled)
+            return null;
+        var load = new Load();
+        bool parked = aircraft.radarAlt < 1f;
+        foreach (WeaponStation station in aircraft.weaponStations)
+        {
+            WeaponInfo info = station.WeaponInfo;
+            if (info == null || info.jato) continue;
+            RoleIdentity role = info.effectiveness;
+            // Hooks, jammers and lasers have nothing to run out of, and the game counts no ammunition for a laser.
+            bool endless = info.sling || info.jammer
+                || FlightRules.IsDefence(info.gun, role.antiAir, role.antiSurface, role.antiRadar, role.antiMissile);
+            if (!endless && station.Ammo <= 0 && !(parked && station.FullAmmo > 0)) continue;
+            if (info.mountedUnit)
+            {
+                if (FlightRules.DroneTask(info.weaponName, FlightTask.None) == FlightTask.DroneCap) load.CapDrones = true;
+                else load.StrikeDrones = true;
+            }
+            else if (station.Cargo || info.cargo || info.troops || info.sling) load.Cargo = true;
+            else if (info.jammer) load.Jammer = true;
+            else load.AddWeapon(info.gun, role.antiAir, role.antiSurface, role.antiRadar, role.antiMissile);
+        }
+        load.Radar = HasRadar(aircraft);
+        return load;
+    }
+
+    private static bool HasRadar(Aircraft aircraft)
+    {
+        foreach (HardpointSet set in aircraft.weaponManager.hardpointSets)
+            if (set?.mount.WeaponMount is { } fitted && fitted != null && fitted.radar) return true;
+        return false;
+    }
+
     private static void ReadWeapons(Aircraft aircraft, Unit target, Memory memory, ref FlightFacts facts)
     {
         if (facts.OnGround)
@@ -605,8 +642,7 @@ internal static class FlightBoard
                 facts.WeaponRange = Mathf.Max(facts.WeaponRange, info.targetRequirements.maxRange);
         }
         facts.OrdnanceSpent = ordnance && !ordnanceLeft;
-        foreach (HardpointSet set in aircraft.weaponManager.hardpointSets)
-            facts.RadarFitted |= set?.mount.WeaponMount is { } fitted && fitted != null && fitted.radar;
+        facts.RadarFitted = HasRadar(aircraft);
         // A transport is not on defence once it has delivered.
         facts.Defence = laser && !jammer && !memory.HadCargo;
         // Remembered, because jettisoned weapons leave no trace.
