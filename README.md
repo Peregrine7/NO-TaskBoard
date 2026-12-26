@@ -2,6 +2,9 @@
 
 **See what every friendly aircraft is up to, and where it is going.**
 
+> **AI-created:** all of this mod's code and documentation was written by AI (Anthropic's Claude Opus 5.6), apart from the
+> parts of UI Plus [credited below](#credits). A human provided the ideas, direction and in-game testing.
+
 Task Board is a mod for Nuclear Option that adds a **TASK** screen to the full-screen map. It lists your side's aircraft,
 players and AI, with their task, stage and approximate time to go, and draws a line on the map to where each one is headed.
 You can also set your own task, share it with your team, and join or escort other players.
@@ -157,8 +160,6 @@ still uses its small interface helpers and build setup. UI Plus itself descends 
 [ChaseCamPlus by CarloApri](https://github.com/CarloApri/NO-ChaseCamPlus). See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for details.
 
-Written with the help of Claude, an AI assistant.
-
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). This is an unofficial fan mod, not affiliated with the game's developers.
