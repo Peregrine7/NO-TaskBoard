@@ -9,7 +9,7 @@
     "Multiplayer"
   ],
   "imageUrl": "https://raw.githubusercontent.com/Peregrine7/NO-TaskBoard/v{VERSION}/docs/images/icon.png",
-  "imageHash": "sha256:{ICON_HASH}",
+  "imageHash": "{ICON_HASH}",
   "urls": [
     {
       "name": "info",
