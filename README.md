@@ -11,7 +11,7 @@ You can also set your own task, share it with your team, and join or escort othe
 
 Only you need it installed: the server and other players do not.
 
-![The full-screen map with the TASK screen open, and lines from friendly aircraft to where they are going](docs/images/overview.jpg)
+![The full-screen map with the TASK screen open: lines from friendly aircraft to where they are going, boxes around selected enemies, and a player who has joined another on a strike](docs/images/overview.jpg)
 
 ## Features
 
