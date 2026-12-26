@@ -558,6 +558,36 @@ for (float now = 0f; now < 20f; now++)
         if (from.Due(TaskMessage.Clear, now, true)) { from.Sent(TaskMessage.Clear); to.Heard(); said2++; }
 Expect(said2 is >= 2 and <= 4, true, $"Two hellos end: {said2}");
 
+// Pings
+foreach (PingType type in Enum.GetValues<PingType>())
+{
+    foreach (uint unit in new[] { 0u, 1234u, uint.MaxValue })
+    {
+        string line = TaskMessage.SetPing(type, -37504f, 26496f, unit);
+        Expect(TaskMessage.TryParse(line, out var ping) && ping.Ping == type && ping.X == -37500f && ping.Z == 26500f && ping.Unit == unit
+            && !ping.Ends && ping.Task == FlightTask.None && ping.Leader == 0, true, $"Round trip: {line}");
+        Expect(RequestMessage.TryParse(line, out _), false, $"Not a request: {line}");
+    }
+    Expect(PingRules.Announcement(type, new Where("Fd42")).EndsWith(" Fd42"), true, $"Names the place: {type}");
+}
+Expect(TaskMessage.SetPing(PingType.Enemy, -37500f, 26500f, 0) == "TB1 PING Enemy -37500 26500 -", true, "As the server expects a ping");
+Expect(TaskMessage.TryParse(TaskMessage.Set(FlightTask.Cap, 0f, 0f, null), out var noPing) && noPing.Ping == null, true, "A task is not a ping");
+foreach (string bad in new[] { "TB1 PING", "TB1 PING Enemy 0 0", "TB1 PING Enemy 0 0 0", "TB1 PING Enemy 0 0 -1", "TB1 PING Enemy 0 0 4294967296", "TB1 PING Enemy 0 0 EnRoute",
+    "TB1 PING Enemy NaN 0 -", "TB1 PING Enemy 0 2000000000 -", "TB1 PING Enemy 0 0 - -", "TB2 PING Enemy 0 0 -" })
+    Expect(TaskMessage.TryParse(bad, out _), false, $"Refused: {bad}");
+Expect(TaskMessage.TryParse("TB1 PING Fuel 0 0 -", out var later) && later.Ping == PingType.Ping, true, "An unknown kind of ping is a plain one");
+Expect(PingRules.Label("ENEMY", null, "FF0000") == "<color=#FF0000>ENEMY</color>", true, "Your own marker needs no name");
+Expect(PingRules.Label("DEFEND", "<b>{1}", "FF0000") == "<color=#FF0000>DEFEND</color> (b)(1)", true, "A pilot's name can't format a marker");
+Same(PingRules.Announcement(PingType.Enemy, new Where("Fd42")), "Enemy at Fd42");
+Same(PingRules.Announcement(PingType.Enemy, new Where("Fd42", "Maris Airport")), "Enemy at Maris Airport Fd42");
+Same(PingRules.Announcement(PingType.Enemy, new Where("Fd42", "Maris Airport", "north-west")), "Enemy north-west of Maris Airport Fd42");
+Same(PingRules.Announcement(PingType.Defend, new Where("Fd42", "Maris Airport")), "Defend Maris Airport Fd42");
+Expect(PingRules.Until(true, 100f, 300f, 300f) == 190f, true, "Lost early: a minute and a half more");
+Expect(PingRules.Until(false, 120f, 300f, 190f) == 300f, true, "Found again: the full time");
+Expect(PingRules.Until(true, 280f, 300f, 300f) == 370f, true, "Lost late");
+Expect(PingRules.Until(false, 330f, 300f, 370f) == 370f, true, "Found after its time: not cut short");
+Expect(PingRules.Until(true, 350f, 300f, 370f) == 390f, true, "Coming and going does not keep it alive");
+
 if (failures > 0)
 {
     Console.Error.WriteLine($"{failures} of {checks} checks failed.");

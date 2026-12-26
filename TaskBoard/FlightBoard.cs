@@ -93,6 +93,7 @@ internal static class FlightBoard
     private static readonly Dictionary<Aircraft, Memory> Seen = new();
     private static readonly List<Aircraft> Gone = new();
     private static MissionManager _mission;
+    private static bool _emptied;       // messages left over from the last mission have been dropped
     private static FactionHQ _side;
     private static float _next;
     private static bool _warned;
@@ -157,6 +158,12 @@ internal static class FlightBoard
         if (Time.unscaledTime < _next) return;
         _next = Time.unscaledTime + 1f;
         MissionManager mission = NetworkSceneSingleton<MissionManager>.i;
+        // As soon as a mission is over, so that what comes in while the next one loads is kept.
+        if (mission == null || mission != _mission)
+        {
+            if (!_emptied) TaskSharing.DropUnread();
+            _emptied = mission == null;
+        }
         if (mission != _mission)
         {
             _mission = mission;

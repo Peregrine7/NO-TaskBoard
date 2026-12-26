@@ -1,0 +1,32 @@
+# What a server can do for Task Board
+
+Everything here is optional. On a server that does none of it, Task Board shares tasks and pings from game to game and posts a line of team chat.
+
+## The command
+
+The server registers a chat command called `mark` with one text argument. **Its description must contain `Task Board`**; the mod takes any other
+`mark` for somebody else's command. The mod calls it in the background, so nothing of it shows in chat. An empty answer means done. A refusal's text
+is shown to that player.
+
+The mod then posts no chat lines of its own: telling players without the mod is up to the server. With the player's TEAM CHAT button off, the
+server is told nothing of what they do. Every player with Task Board sends a `TB1 CLEAR` soon after joining, so a server knows who has it.
+
+## The lines
+
+| Line | Meaning |
+|---|---|
+| `TB1 SET <Task> <x> <z> -` | The player set this task, at this place in metres |
+| `TB1 JOIN <id> -`, `TB1 ESCORT <id> -` | They fly with a player (Steam ID) or an AI aircraft (the game's unit number, below 4294967296) |
+| `TB1 CLEAR` | They have no task any more |
+| `TB1 PING <Ping, Enemy or Defend> <x> <z> <unit or ->` | They pinged a place or a unit |
+| `TB1 HELP <n>` | They call for help, wherever their aircraft is |
+| `TB1 WITH <n> <Join or Escort>` | They ask others to join or escort them |
+| `TB1 ASK <n> <Task> <x> <z>` | They ask for this task to be done at this place |
+| `TB1 HELP -`, `TB1 WITH -`, `TB1 ASK -` | That is over |
+
+Tasks: `Strike` `Sead` `AntiShip` `DroneStrike` `Intercept` `Cap` `DroneCap` `Awacs` `MissileDefence` `Recon` `Transport` `Csar`. `<n>` tells one request from the next by the same player. The last word of a task
+line may also be a stage. Later versions may add words, so ignore what you do not know.
+
+Check that a unit is known to the player's side before saying anything about it.
+
+A server that shows pings as mission objectives begins their unique names with `TB_PING_`. Task Board then does not take them for part of the mission.

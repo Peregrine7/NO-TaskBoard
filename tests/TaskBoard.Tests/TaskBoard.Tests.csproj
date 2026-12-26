@@ -8,6 +8,7 @@
     <Compile Include="../../TaskBoard/FlightRules.cs" Link="FlightRules.cs" />
     <Compile Include="../../TaskBoard/TaskIcons.cs" Link="TaskIcons.cs" />
     <Compile Include="../../TaskBoard/TaskMessage.cs" Link="TaskMessage.cs" />
+    <Compile Include="../../TaskBoard/PingRules.cs" Link="PingRules.cs" />
     <Compile Include="../../TaskBoard/RequestRules.cs" Link="RequestRules.cs" />
   </ItemGroup>
 </Project>

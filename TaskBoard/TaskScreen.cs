@@ -25,6 +25,7 @@ internal sealed class TaskScreen : MonoBehaviour
     private static readonly Color Dim = new(0.62f, 0.68f, 0.64f);
 
     internal static TaskScreen Instance;
+    internal Button Template => _setLabel.GetComponentInParent<Button>(true);
 
     private GameObject _panel;
     // You and your group, always in sight; then everybody else, or what there is to do.
@@ -294,7 +295,7 @@ internal sealed class TaskScreen : MonoBehaviour
     {
         bool open = TaskPicker.IsOpen && !TaskPicker.ForRequest;
         TaskPicker.Close();
-        if (!open && FlightBoard.CanSetOwn) TaskPicker.Open(_setLabel.GetComponentInParent<Button>(true));
+        if (!open && FlightBoard.CanSetOwn) TaskPicker.Open(Template);
         Refresh();
     }
 
@@ -304,7 +305,7 @@ internal sealed class TaskScreen : MonoBehaviour
         TaskPicker.Close();
         if (!open)
         {
-            Button template = _setLabel.GetComponentInParent<Button>(true);
+            Button template = Template;
             FollowMenu.OpenRequests(_panel, (RectTransform)_askButton.transform, template, () => TaskPicker.Open(template, true));
         }
         Refresh();
@@ -326,9 +327,9 @@ internal sealed class TaskScreen : MonoBehaviour
         Light(_lines, _linesLabel, Plugin.ShowLines.Value);
         Light(_share, _shareLabel, Plugin.ShareTask.Value);
         // You may have lost your aircraft while choosing.
-        if (TaskPicker.IsOpen && !TaskPicker.ForRequest && !FlightBoard.CanSetOwn) TaskPicker.Close();
+        if (TaskPicker.ForTask && !FlightBoard.CanSetOwn) TaskPicker.Close();
         _setLabel.alpha = FlightBoard.CanSetOwn ? 1f : 0.35f;
-        _setLabel.text = TaskPicker.IsOpen && !TaskPicker.ForRequest ? "CLICK MAP" : "SET TASK";
+        _setLabel.text = TaskPicker.ForTask ? "CLICK MAP" : "SET TASK";
         _clearLabel.alpha = FlightBoard.HasOwnTask ? 1f : 0.35f;
 
         Light(_playersTab, _playersLabel, !_onTasks);
@@ -489,7 +490,7 @@ internal sealed class TaskScreen : MonoBehaviour
         button.onClick.AddListener(() => Pick(row.Item));
         rect.gameObject.AddComponent<RightClick>().Clicked = click =>
         {
-            Button template = _setLabel.GetComponentInParent<Button>(true);
+            Button template = Template;
             if (row.Item?.Request != null) FollowMenu.Open(_panel, click, template, row.Item.Request);
             else if (row.Item?.Group != null) FollowMenu.Open(_panel, click, template, row.Item.Group);
             else FollowMenu.Open(_panel, click, template, row.Item?.Entry);

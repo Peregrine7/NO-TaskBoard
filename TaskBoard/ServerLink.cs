@@ -1,0 +1,60 @@
+using System;
+using Cysharp.Threading.Tasks;
+using NuclearOption.Chat;
+using NuclearOption.ModdingApi;
+using UnityEngine;
+
+namespace TaskBoard;
+
+// A server can pass tasks and pings on to players without Task Board. One that does has a chat command for it, and
+// the game tells every player which commands a server has. It gets the same lines as teammates do, as that command,
+// so none of it shows in chat.
+internal static class ServerLink
+{
+    private const string Command = "mark";
+    private static bool _warned;
+    private static string _refused;
+
+    internal static bool PassesOn
+    {
+        get
+        {
+            ChatCommandManager commands = NetworkSceneSingleton<ChatCommandManager>.i;
+            // Another server may have a command of that name for something else.
+            return commands != null && commands.TryGetModServerCommandDescriptor(Command, out ChatCommandDescriptor found)
+                && found.Description != null && found.Description.Contains("Task Board");
+        }
+    }
+
+    // With a link, what was not taken is tried again later, for as long as it is still so.
+    internal static void Send(string line, ShareLink link = null) => SendAsync(line, link).Forget();
+
+    private static async UniTaskVoid SendAsync(string line, ShareLink link)
+    {
+        ChatCommandResult? answer = await Run(line);
+        if (answer is { Success: true }) return;
+        // The same refusal of something tried again is said only once.
+        if (answer is { } refused && (link == null || refused.Message != _refused)) Tell(_refused = refused.Message);
+        link?.Failed(Time.unscaledTime);
+    }
+
+    private static async UniTask<ChatCommandResult?> Run(string line)
+    {
+        try
+        {
+            return await NetworkSceneSingleton<ChatCommandManager>.i.CmdExecuteCommand(Command, line);
+        }
+        catch (Exception e)
+        {
+            if (!_warned) Plugin.Logger.LogWarning("Telling the server: " + e.Message);
+            _warned = true;
+            return null;
+        }
+    }
+
+    // A line on this player's own screen only.
+    internal static void Tell(string text)
+    {
+        if (!string.IsNullOrEmpty(text) && SceneSingleton<GameplayUI>.i != null) SceneSingleton<GameplayUI>.i.GameMessage(text);
+    }
+}

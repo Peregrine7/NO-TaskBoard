@@ -212,7 +212,7 @@ internal static class TransportGuess
         float best = float.MaxValue;
         foreach (Objective objective in objectives)
         {
-            if (objective is not IObjectiveWithPosition placed || objective.SavedObjective.Hidden) continue;
+            if (objective is not IObjectiveWithPosition placed || objective.SavedObjective.Hidden || Markers.IsServerPing(objective)) continue;
             foreach (ObjectivePosition target in placed.Positions)
             {
                 float distance = FastMath.Distance(here, target.Position);

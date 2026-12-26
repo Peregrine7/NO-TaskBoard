@@ -53,6 +53,12 @@ internal static class SteamLink
         return SteamNetworkingMessages.AcceptSessionWithUser(ref identity);
     });
 
+    internal static void Close(ulong with)
+    {
+        SteamNetworkingIdentity identity = Identity(with);
+        SteamNetworkingMessages.CloseChannelWithUser(ref identity, Channel);
+    }
+
     internal static void Read(List<(ulong from, string text)> messages)
     {
         for (int total = 0; total < MaxPerRead; total += Batch)

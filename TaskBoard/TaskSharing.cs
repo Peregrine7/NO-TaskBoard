@@ -36,7 +36,8 @@ internal static class TaskSharing
 
     internal static void Announce(TaskRequest request)
     {
-        if (!Plugin.ShareTask.Value) return;
+        // Some servers tell everybody else themselves.
+        if (!Plugin.ShareTask.Value || ServerLink.PassesOn) return;
         // Help does not wait for a request made before it.
         Asking.Insert(request.Help ? 0 : Asking.Count, (request, Time.unscaledTime + (request.Help ? 0.5f : AnnounceAfter)));
     }
@@ -73,7 +74,7 @@ internal static class TaskSharing
     // You have just set this task. Waits a moment, so that a slip put right at once is not posted as well.
     internal static void Announce(SetTask own)
     {
-        _announce = Plugin.ShareTask.Value ? own : null;
+        _announce = Plugin.ShareTask.Value && !ServerLink.PassesOn ? own : null;
         _announceFrom = Time.unscaledTime + AnnounceAfter;
     }
 
@@ -131,6 +132,58 @@ internal static class TaskSharing
         Asking.Clear();
         Links.Clear();
         Requests.Clear();
+        Pings.Active.Clear();
+        Array.Clear(Server, 0, Server.Length);
+    }
+
+    // What came in the last moments of a mission says nothing about the next one, where the same numbers are other units.
+    internal static void DropUnread()
+    {
+        try
+        {
+            if (!SteamLink.Ready) return;
+            SteamLink.Read(Messages);
+            Messages.Clear();
+        }
+        catch (Exception e)
+        {
+            if (!_warned) Plugin.Logger.LogWarning("Task sharing: " + e);
+            _warned = true;
+        }
+    }
+
+    // What a server that passes things on was told last, of each of these. A call for help goes first.
+    private static readonly RequestTopic[] ServerTopics = { RequestTopic.Help, RequestTopic.With, RequestTopic.Ask };
+    private static readonly ShareLink[] Server = new ShareLink[ServerTopics.Length + 1];
+    private static float _serverNext;
+
+    // In place of the lines of team chat, so the TEAM CHAT button is for this too.
+    private static void TellServer(SetTask own, FlightEntry mine)
+    {
+        float now = Time.unscaledTime;
+        // Not at once after the last one: a server refuses what comes too fast.
+        if (now < _serverNext || !ServerLink.PassesOn) return;
+        for (int i = 0; i < Server.Length; i++)
+        {
+            bool task = i == ServerTopics.Length;
+            string state = !Plugin.ShareTask.Value ? task ? TaskMessage.Clear : RequestMessage.Nothing(ServerTopics[i])
+                : task ? State(own, mine, true) : TaskRequests.State(ServerTopics[i]);
+            // Said once in any case, so that the server knows who has Task Board.
+            Server[i] ??= task ? new ShareLink() : new ShareLink(RequestMessage.Nothing(ServerTopics[i]));
+            if (!Server[i].Due(state, now, task)) continue;
+            Server[i].Sent(state);
+            _serverNext = now + 1.5f;
+            ServerLink.Send(state, Server[i]);
+            return;
+        }
+    }
+
+    // Once, to every teammate, for who has Task Board does not show beforehand. A ping is over too soon to try again.
+    internal static void Broadcast(FactionHQ hq, string text)
+    {
+        if (!SteamLink.Ready) return;
+        foreach (Player player in UnitRegistry.playerLookupSteamId.Values)
+            if (IsTeammate(player, hq, true)) SteamLink.Send(player.SteamID, text);
     }
 
     internal static bool HasMod(Player player) => player != null && Known.Contains(player.SteamID);
@@ -143,6 +196,7 @@ internal static class TaskSharing
         {
             Post(own);
             PostRequest();
+            TellServer(own, mine);
             if (!SteamLink.Ready) return;
             if (!_listening)
             {
@@ -182,13 +236,17 @@ internal static class TaskSharing
         return Links[player] = links;
     }
 
-    private static string State(SetTask own, FlightEntry mine)
+    // A server hears only what and where: not how far along you are, nor of a landing. That may be a delivery, and the next
+    // take-off would be news again.
+    private static string State(SetTask own, FlightEntry mine, bool server = false)
     {
-        FlightPhase? phase = mine?.Intent.Phase;
+        FlightPhase? phase = server ? null : mine?.Intent.Phase;
         // Down again after the mission. What the mission was no longer matters.
         if (own == null || phase == FlightPhase.Ground && own.Station.Flown) return TaskMessage.Clear;
         // By reference: once the leader has left there is no place to name instead.
-        if (own.Leader is null) return TaskMessage.Set(own.Task, own.Position.x, own.Position.z, phase);
+        // Going on without a leader is nothing the player set, so it is no news for a server.
+        if (own.Leader is null)
+            return server && own.HasPosition ? TaskMessage.Clear : TaskMessage.Set(own.Task, own.Position.x, own.Position.z, phase);
         ulong id = own.Leader switch
         {
             Player player when player != null => player.SteamID,
@@ -228,6 +286,12 @@ internal static class TaskSharing
         foreach (var (from, text) in Messages)
         {
             Player player = Find(from);
+            if (player != null && (GameManager.MutedList.Contains(player) || GameManager.BlockList.Contains(player)))
+            {
+                // Else they would go on using up what is read in one go.
+                SteamLink.Close(from);
+                continue;
+            }
             if (!IsTeammate(player, hq)) continue;
             bool asks = RequestMessage.TryParse(text, out RequestMessage request);
             TaskMessage message = default;
@@ -240,6 +304,8 @@ internal static class TaskSharing
                 Plugin.Logger.LogInfo($"Task sharing reached a teammate ({(relayed ? "through Steam's relays" : "DIRECTLY, which should not happen")}).");
             }
             if (asks) TaskRequests.Receive(player, request);
+            else if (message.Ping is { } ping)
+                Pings.Add(player, ping, new GlobalPosition(message.X, 0f, message.Z), new PersistentID { Id = message.Unit });
             else if (message.Ends) FlightBoard.SetShared(player, null);
             else if (message.Leader == 0)
                 Share(player, new SetTask(message.Task, new GlobalPosition(message.X, 0f, message.Z)), message);

@@ -7,23 +7,26 @@ using Object = UnityEngine.Object;
 
 namespace TaskBoard;
 
-// A small list of choices at the cursor, made of the game's own buttons.
+// Small lists of choices, side by side, made of the game's own buttons.
 internal static class TaskMenu
 {
     private const float Width = 130f, RowHeight = 28f;
 
-    internal static GameObject Show(RectTransform sheet, PointerEventData click, Button template,
-        List<(string text, UnityAction choose)> choices)
+    internal static GameObject Show(RectTransform sheet, Vector2 cursor, Camera camera, Button template,
+        params List<(string text, UnityAction choose)>[] columns)
     {
-        return RectTransformUtility.ScreenPointToLocalPointInRectangle(sheet, click.position, click.pressEventCamera, out Vector2 at)
-            ? Show(sheet, at, Width, template, choices) : null;
+        return RectTransformUtility.ScreenPointToLocalPointInRectangle(sheet, cursor, camera, out Vector2 at)
+            ? Show(sheet, at, Width, template, columns) : null;
     }
 
-    internal static GameObject Show(RectTransform sheet, Vector2 at, float width, Button template, List<(string text, UnityAction choose)> choices)
+    internal static GameObject Show(RectTransform sheet, Vector2 at, float width, Button template,
+        params List<(string text, UnityAction choose)>[] columns)
     {
         RectTransform menu = Ui.Rect("Choices", sheet);
         menu.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.05f, 0.04f, 0.95f);
-        menu.sizeDelta = new Vector2(width + 8f, choices.Count * RowHeight + 8f);
+        int rows = 0;
+        foreach (var column in columns) rows = Mathf.Max(rows, column.Count);
+        menu.sizeDelta = new Vector2(columns.Length * (width + 8f), rows * RowHeight + 8f);
         // Open towards the middle, so the menu never runs off the edge.
         menu.pivot = new Vector2(at.x > sheet.rect.center.x ? 1f : 0f, at.y > sheet.rect.center.y ? 1f : 0f);
         // Nor off the top or bottom, should it be longer than half the map.
@@ -31,13 +34,14 @@ internal static class TaskMenu
         at.y = menu.pivot.y > 0f ? Mathf.Max(at.y, Mathf.Min(sheet.rect.yMax, sheet.rect.yMin + height))
             : Mathf.Min(at.y, Mathf.Max(sheet.rect.yMin, sheet.rect.yMax - height));
         menu.localPosition = at;
-        for (int i = 0; i < choices.Count; i++)
-        {
-            var rect = (RectTransform)TaskScreen.Copy(template, menu, choices[i].text, choices[i].choose, out _).transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
-            rect.sizeDelta = new Vector2(width, RowHeight - 2f);
-            rect.anchoredPosition = new Vector2(0f, -4f - i * RowHeight);
-        }
+        for (int c = 0; c < columns.Length; c++)
+            for (int i = 0; i < columns[c].Count; i++)
+            {
+                var rect = (RectTransform)TaskScreen.Copy(template, menu, columns[c][i].text, columns[c][i].choose, out _).transform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+                rect.sizeDelta = new Vector2(width, RowHeight - 2f);
+                rect.anchoredPosition = new Vector2(4f + c * (width + 8f), -4f - i * RowHeight);
+            }
         return menu.gameObject;
     }
 }
@@ -128,7 +132,7 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     {
         RectTransform sheet = NewSheet(panel);
         choices.Add(("CANCEL", Close));
-        if (TaskMenu.Show(sheet, click, template, choices) == null) Close();
+        if (TaskMenu.Show(sheet, click.position, click.pressEventCamera, template, choices) == null) Close();
     }
 
     private static RectTransform NewSheet(GameObject panel)
