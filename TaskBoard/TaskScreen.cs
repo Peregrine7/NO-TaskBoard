@@ -310,8 +310,11 @@ internal sealed class TaskScreen : MonoBehaviour
         Refresh();
     }
 
+    private float _helpRefused = -4f;
+
     private void CallHelp()
     {
+        if (!TaskRequests.Calling && !TaskRequests.CanCall) _helpRefused = Time.unscaledTime;
         TaskRequests.ToggleHelp();
         Refresh();
     }
@@ -339,7 +342,7 @@ internal sealed class TaskScreen : MonoBehaviour
             if (request.Help) _tasksTab.image.color = _tasksLabel.color = TaskColours.Help;
         }
         _tasksLabel.text = waiting > 0 ? $"TASKS ({waiting})" : "TASKS";
-        _helpLabel.text = TaskRequests.Calling ? "CANCEL HELP" : "HELP!";
+        _helpLabel.text = TaskRequests.Calling ? "CANCEL HELP" : Time.unscaledTime - _helpRefused < 4f ? "NOT AT BASE" : "HELP!";
         _helpButton.image.color = _helpLabel.color = TaskRequests.Calling || TaskRequests.CanCall ? TaskColours.Help : Color.grey;
         _askLabel.text = TaskPicker.ForRequest ? "CLICK MAP" : "CREATE REQUEST";
         Light(_askButton, _askLabel, true);
@@ -402,7 +405,7 @@ internal sealed class TaskScreen : MonoBehaviour
         string where = PlaceNames.InList(request.Position, request.Task);
         string from = request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : "";
         int joined = request.Players;
-        string status = joined > 0 ? $"{joined} joined" : "UNASSIGNED";
+        string status = joined > 0 ? $"{joined} joined" : request.Nearby > 0 ? $"{request.Nearby} nearby" : "UNASSIGNED";
         Aircraft own = GameManager.GetLocalPlayer<Player>(out var me) ? me.Aircraft : null;
         string away = own == null || own.disabled || request.Mine && request.Kind != RequestKind.Task ? ""
             : UnitConverter.DistanceReading(TaskRequests.Flat(own.GlobalPosition() - request.Position));

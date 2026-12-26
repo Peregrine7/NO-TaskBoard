@@ -473,6 +473,16 @@ Expect(asks.Due(RequestMessage.Help(1), 1f), false, "Said once");
 Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 1f), true, "Then that it is over");
 asks.Sent(RequestMessage.Nothing(RequestTopic.Ask));
 Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 2f), false, "Also once");
+asks = new ShareLink(RequestMessage.Nothing(RequestTopic.Help));
+asks.Heard();
+asks.Sent(RequestMessage.Help(2));
+asks.Failed(10f);
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Help), 11f), false, "The connection breaks: wait");
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Help), 10f + ShareLink.FirstRetry), true, "Whoever has Task Board hears that a call is over even so");
+asks = new ShareLink(RequestMessage.Nothing(RequestTopic.Help));
+asks.Sent(RequestMessage.Help(2));
+asks.Failed(10f);
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Help), 100f), false, "Never got through: nothing to end");
 
 Expect(RequestRules.Expired(true, false, 179f) || !RequestRules.Expired(true, true, 180f), false, "Help lasts three minutes, joined or not");
 Expect(RequestRules.Expired(false, false, 899f) || !RequestRules.Expired(false, false, 900f) || RequestRules.Expired(false, true, 9000f), false, "A request lasts until 15 minutes with nobody on it");

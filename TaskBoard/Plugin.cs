@@ -12,8 +12,8 @@ public class Plugin : BaseUnityPlugin
     internal static new ManualLogSource Logger;
     internal static ConfigEntry<bool> TaskScreen;
     internal static ConfigEntry<bool> ShowLines;
-    // The line of team chat only. Teammates with Task Board always get what you set.
-    internal static ConfigEntry<bool> ShareTask;
+    // The line of team chat, and what teammates' Task Boards are told of your task.
+    internal static ConfigEntry<bool> ShareTask, ShareWithTaskBoard;
     internal static ConfigEntry<bool> PlaceNames;
     internal static ConfigEntry<bool> CompassMarker;
 
@@ -25,7 +25,9 @@ public class Plugin : BaseUnityPlugin
         ShowLines = Config.Bind("Tasks", "ShowLines", true,
             "Draw a line from each friendly aircraft to where it is going, on the full-screen map and the minimap. The SHOW LINES button on the TASK screen changes this too.");
         ShareTask = Config.Bind("Tasks", "ShareTask", true,
-            "Post one line to team chat under your name when you set a task, make a request or call for help. Teammates with Task Board see these on their TASK screen either way. The TEAM CHAT button on the TASK screen changes this too.");
+            "Post one line to team chat under your name when you set a task, make a request or call for help. The TEAM CHAT button on the TASK screen changes this too.");
+        ShareWithTaskBoard = Config.Bind("Tasks", "ShareWithTaskBoard", true,
+            "Show the task you set to teammates with Task Board, on their TASK screen and map. It goes to them through Steam. Requests, calls for help and your answers to them reach them either way.");
         PlaceNames = Config.Bind("Tasks", "PlaceNames", true,
             "Name the airbase beside the grid reference for places within 10 km of one, in the TASK screen and in the line of team chat. Only airbases your side holds or has found the enemy at.");
         CompassMarker = Config.Bind("Tasks", "CompassMarker", false,

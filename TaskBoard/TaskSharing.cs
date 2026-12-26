@@ -9,7 +9,7 @@ namespace TaskBoard;
 
 // Shares the task you set with teammates who have Task Board, from game to game through Steam, so it works
 // on any server. Everybody else gets one line of team chat when you set a task, and nothing after that.
-// The TEAM CHAT button is for that line only.
+// The TEAM CHAT button is for that line only; ShareWithTaskBoard is for your teammates' Task Boards.
 internal static class TaskSharing
 {
     private const float RequestSeconds = 60f, AnnounceAfter = 2f, AnnounceWithin = 20f, RepeatAfter = 60f;
@@ -29,9 +29,10 @@ internal static class TaskSharing
     private static string _announced;
 
     // Requests waiting for their line of team chat, a while apart.
+    // A call for help waits for nothing but the last call.
     private const float AskEvery = 30f, AskWithin = 60f;
     private static readonly List<(TaskRequest request, float from)> Asking = new();
-    private static float _asked = -AskEvery;
+    private static float _asked = -AskEvery, _called = -AskEvery;
 
     internal static void Announce(TaskRequest request)
     {
@@ -44,8 +45,9 @@ internal static class TaskSharing
     {
         float now = Time.unscaledTime;
         Asking.RemoveAll(a => !Plugin.ShareTask.Value || !PlayerSettings.chatEnabled || !TaskRequests.IsCurrent(a.request) || now > a.from + AskWithin);
-        if (Asking.Count == 0 || now < Asking[0].from || now - _asked < AskEvery) return;
+        if (Asking.Count == 0 || now < Asking[0].from) return;
         TaskRequest request = Asking[0].request;
+        if (now - (request.Help ? _called : _asked) < AskEvery) return;
         // Company is for what they are doing. Those joining them go where they are going, if that is known.
         FlightEntry maker = request.Kind is RequestKind.Join or RequestKind.Escort ? request.Maker : null;
         FlightTask task = maker != null ? maker.Intent.Task : request.Task;
@@ -56,14 +58,15 @@ internal static class TaskSharing
         if (text.Length > TaskMessage.MaxLength) text = Line(new Where(where.Grid));
         if (NetworkSceneSingleton<ChatManager>.i == null || !ChatManager.CanSend(text, false, false)) return;
         Asking.RemoveAt(0);
-        _asked = now;
+        if (request.Help) _called = now;
+        else _asked = now;
         ChatManager.SendChatMessage(text, false);
 
         string Line(in Where place) => request.Kind switch
         {
             RequestKind.Help => RequestRules.HelpLine(place),
-            RequestKind.Task => RequestRules.AskLine(task, place, request.Players),
-            _ => RequestRules.WithLine(request.Kind == RequestKind.Escort, task, place, request.Players)
+            RequestKind.Task => RequestRules.AskLine(task, place, request.Players + request.Nearby),
+            _ => RequestRules.WithLine(request.Kind == RequestKind.Escort, task, place, request.Players + request.Nearby)
         };
     }
 
@@ -153,7 +156,9 @@ internal static class TaskSharing
             }
             Answer(hq);
             Receive(hq);
-            States[0] = State(own, mine);
+            // Coming to whoever asks for it shows only by whom you follow, so they have to know.
+            bool answers = own?.Leader is Player asker && TaskRequests.All.Exists(r => r.Kind != RequestKind.Task && r.From == asker);
+            States[0] = Plugin.ShareWithTaskBoard.Value || answers ? State(own, mine) : TaskMessage.Clear;
             foreach (RequestTopic topic in RequestMessage.Topics)
                 States[1 + (int)topic] = TaskRequests.State(topic);
             Send(hq);
@@ -165,6 +170,7 @@ internal static class TaskSharing
         }
     }
 
+    private static readonly string CsarStart = TaskMessage.Set(FlightTask.Csar, 0f, 0f, null).Split('0')[0];
     private static readonly string[] States = new string[1 + RequestMessage.Topics.Length];
 
     private static ShareLink[] LinksTo(Player player)
@@ -196,9 +202,10 @@ internal static class TaskSharing
         UnitRegistry.playerLookupSteamId.TryGetValue(new CSteamID(id), out Player player) && player != null ? player : null;
 
     // Another player on your side whom you have not blocked or muted.
-    internal static bool IsTeammate(Player player, FactionHQ hq) =>
+    // Whom you have only muted still gets what you share.
+    internal static bool IsTeammate(Player player, FactionHQ hq, bool muted = false) =>
         player != null && player.SteamID != 0 && player.HQ == hq
-        && !GameManager.MutedList.Contains(player) && !GameManager.BlockList.Contains(player)
+        && (muted || !GameManager.MutedList.Contains(player)) && !GameManager.BlockList.Contains(player)
         && !(GameManager.GetLocalPlayer<Player>(out var me) && me == player);
 
     // Only teammates get through at all. Somebody still joining may turn into one, so requests wait a while.
@@ -258,15 +265,17 @@ internal static class TaskSharing
     {
         Gone.Clear();
         foreach (Player player in Links.Keys)
-            if (!IsTeammate(player, hq)) Gone.Add(player);
+            if (!IsTeammate(player, hq, true)) Gone.Add(player);
         foreach (Player player in Gone) Links.Remove(player);
         foreach (Player player in UnitRegistry.playerLookupSteamId.Values)
         {
-            if (!IsTeammate(player, hq)) continue;
+            if (!IsTeammate(player, hq, true)) continue;
             ShareLink[] links = LinksTo(player);
             for (int i = 0; i < links.Length; i++)
             {
                 if (!links[i].Due(States[i], Time.unscaledTime, i == 0)) continue;
+                // Versions before CSAR ignore it, and would go on showing the task before.
+                if (i == 0 && States[i].StartsWith(CsarStart, StringComparison.Ordinal)) SteamLink.Send(player.SteamID, TaskMessage.Clear);
                 if (SteamLink.Send(player.SteamID, States[i])) links[i].Sent(States[i]);
                 else links[i].Failed(Time.unscaledTime);
             }

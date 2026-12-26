@@ -101,7 +101,8 @@ and turns red when somebody calls for help.
 ![The TASKS page beside the map: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR](docs/images/tasks-page.jpg)
 
 - **HELP!** calls teammates to your aircraft. It follows you, and ends after 3 minutes, when you land at a base or lose the
-  aircraft, or when you press it again. To call without opening the map, bind **Task Board Request Help** in the game's
+  aircraft, or when you press it again.
+  Whoever you follow can answer too: you then stop following them. That takes this version on both sides. To call without opening the map, bind **Task Board Request Help** in the game's
   flight controls, to a key or a joystick button. It has no key until you give it one.
 - **CREATE REQUEST** offers three kinds. You can have one at a time; right-click it to remove it, or to join it yourself
   if it is a task on the map. It goes after 15 minutes with
@@ -116,7 +117,7 @@ and turns red when somebody calls for help.
   ![After CLICK MAP: the list of tasks to ask for, each in the colour of its line, over the map](docs/images/click-map.jpg)
 
 - **Requests** nobody has taken come first, then those with players on them, who are listed underneath.
-  Players already flying the same task near there are moved under the request and counted as on it. The line in team chat
+  Players already flying the same task near there are moved under the request and shown as nearby until somebody joins it. The line in team chat
   says how many, such as `Requesting CAP north of Maris Airport Fd42 (2 already on it)`.
 - **Player tasks** come after: what players have set for themselves, then, fainter, what Task Board works out they are doing.
   The same task near the same place is listed once, with everybody on it underneath.
@@ -179,6 +180,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
 | `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request or call for help. Same as the TEAM CHAT button. |
+| `ShareWithTaskBoard` | `true` | Shows the task you set to teammates with Task Board. Requests, calls for help and answers to them reach them either way. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
 | `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |

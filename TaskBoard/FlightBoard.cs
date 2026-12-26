@@ -117,10 +117,10 @@ internal static class FlightBoard
         _next = 0f;
     }
 
-    internal static void Follow(UnityEngine.Object leader, bool escort)
+    internal static void Follow(UnityEngine.Object leader, bool escort, (ulong Owner, int Number)? request = null)
     {
         if (!CanSetOwn) return;
-        _own = new SetTask(leader, escort);
+        _own = new SetTask(leader, escort) { Request = request };
         TaskSharing.Announce(_own);
         _next = 0f;
     }
@@ -193,6 +193,8 @@ internal static class FlightBoard
             // Ejecting counts too, even while the empty aircraft flies on.
             if (!CanSetOwn || _own?.Aircraft is { } flown && (flown == null || flown.disabled
                 || GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != flown)) _own = null;
+            // Whom you followed has answered your call for help: from now on they follow you.
+            if (TaskRequests.Calling && _own?.Leader is Player lead && !CanFollow(lead)) _own = null;
             Rebuild(map.HQ);
             TaskRequests.Tick(map.HQ, Entries.Find(e => e.Mine));
             Changed?.Invoke();
@@ -268,10 +270,13 @@ internal static class FlightBoard
                 progress = true;
             }
             if (progress) continue;
-            // Following each other in a circle: nobody leads, so let one of them go.
-            Aircraft last = Followers[Followers.Count - 1];
+            // Following each other in a circle: nobody leads, so let one of them go. First whoever calls for help, as
+            // the one they followed is on the way to them.
+            int loose = Followers.FindIndex(a => TaskRequests.IsCalling(a.Player) && Followers.Exists(b =>
+                SetFor(b, me != null && me.Aircraft == b) is { Escort: true } set && set.Leader == a.Player));
+            Aircraft last = Followers[loose < 0 ? Followers.Count - 1 : loose];
             bool own = me != null && me.Aircraft == last;
-            Followers.RemoveAt(Followers.Count - 1);
+            Followers.Remove(last);
             Drop(last, own);
             Entries.Add(Read(last, hq, own, null));
         }

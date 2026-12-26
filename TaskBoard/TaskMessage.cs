@@ -104,7 +104,8 @@ internal sealed class ShareLink
 
     internal void Failed(float now)
     {
-        _told = null;
+        // Whoever has Task Board may have got it all the same, and has to hear when it is over.
+        _told = _heard && _told != null ? "" : null;
         _wait = _wait <= 0f ? FirstRetry : Math.Min(LastRetry, _wait * 2f);
         _next = now + _wait;
     }

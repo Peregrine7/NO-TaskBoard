@@ -32,6 +32,7 @@ internal static class HelpKey
                 TaskRequests.ToggleHelp();
                 Say("Call for help cancelled");
             }
+            else if (!Plugin.TaskScreen.Value) Say("Task Board is turned off in its settings");
             else if (!TaskRequests.CanCall) Say("You can only call for help away from base");
             else
             {

@@ -81,10 +81,11 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     {
         Close();
         var choices = new List<(string, UnityAction)>();
+        if (TaskRequests.CanAnswer(request)) choices.Add(("ANSWER", () => Choose(() => TaskRequests.Join(request))));
         if (TaskRequests.IsOn(request)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
         else if (!FlightBoard.CanSetOwn) choices.Add(NoAircraft);
         else if (request.Kind == RequestKind.Task) choices.Add((Join(request.Task), () => Choose(() => TaskRequests.Join(request))));
-        else if (request.From != null && FlightBoard.CanFollow(request.From))
+        else if (TaskRequests.CanJoin(request))
             choices.Add((request.Kind == RequestKind.Join ? "JOIN MISSION" : "ESCORT", () => Choose(() => TaskRequests.Join(request))));
         if (request.Mine) choices.Add(("REMOVE", () => Choose(() => TaskRequests.Remove(request))));
         if (choices.Count > 0) Show(panel, click, template, choices);

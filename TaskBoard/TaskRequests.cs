@@ -14,15 +14,18 @@ internal sealed class TaskRequest
     internal FlightEntry Maker;     // their aircraft in the list, if they have one
     internal int Number;
     internal FlightTask Task;
-    internal bool MakerOn;      // whoever made it has joined it too
     internal GlobalPosition Position;
     internal float Since;       // when it was made, or somebody was last on it
     // What its maker had selected there, or the pilots down there. With all of it destroyed or picked up there is nothing left to ask for.
     internal readonly HashSet<Unit> Targets = new();
     // Everybody on it: those who chose to be, and those flying the same task there anyway.
     internal readonly List<FlightEntry> Joined = new();
-    // How many that is, once somebody has taken it on. Whoever asked and only happens to fly it still needs others.
-    internal int Players => Joined.Exists(e => MakerOn || e.Player != From) ? Joined.Count : 0;
+    // Of those, who only happens to be there: flying the same, or the caller's escort from before the call.
+    internal readonly List<FlightEntry> Around = new();
+    internal HashSet<Player> Escorts;       // from before a call for help
+    // How many have taken it on, and how many others than whoever asks fly the same near there.
+    internal int Players => Joined.Count - Around.Count;
+    internal int Nearby => Kind != RequestKind.Task ? 0 : Around.FindAll(e => e.Player != From).Count;
 }
 
 // The requests of your side: yours, and the ones teammates with Task Board share. Each stays with whoever
@@ -99,8 +102,30 @@ internal static class TaskRequests
     {
         if (request.From == null) return;
         if (request.Kind == RequestKind.Task) FlightBoard.SetOwnTask(request.Task, request.Position, (request.From.SteamID, request.Number));
-        else if (FlightBoard.CanFollow(request.From)) FlightBoard.Follow(request.From, request.Kind != RequestKind.Join);
+        else if (CanJoin(request))
+        {
+            // Your own wingman calls: they stop following you, and you go to them.
+            if (!FlightBoard.CanFollow(request.From)) FlightBoard.SetShared(request.From, null);
+            FlightBoard.Follow(request.From, request.Kind != RequestKind.Join, request.Help ? (request.From.SteamID, request.Number) : null);
+        }
     }
+
+    // You were their escort before they called, and have not said that you come to help.
+    internal static bool CanAnswer(TaskRequest request) =>
+        request.Help && GameManager.GetLocalPlayer<Player>(out var me) && request.Escorts != null && request.Escorts.Contains(me);
+
+    // Said so, rather than only being their escort.
+    private static bool Answers(Player player, TaskRequest request)
+    {
+        if (request.From == null) return false;
+        (ulong Owner, int Number) call = (request.From.SteamID, request.Number);
+        return GameManager.GetLocalPlayer<Player>(out var me) && me == player ? FlightBoard.OwnRequest == call
+            : On.TryGetValue(player, out var on) && on == call;
+    }
+
+    // Anybody's call for help can be answered, also by whom the caller follows.
+    internal static bool CanJoin(TaskRequest request) =>
+        request.From != null && !request.Mine && (request.Help || FlightBoard.CanFollow(request.From));
 
     internal static bool IsOn(TaskRequest request) =>
         request.Kind == RequestKind.Join ? FlightBoard.IsFollowing(request.From) && !FlightBoard.IsEscorting(request.From)
@@ -129,12 +154,18 @@ internal static class TaskRequests
         Dictionary<Player, TaskRequest> requests = kind == RequestKind.Help ? Helps : with ? Withs : Asks;
         if (message.Number == 0) requests.Remove(from);
         else
+        {
+            // Told again after a break in the connection.
+            if (requests.TryGetValue(from, out TaskRequest known) && known.Kind == kind && known.Number == message.Number) return;
             requests[from] = new TaskRequest
             {
                 From = from, Kind = kind, Number = message.Number, Task = message.Task,
                 Position = new GlobalPosition(message.X, 0f, message.Z), Since = Time.unscaledTime
             };
+        }
     }
+
+    internal static bool IsCalling(Player player) => player != null && (Helps.ContainsKey(player) || _help != null && _help.From == player);
 
     // After the list of aircraft is made: who is on what, what is over, and in which order it goes.
     internal static void Tick(FactionHQ hq, FlightEntry mine)
@@ -143,6 +174,11 @@ internal static class TaskRequests
         Forget(Helps, hq);
         Forget(Withs, hq);
         Forget(On, hq);
+        // Its maker ends a call. Should that not get through, it is over a little later all the same.
+        Left.Clear();
+        foreach (var call in Helps)
+            if (Time.unscaledTime - call.Value.Since > RequestRules.HelpSeconds + 30f) Left.Add(call.Key);
+        foreach (Player player in Left) Helps.Remove(player);
         CanCall = mine != null && !mine.AtBase;
         if (!CanCall) _help = null;
         CanLead = mine != null && !(mine.AtBase && mine.Landed);
@@ -158,7 +194,7 @@ internal static class TaskRequests
         {
             TaskRequest request = All[i];
             request.Joined.Clear();
-            request.MakerOn = false;
+            request.Around.Clear();
             request.Maker = FlightBoard.Entries.Find(e => e.Player != null && e.Player == request.From);
             if (request.Kind != RequestKind.Task)
             {
@@ -171,6 +207,19 @@ internal static class TaskRequests
                 request.Position = caller.GlobalPosition();
             }
         }
+        // Whoever escorted them already has not answered the call.
+        foreach (TaskRequest request in All)
+        {
+            if (!request.Help) continue;
+            bool first = request.Escorts == null;
+            request.Escorts ??= new HashSet<Player>();
+            if (first)
+            {
+                foreach (FlightEntry entry in FlightBoard.Entries)
+                    if (entry.Player != null && IsOn(entry, request) && !Answers(entry.Player, request)) request.Escorts.Add(entry.Player);
+            }
+            else request.Escorts.RemoveWhere(p => Answers(p, request) || !FlightBoard.Entries.Exists(e => e.Player == p && IsOn(e, request)));
+        }
         // The same order for everybody, so that a task matching two requests goes to the same one.
         All.Sort(ByMaker);
         foreach (FlightEntry entry in FlightBoard.Entries)
@@ -181,10 +230,12 @@ internal static class TaskRequests
                 if (IsOn(entry, request))
                 {
                     request.Joined.Add(entry);
-                    request.MakerOn |= entry == request.Maker;
+                    if (request.Escorts != null && entry.Player != null && request.Escorts.Contains(entry.Player)) request.Around.Add(entry);
                     on = true;
                 }
-            if (!on) All.Find(r => Matches(entry, r))?.Joined.Add(entry);
+            if (on || All.Find(r => Matches(entry, r)) is not { } same) continue;
+            same.Joined.Add(entry);
+            same.Around.Add(entry);
         }
         for (int i = All.Count - 1; i >= 0; i--)
         {
