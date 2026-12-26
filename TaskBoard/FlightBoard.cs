@@ -69,7 +69,7 @@ internal static class FlightBoard
     {
         internal float AirborneSince = -1f, LastTarget;
         internal float Air, Surface, Radar;     // ordnance at take-off
-        internal bool HadAir, HadSurface, HadCargo;
+        internal bool HadAir, HadSurface;
         internal bool Flown;
         internal (int X, int Z)? Area;
         internal float HomewardSince = -1f;
@@ -297,6 +297,15 @@ internal static class FlightBoard
         entry.Shared = !mine && set != null;
         Memory memory = Remember(aircraft);
         Unit target = Target(aircraft, hq, PrefersAir(set, memory), out GlobalPosition targetPosition);
+        if (LaserTarget(aircraft) is { } missile && missile != null)
+        {
+            facts.Lasing = true;
+            if (hq.TryGetKnownPosition(missile, out GlobalPosition missilePosition))
+            {
+                target = missile;
+                targetPosition = missilePosition;
+            }
+        }
         if (target != null)
         {
             facts.Target = Kind(target);
@@ -348,7 +357,7 @@ internal static class FlightBoard
             }
         }
         // Whatever a player has selected is where their line goes, whether or not it is what they came for.
-        else if (target != null && task != FlightTask.Transport && (entry.Human || !entry.Intent.Likely && !FlightRules.IsDrones(task)))
+        else if (target != null && task is not (FlightTask.Transport or FlightTask.Awacs) && (entry.Human || !entry.Intent.Likely && !FlightRules.IsDrones(task)))
         {
             entry.Target = target;
             Aim(entry, targetPosition, target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName)
@@ -583,13 +592,26 @@ internal static class FlightBoard
         return false;
     }
 
-    private static readonly AccessTools.FieldRef<Laser, float> LaserPower = AccessTools.FieldRefAccess<Laser, float>("power");
-
-    private static bool HasStrongLaser(WeaponStation station)
+    // The missile an anti-missile laser is on, whether its turret or its crew picked it. The game tells every
+    // player what each weapon station is aimed at.
+    private static Missile LaserTarget(Aircraft aircraft)
     {
-        foreach (Weapon weapon in station.Weapons)
-            if (weapon is Laser laser && laser != null && LaserPower(laser) >= FlightRules.StrongLaser) return true;
-        return false;
+        foreach (WeaponStation station in aircraft.weaponStations)
+        {
+            bool laser = false;
+            foreach (Weapon weapon in station.Weapons)
+            {
+                if (weapon is not Laser || weapon == null) continue;
+                laser = true;
+                if (Live(weapon.GetTarget()) is { } aimed) return aimed;
+            }
+            if (!laser) continue;
+            foreach (Turret turret in station.Turrets)
+                if (turret != null && Live(turret.GetTarget()) is { } tracked) return tracked;
+        }
+        return null;
+
+        static Missile Live(Unit unit) => unit is Missile missile && missile != null && !missile.disabled ? missile : null;
     }
 
     private static void ReadWeapons(Aircraft aircraft, Unit target, Memory memory, ref FlightFacts facts)
@@ -597,11 +619,11 @@ internal static class FlightBoard
         if (facts.OnGround)
         {
             memory.Air = memory.Surface = memory.Radar = 0f;
-            memory.HadAir = memory.HadSurface = memory.HadCargo = false;
+            memory.HadAir = memory.HadSurface = false;
         }
         float air = 0f, surface = 0f, radar = 0f;
         bool airLeft = false, surfaceLeft = false;
-        bool ordnance = false, ordnanceLeft = false, laser = false, jammer = false;
+        bool ordnance = false, ordnanceLeft = false;
         float gunAir = 0f, gunSurface = 0f;
         foreach (WeaponStation station in aircraft.weaponStations)
         {
@@ -611,20 +633,13 @@ internal static class FlightBoard
             if (station.Cargo || info.cargo || info.mountedUnit || info.troops)
             {
                 facts.CargoLoaded |= loaded;
-                memory.HadCargo |= loaded;
                 if (loaded && info.mountedUnit) facts.Drones = FlightRules.DroneTask(info.weaponName, facts.Drones);
                 continue;
             }
             RoleIdentity role = info.effectiveness;
-            jammer |= info.jammer;
             if (info.jammer || info.sling || info.jato
                 || role.antiAir <= 0f && role.antiSurface <= 0f && role.antiRadar <= 0f) continue;
-            if (FlightRules.IsDefence(info.gun, role.antiAir, role.antiSurface, role.antiRadar, role.antiMissile))
-            {
-                laser = true;
-                facts.StrongLaser |= HasStrongLaser(station);
-                continue;
-            }
+            if (FlightRules.IsDefence(info.gun, role.antiAir, role.antiSurface, role.antiRadar, role.antiMissile)) continue;
             facts.Armed = true;
             facts.AnyAmmo |= loaded;
             if (loaded)
@@ -664,8 +679,6 @@ internal static class FlightBoard
         }
         facts.OrdnanceSpent = ordnance && !ordnanceLeft;
         facts.RadarFitted = HasRadar(aircraft);
-        // A transport is not on defence once it has delivered.
-        facts.Defence = laser && !jammer && !memory.HadCargo;
         // Remembered, because jettisoned weapons leave no trace.
         facts.AirRole = memory.Air = Mathf.Max(memory.Air, air);
         facts.SurfaceRole = memory.Surface = Mathf.Max(memory.Surface, surface);

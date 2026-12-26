@@ -95,16 +95,22 @@ Expect(FlightRules.ForWingman(FlightTask.DroneStrike) == FlightTask.Strike && Fl
 Expect(FlightRules.IsDefence(false, 0.01f, 0f, 0f, 0.2f), true, "The C-75 and EW-25 laser is defence");
 Expect(FlightRules.IsDefence(false, 0.93f, 0f, 0f, 0.56f), false, "A missile that can also hit missiles is a weapon");
 Expect(FlightRules.IsDefence(false, 0f, 0.48f, 0f, 0f), false, "So is a bomb");
-var guard = new FlightFacts { Human = true, Defence = true };
-Task(guard, FlightTask.MissileDefence, FlightPhase.EnRoute, true, "Only the laser aboard");
-Task(guard with { OnGround = true }, FlightTask.MissileDefence, FlightPhase.Ground, true, "Only the laser, still parked");
-Task(guard with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Strike, FlightPhase.EnRoute, true, "Bombs come before the laser");
-Task(guard with { CargoLoaded = true }, FlightTask.Transport, FlightPhase.EnRoute, false, "So does cargo");
-Task(guard with { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "The laser on its way home");
-var radarPlane = guard with { RadarFitted = true };
-Task(radarPlane, FlightTask.Awacs, FlightPhase.EnRoute, true, "Medusa: the radar comes before its weak laser");
-Task(radarPlane with { StrongLaser = true }, FlightTask.MissileDefence, FlightPhase.EnRoute, true, "C-75: the strong laser comes before the radar");
-Task(radarPlane with { StrongLaser = true, Defence = false }, FlightTask.MissileDefence, FlightPhase.EnRoute, true, "Even once it has delivered cargo");
+// The C-75 and the Medusa: AWACS with the radar fitted, whatever else is aboard, and MSL DEF while the laser is on a missile.
+var laserOnly = new FlightFacts { Human = true };
+Task(laserOnly, FlightTask.None, FlightPhase.EnRoute, true, "Only the laser aboard, and no missile about");
+Task(laserOnly with { Lasing = true }, FlightTask.MissileDefence, FlightPhase.Active, false, "Its laser on a missile");
+Task(laserOnly with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Strike, FlightPhase.EnRoute, true, "No radar: what it carries decides");
+Task(laserOnly with { SurfaceRole = 1f, Armed = true, AnyAmmo = true, Lasing = true, Target = TargetKind.Air }, FlightTask.MissileDefence,
+    FlightPhase.Active, false, "Until the laser is on a missile");
+Task(laserOnly with { CargoLoaded = true }, FlightTask.Transport, FlightPhase.EnRoute, false, "Cargo and a laser");
+Task(laserOnly with { CargoLoaded = true, Lasing = true }, FlightTask.MissileDefence, FlightPhase.Active, false, "Defending itself with cargo aboard");
+var radarPlane = laserOnly with { RadarFitted = true };
+Task(radarPlane, FlightTask.Awacs, FlightPhase.EnRoute, true, "The radar makes it an AWACS");
+Task(radarPlane with { Lasing = true, Target = TargetKind.Air }, FlightTask.MissileDefence, FlightPhase.Active, false, "AWACS with its laser on a missile");
+Task(radarPlane with { Lasing = true, HeadingHome = true }, FlightTask.MissileDefence, FlightPhase.Active, false, "Also on its way home");
+Task(radarPlane with { OnGround = true }, FlightTask.Awacs, FlightPhase.Ground, true, "AWACS, still parked");
+Task(radarPlane with { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "AWACS flying home");
+Task(radarPlane with { Human = false, HasObjective = true, ObjectiveDistance = 1000f }, FlightTask.Awacs, FlightPhase.EnRoute, true, "The AI's AWACS");
 
 // Icons: something drawn, all different, and nothing at the edges that would show as a box.
 var drawn = new System.Collections.Generic.HashSet<string>();
@@ -125,8 +131,12 @@ foreach (FlightTask task in Enum.GetValues(typeof(FlightTask)))
     if (args.Length > 0) System.IO.File.WriteAllBytes(System.IO.Path.Combine(args[0], task + ".raw"), icon);
 }
 Task(radarPlane with { AirRole = 5f, Armed = true, AnyAmmo = true }, FlightTask.Awacs, FlightPhase.EnRoute, true, "AWACS with self-defence missiles");
-Task(radarPlane with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Strike, FlightPhase.EnRoute, true, "Bombs come before the radar");
-Task(radarPlane with { RadarRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Sead, FlightPhase.EnRoute, true, "So do anti-radar missiles");
+Task(radarPlane with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Awacs, FlightPhase.EnRoute, true, "The radar comes before bombs");
+// Seen in play: a Medusa with anti-radar missiles, listed as ANTI-SHIP.
+var arad = radarPlane with { RadarRole = 1f, Armed = true, AnyAmmo = true, WeaponRange = 50000f, Target = TargetKind.Ship, TargetDistance = 30000f };
+Task(arad, FlightTask.Awacs, FlightPhase.EnRoute, true, "AWACS with anti-radar missiles and a ship selected");
+Task(arad with { Human = false }, FlightTask.Awacs, FlightPhase.EnRoute, true, "The same flown by the AI");
+Task(arad with { Target = TargetKind.None, LastTarget = TargetKind.Ship, LastTargetDistance = 5000f }, FlightTask.Awacs, FlightPhase.EnRoute, true, "Nor after attacking it");
 Task(radarPlane with { CargoLoaded = true }, FlightTask.Transport, FlightPhase.EnRoute, false, "And cargo");
 Task(radarPlane with { AirRole = 5f, Armed = true, OrdnanceSpent = true, AirSpent = true }, FlightTask.Awacs, FlightPhase.EnRoute, true,
     "AWACS that has fired its missiles is still AWACS");

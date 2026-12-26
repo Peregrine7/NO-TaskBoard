@@ -15,8 +15,7 @@ internal struct FlightFacts
     public bool CargoLoaded;
     public FlightTask Drones;       // what the drones aboard are for, or none
     public bool RadarFitted;        // brought a surveillance radar
-    public bool StrongLaser;        // brought an anti-missile laser strong enough to protect others
-    public bool Defence;            // brought an anti-missile laser, and neither cargo nor a jammer
+    public bool Lasing;             // its anti-missile laser is on a missile
     public bool Armed;              // carries any weapon, spent or not
     public bool AnyAmmo;            // any weapon left, guns included
     public bool OrdnanceSpent;      // carried more than guns, and all of that is gone
@@ -133,6 +132,7 @@ internal static class FlightRules
     internal static FlightIntent Resolve(in FlightFacts f)
     {
         if (f.OnGround) return new FlightIntent(LikelyTask(f), FlightPhase.Ground, true);
+        if (f.Lasing) return new FlightIntent(FlightTask.MissileDefence, FlightPhase.Active);
         if (f.Landing || Winchester(f)) return new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb);
         if (f.Drones != FlightTask.None)
         {
@@ -144,6 +144,10 @@ internal static class FlightRules
         // The game's AI always delivers its cargo first; a player may do either.
         if (f.CargoLoaded && (!f.Human || f.Target == TargetKind.None))
             return new FlightIntent(FlightTask.Transport, FlightPhase.EnRoute);
+        // The radar keeps working whatever it shoots at on the way.
+        if (LikelyTask(f) == FlightTask.Awacs)
+            return f.HeadingHome ? new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb)
+                : new FlightIntent(FlightTask.Awacs, FlightPhase.EnRoute, true);
         bool committed = Committed(f);
         // The main weapons are gone. A fight on the way home with what is left is still on the way home.
         if (f.Human && !committed && Spent(LikelyTask(f), f)) return new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb, true);
@@ -197,14 +201,12 @@ internal static class FlightRules
 
     internal static FlightTask LikelyTask(in FlightFacts f)
     {
+        if (f.Lasing) return FlightTask.MissileDefence;
         if (f.Drones != FlightTask.None) return f.Drones;
         if (f.CargoLoaded) return FlightTask.Transport;
-        // Air-to-air missiles beside the radar are for its own protection. So is the Medusa's weak laser, while
-        // the C-75's is there to protect others.
-        if (f.RadarFitted && f.SurfaceRole <= 0f && f.RadarRole <= 0f)
-            return f.StrongLaser ? FlightTask.MissileDefence : FlightTask.Awacs;
-        if (f.AirRole <= 0f && f.SurfaceRole <= 0f && f.RadarRole <= 0f)
-            return f.Defence ? FlightTask.MissileDefence : FlightTask.None;
+        // Only the C-75 and the Medusa can fit one. Whatever weapons they bring beside it are secondary.
+        if (f.RadarFitted) return FlightTask.Awacs;
+        if (f.AirRole <= 0f && f.SurfaceRole <= 0f && f.RadarRole <= 0f) return FlightTask.None;
         if (IsFighter(f.AirRole, f.SurfaceRole, f.RadarRole)) return FlightTask.Cap;
         return f.RadarRole > f.SurfaceRole ? FlightTask.Sead : FlightTask.Strike;
     }
@@ -221,9 +223,6 @@ internal static class FlightRules
     // brought for that.
     internal static (float Air, float Surface, float Radar) MainRole(float air, float surface, float radar) =>
         air > Math.Max(surface, radar) ? (air, 0f, 0f) : radar > surface ? (0f, 0f, radar) : (0f, surface, 0f);
-
-    // The C-75's laser has a power of 1100, the Medusa's 120.
-    internal const float StrongLaser = 500f;
 
     // For shooting down missiles, such as the C-75's laser. It is no weapon to fight with.
     internal static bool IsDefence(bool gun, float air, float surface, float radar, float missile) =>

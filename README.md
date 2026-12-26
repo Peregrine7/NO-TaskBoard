@@ -22,8 +22,8 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
 - **Pilot and airframe.**
 - **Task:** STRIKE, SEAD, ANTI-SHIP, INTERCEPT, CAP, RECON, TRANSPORT, ESCORT or RTB. A transport
   carrying Q-4D drones shows DRONE STRIKE or DRONE CAP, depending on how the drones are armed.
-  MSL DEF is missile defence: a C-75 with its laser, or any aircraft whose only weapon is an anti-missile laser.
-  AWACS is one carrying a surveillance radar, such as the Medusa.
+  AWACS is a C-75 or Medusa with its radar fitted, whatever else it carries. While either has its laser on a
+  missile it shows MSL DEF, missile defence.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
 - **Destination:** the target, airbase or grid square it is heading for.
 
