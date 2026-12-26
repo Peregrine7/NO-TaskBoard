@@ -457,33 +457,13 @@ Expect(RequestMessage.TryParse(RequestMessage.On(76561197960265729, 4), out Requ
 foreach (bool escorted in new[] { true, false })
     Expect(RequestMessage.TryParse(RequestMessage.With(6, escorted), out RequestMessage with) && with.Topic == RequestTopic.With
         && with.Number == 6 && with.Escort == escorted, true, $"With me, escort {escorted}");
-// Options go in messages of their own.
-foreach (FlightTask task in Enum.GetValues<FlightTask>())
-    foreach (TaskOption option in TaskOptions.For(task))
-    {
-        string own = RequestMessage.Own(task, option), extra = RequestMessage.More(7, option, 3);
-        Expect(RequestMessage.TryParse(own, out RequestMessage mine) && mine.Topic == RequestTopic.Own && mine.Task == task && mine.Option == option, true, own);
-        Expect(RequestMessage.TryParse(extra, out RequestMessage more) && more.Topic == RequestTopic.More && more.Number == 7
-            && more.Option == option && more.Wanted == 3, true, extra);
-        Expect(TaskMessage.TryParse(own, out _) || TaskMessage.TryParse(extra, out _), false, "Not taken for a task: " + own);
-        Expect(TaskOptions.Name(option).Length > 0 && FlightRules.Announcement(task, "Fd42") != null, true, $"{task} {option} has a name");
-        Expect(TaskOptions.Radius(option).HasValue, task is FlightTask.Cap or FlightTask.DroneCap, $"{task} {option} has a radius");
-    }
-Expect(RequestMessage.TryParse(RequestMessage.More(7, TaskOption.None, 2), out RequestMessage pair) && pair.Option == TaskOption.None && pair.Wanted == 2, true, "Only how many players");
-Same(RequestMessage.More(7, TaskOption.None, 0), RequestMessage.Nothing(RequestTopic.More));
-Same(RequestMessage.Own(FlightTask.Cap, TaskOption.None), RequestMessage.Nothing(RequestTopic.Own));
-Near(TaskOptions.Radius(TaskOption.Km20) ?? 0f, FlightRules.StationRadius(FlightTask.Cap, new FlightFacts()), "20 km is what CAP is without an option");
-Same(TaskOptions.Label(FlightTask.Strike, TaskOption.AirDefences), "STRIKE (AIR DEFENCES)");
-Same(TaskOptions.Label(FlightTask.Csar, TaskOption.None), "CSAR");
-Expect(RequestRules.Covered(0, 0, 0) || RequestRules.Covered(3, 2, 3) || !RequestRules.Covered(3, 3, 3) || !RequestRules.Covered(0, 1, 1), false, "Covered once it has the players it wants");
 foreach (RequestTopic topic in RequestMessage.Topics)
 {
     Expect(RequestMessage.TryParse(RequestMessage.Nothing(topic), out RequestMessage empty) && empty.Topic == topic && empty.Number == 0, true, $"No {topic}");
     Expect(TaskMessage.TryParse(RequestMessage.Nothing(topic), out _), false, $"No {topic} is not a task");
 }
 foreach (string wrong in new[] { null, "", "TB1", "TB1 ASK", "TB1 ASK 0 Strike 0 0", "TB1 ASK -1 Strike 0 0", "TB1 ASK 1 Rtb 0 0", "TB1 ASK 1 0 0 0", "TB1 ASK 1 Strike 0",
-    "TB1 ASK 1 Strike 9999999 0", "TB1 ASK 1 Strike 0 0 ", "TB1 HELP 0", "TB1 HELP 1 2", "TB1 HELP 99999999999", "TB1 ON 0 1", "TB1 ON 5", "TB1 ON 5 0", "TB2 HELP 1", "TB1 WITH 1", "TB1 WITH 0 Join", "TB1 WITH 1 Cap", "TB1 MORE 1 Vehicles 5", "TB1 MORE 1 None 1", "TB1 MORE 0 - 1", "TB1 MORE 1 - -1",
-    "TB1 OWN Cap Vehicles", "TB1 OWN Csar None", "TB1 OWN Rtb Km10", TaskMessage.Clear })
+    "TB1 ASK 1 Strike 9999999 0", "TB1 ASK 1 Strike 0 0 ", "TB1 HELP 0", "TB1 HELP 1 2", "TB1 HELP 99999999999", "TB1 ON 0 1", "TB1 ON 5", "TB1 ON 5 0", "TB2 HELP 1", "TB1 WITH 1", "TB1 WITH 0 Join", "TB1 WITH 1 Cap", "TB1 MORE 3 Vehicles 2", "TB1 MORE -", "TB1 OWN Cap Km40", "TB1 OWN -", TaskMessage.Clear })
     Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
 var asks = new ShareLink(RequestMessage.Nothing(RequestTopic.Ask));
 Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 0f), false, "Nothing asked, nothing to say");
@@ -516,8 +496,6 @@ Same(RequestRules.WithLine(true, FlightTask.None, new Where("Fd42"), 0), "Reques
 Same(RequestRules.WithLine(false, FlightTask.Cap, new Where("Fd42", "Maris Airport", "north"), 1), "Looking for wingmen for CAP north of Maris Airport Fd42 (1 already on it)");
 Same(RequestRules.WithLine(false, FlightTask.Strike, new Where("Fd42", "Maris Airport"), 0), "Looking for wingmen for a strike near Maris Airport Fd42");
 Same(RequestRules.WithLine(false, FlightTask.None, new Where("Fd42"), 0), "Looking for wingmen near Fd42");
-Same(RequestRules.AskLine(FlightTask.Strike, new Where("Fd42"), 1, TaskOption.Vehicles, 3), "Requesting a strike near Fd42 (vehicles, 3 players wanted, 1 already on it)");
-Same(RequestRules.WithLine(true, FlightTask.None, new Where("Fd42"), 0, 1), "Requesting an escort near Fd42 (1 player wanted)");
 Same(RequestRules.AskLine(FlightTask.Strike, new Where("Fd42"), 1), "Requesting a strike near Fd42 (1 already on it)");
 foreach (FlightTask task in FlightRules.Settable)
     Expect(RequestRules.AskLine(task, new Where("Fd42")).Contains("support"), false, $"{task} has a line of its own");

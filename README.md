@@ -124,20 +124,21 @@ and turns red when somebody calls for help.
 Click a task to see where it is. Right-click it and choose **JOIN TASK** to make it yours, or **JOIN MISSION** or **ESCORT** for
 somebody who asks for wingmen, an escort or help. JOIN TASK is dim when your aircraft and its load are not fit for it, but still works.
 
-Requests need **SHARE TASK** on. Teammates with this version of Task Board see them in their list and on their map. Everybody
+Teammates with this version of Task Board see requests in their list and on their map. With **TEAM CHAT** on, everybody
 else gets a line of team chat, such as `Requesting a strike on Maris Airport Fd42`.
 
 ### Share with your team
 
-**SHARE TASK** is on by default and remembers your choice. With it on, setting a task does two things:
+**Teammates with Task Board** see the task you set, its exact place and its stage on their TASK screen and map, without you
+doing anything. This goes straight from your game to theirs through Steam, not through chat or the server, and stays up to
+date by itself.
 
-- **Teammates with Task Board** see your task, its exact place and its stage on their TASK screen and map. This goes straight
-  from your game to theirs through Steam, not through chat or the server, and stays up to date by itself.
-- **Everyone else on your team** gets **one line of team chat under your name**, such as `Ifrit flying CAP around Fd42`. Nothing
-  more is posted as you fly, land or clear the task.
+**Everyone else on your team** gets **one line of team chat under your name** when you set a task, such as
+`Ifrit flying CAP around Fd42`. Nothing more is posted as you fly, land or clear the task. The **TEAM CHAT** button turns
+these lines on and off, and nothing else. It is on by default and remembers your choice.
 
-With it on, your game also tells teammates' games that you have Task Board, for the green line in their list. Players who have
-it turned off, or an older version and no task to share, look the same as those without the mod.
+Your game also tells teammates' games that you have Task Board, for the green line in their list. Players with an older
+version and no task to share look the same as those without the mod.
 
 Task Board only accepts tasks from players on your own side whom you have not muted or blocked, and asks Steam to use its
 relays, so that players do not see each other's IP address.
@@ -177,7 +178,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 |---|---|---|
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
-| `ShareTask` | `true` | Shares your task and requests with teammates, and posts a line of team chat for each. Same as the SHARE TASK button. |
+| `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request or call for help. Same as the TEAM CHAT button. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
 | `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |

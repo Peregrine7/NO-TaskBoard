@@ -155,7 +155,7 @@ internal static class TaskIcons
         return alpha;
     }
 
-    // A solid triangle pointing right, for what opens a menu beside it.
+    // A solid triangle pointing right, for the compass.
     internal static byte[] Triangle()
     {
         var alpha = new byte[Size * Size];

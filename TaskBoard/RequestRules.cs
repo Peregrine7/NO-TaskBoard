@@ -3,23 +3,21 @@ using System.Globalization;
 
 namespace TaskBoard;
 
-internal enum RequestTopic { Ask, Help, On, With, More, Own }
+internal enum RequestTopic { Ask, Help, On, With }
 // A task at a place, or something to do with the one who asks, wherever they are.
 internal enum RequestKind { Task, Help, Join, Escort }
 
 // What one Task Board tells another about requests, beside the task its player has set (TaskMessage):
 //   TB1 ASK 3 Strike -37500 26500     TB1 HELP 4     TB1 ON 7656119... 3     and TB1 ASK - and so on for none
-//   TB1 WITH 5 Escort     TB1 MORE 3 Vehicles 2     TB1 OWN Cap Km40
+//   TB1 WITH 5 Escort
 // WITH asks others to join or escort the sender, apart from ASK so that 0.1.4 knows its last ASK is over.
-// MORE is the option of request 3 and how many players it wants, OWN the option of the sender's own task. Both
-// are apart from what they add to, which older versions then still understand.
+// 0.1.5 also sends MORE and OWN, which nothing uses any longer.
 // ON is whose request the sender has joined. A call for help is wherever its caller is, so it has no place.
 // Versions without requests take these for nonsense and ignore them.
 internal readonly struct RequestMessage
 {
     private const string Version = "TB1", None = "-";
-    internal static readonly RequestTopic[] Topics = { RequestTopic.Ask, RequestTopic.Help, RequestTopic.On, RequestTopic.With,
-        RequestTopic.More, RequestTopic.Own };
+    internal static readonly RequestTopic[] Topics = { RequestTopic.Ask, RequestTopic.Help, RequestTopic.On, RequestTopic.With };
 
     internal readonly RequestTopic Topic;
     internal readonly int Number;           // tells one request from the next by the same player; 0 for none
@@ -27,11 +25,8 @@ internal readonly struct RequestMessage
     internal readonly float X, Z;
     internal readonly ulong Owner;
     internal readonly bool Escort;
-    internal readonly TaskOption Option;
-    internal readonly int Wanted;           // players; 0 for any number
 
-    private RequestMessage(RequestTopic topic, int number = 0, FlightTask task = FlightTask.None, float x = 0f, float z = 0f, ulong owner = 0, bool escort = false,
-        TaskOption option = TaskOption.None, int wanted = 0)
+    private RequestMessage(RequestTopic topic, int number = 0, FlightTask task = FlightTask.None, float x = 0f, float z = 0f, ulong owner = 0, bool escort = false)
     {
         Topic = topic;
         Number = number;
@@ -40,8 +35,6 @@ internal readonly struct RequestMessage
         Z = z;
         Owner = owner;
         Escort = escort;
-        Option = option;
-        Wanted = wanted;
     }
 
     internal static string Ask(int number, FlightTask task, float x, float z) =>
@@ -50,13 +43,6 @@ internal readonly struct RequestMessage
     internal static string Help(int number) => $"{Version} HELP {Text(number)}";
 
     internal static string With(int number, bool escort) => $"{Version} WITH {Text(number)} {(escort ? "Escort" : "Join")}";
-
-    internal static string More(int number, TaskOption option, int wanted) =>
-        option == TaskOption.None && wanted == 0 ? Nothing(RequestTopic.More)
-        : $"{Version} MORE {Text(number)} {(option == TaskOption.None ? None : option.ToString())} {Text(wanted)}";
-
-    internal static string Own(FlightTask task, TaskOption option) =>
-        option == TaskOption.None ? Nothing(RequestTopic.Own) : $"{Version} OWN {task} {option}";
 
     internal static string On(ulong owner, int number) =>
         $"{Version} ON {owner.ToString(CultureInfo.InvariantCulture)} {Text(number)}";
@@ -98,22 +84,6 @@ internal readonly struct RequestMessage
             message = new RequestMessage(RequestTopic.With, with, escort: parts[3] == "Escort");
             return true;
         }
-        if (parts.Length == 5 && parts[1] == "MORE")
-        {
-            TaskOption option = TaskOption.None;
-            if (!TryNumber(parts[2], out int more) || parts[3] != None && !TaskOptions.TryParse(parts[3], out option)
-                || !int.TryParse(parts[4], NumberStyles.None, CultureInfo.InvariantCulture, out int wanted)
-                || wanted > TaskOptions.MostWanted) return false;
-            message = new RequestMessage(RequestTopic.More, more, option: option, wanted: wanted);
-            return true;
-        }
-        if (parts.Length == 4 && parts[1] == "OWN")
-        {
-            FlightTask task = Array.Find(FlightRules.Settable, t => t.ToString() == parts[2]);
-            if (!TaskOptions.TryParse(parts[3], out TaskOption option) || Array.IndexOf(TaskOptions.For(task), option) < 0) return false;
-            message = new RequestMessage(RequestTopic.Own, task: task, option: option);
-            return true;
-        }
         if (parts.Length != 4 || parts[1] != "ON" || !TryNumber(parts[3], out int joined)
             || !ulong.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out ulong owner) || owner == 0) return false;
         message = new RequestMessage(RequestTopic.On, joined, owner: owner);
@@ -137,25 +107,22 @@ internal static class RequestRules
     internal static bool Similar(FlightTask task, string airbase, FlightTask other, string otherAirbase, float apart) =>
         task == other && (apart <= SameArea || airbase != null && airbase == otherAirbase);
 
-    // Whether a request has the players it wants, or anybody at all if it does not say how many. `taken` leaves out
-    // whoever made it unless they joined it; `players` counts them too, once somebody has.
-    internal static bool Covered(int wanted, int taken, int players) => wanted > 0 ? taken >= wanted : players > 0;
-
-    // Help before anything else, then what still needs players.
+    // Help before anything else, then what nobody is on yet.
     internal static int Rank(bool help, bool joined) => (joined ? 2 : 0) + (help ? 0 : 1);
 
     internal static string HelpLine(in Where where) => "I need help" + Place(where, " near ") + "!";
 
     // A request, for teammates without the mod, and how many are on it already.
-    internal static string AskLine(FlightTask task, in Where where, int players = 0,
-        TaskOption option = TaskOption.None, int wanted = 0) => "Requesting " + (What(task) ?? "support")
+    internal static string AskLine(FlightTask task, in Where where, int players = 0) => "Requesting " + (What(task) ?? "support")
         + Place(where, task == FlightTask.Transport ? " to " : task is FlightTask.Strike or FlightTask.DroneStrike ? " on " : " at ")
-        + TaskOptions.Note(option, wanted, players);
+        + Already(players);
 
     // The same for joining or escorting whoever asks. `where` is their destination, or for an escort where they are.
-    internal static string WithLine(bool escort, FlightTask task, in Where where, int players, int wanted = 0) =>
+    internal static string WithLine(bool escort, FlightTask task, in Where where, int players) =>
         (escort ? "Requesting an escort" : "Looking for wingmen") + (What(task) is { } what ? " for " + what : "")
-        + Place(where, " near ") + TaskOptions.Note(TaskOption.None, wanted, players);
+        + Place(where, " near ") + Already(players);
+
+    private static string Already(int players) => players > 0 ? $" ({players} already on it)" : "";
 
     private static string What(FlightTask task) => task switch
     {

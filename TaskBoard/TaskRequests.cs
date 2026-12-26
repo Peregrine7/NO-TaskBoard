@@ -14,8 +14,6 @@ internal sealed class TaskRequest
     internal FlightEntry Maker;     // their aircraft in the list, if they have one
     internal int Number;
     internal FlightTask Task;
-    internal TaskOption Option;
-    internal int Wanted;        // players; 0 for any number
     internal bool MakerOn;      // whoever made it has joined it too
     internal GlobalPosition Position;
     internal float Since;       // when it was made, or somebody was last on it
@@ -24,18 +22,7 @@ internal sealed class TaskRequest
     // Everybody on it: those who chose to be, and those flying the same task there anyway.
     internal readonly List<FlightEntry> Joined = new();
     // How many that is, once somebody has taken it on. Whoever asked and only happens to fly it still needs others.
-    internal int Players => Taken > 0 ? Joined.Count : 0;
-    internal int Taken
-    {
-        get
-        {
-            int taken = 0;
-            foreach (FlightEntry entry in Joined)
-                if (MakerOn || entry.Player != From) taken++;
-            return taken;
-        }
-    }
-    internal bool Covered => RequestRules.Covered(Wanted, Taken, Players);
+    internal int Players => Joined.Exists(e => MakerOn || e.Player != From) ? Joined.Count : 0;
 }
 
 // The requests of your side: yours, and the ones teammates with Task Board share. Each stays with whoever
@@ -53,20 +40,17 @@ internal static class TaskRequests
     private static int _number;
     private static readonly Dictionary<Player, TaskRequest> Asks = new(), Helps = new(), Withs = new();
     private static readonly Dictionary<Player, (ulong Owner, int Number)> On = new();
-    private static readonly Dictionary<Player, (int Number, TaskOption Option, int Wanted)> Mores = new();
     private static readonly List<Player> Left = new();
-    // How many players the next request is for, 0 for any number.
-    internal static int Wanted;
 
     internal static bool Calling => _help != null;
 
     internal static bool IsCurrent(TaskRequest request) => request == _ask || request == _help;
 
-    internal static void Create(FlightTask task, GlobalPosition position, TaskOption option = TaskOption.None)
+    internal static void Create(FlightTask task, GlobalPosition position)
     {
         GameManager.GetLocalPlayer<Player>(out var me);
         position = DownedPilots.Snap(task, position);
-        _ask = new TaskRequest { From = me, Mine = true, Number = ++_number, Task = task, Option = option, Wanted = TakeWanted(),
+        _ask = new TaskRequest { From = me, Mine = true, Number = ++_number, Task = task,
             Position = position, Since = Time.unscaledTime };
         FactionHQ hq = SceneSingleton<DynamicMap>.i.HQ;
         if (FlightRules.IsAttack(task) && task != FlightTask.Intercept && hq != null
@@ -84,18 +68,11 @@ internal static class TaskRequests
         if (!CanLead || !GameManager.GetLocalPlayer<Player>(out var me) || me.Aircraft == null) return;
         _ask = new TaskRequest
         {
-            From = me, Kind = escort ? RequestKind.Escort : RequestKind.Join, Mine = true, Number = ++_number, Wanted = TakeWanted(),
+            From = me, Kind = escort ? RequestKind.Escort : RequestKind.Join, Mine = true, Number = ++_number,
             Position = me.Aircraft.GlobalPosition(), Since = Time.unscaledTime
         };
         TaskSharing.Announce(_ask);
         FlightBoard.Hurry();
-    }
-
-    private static int TakeWanted()
-    {
-        int wanted = Plugin.NestedMenus.Value ? Wanted : 0;
-        Wanted = 0;
-        return wanted;
     }
 
     // A second call takes back the first.
@@ -121,7 +98,7 @@ internal static class TaskRequests
     internal static void Join(TaskRequest request)
     {
         if (request.From == null) return;
-        if (request.Kind == RequestKind.Task) FlightBoard.SetOwnTask(request.Task, request.Position, (request.From.SteamID, request.Number), request.Option);
+        if (request.Kind == RequestKind.Task) FlightBoard.SetOwnTask(request.Task, request.Position, (request.From.SteamID, request.Number));
         else if (FlightBoard.CanFollow(request.From)) FlightBoard.Follow(request.From, request.Kind != RequestKind.Join);
     }
 
@@ -134,8 +111,6 @@ internal static class TaskRequests
         RequestTopic.Ask when _ask is { Kind: RequestKind.Task } => RequestMessage.Ask(_ask.Number, _ask.Task, _ask.Position.x, _ask.Position.z),
         RequestTopic.With when _ask != null && _ask.Kind != RequestKind.Task => RequestMessage.With(_ask.Number, _ask.Kind == RequestKind.Escort),
         RequestTopic.Help when _help != null => RequestMessage.Help(_help.Number),
-        RequestTopic.More when _ask != null => RequestMessage.More(_ask.Number, _ask.Option, _ask.Wanted),
-        RequestTopic.Own => FlightBoard.OwnOption,
         RequestTopic.On when FlightBoard.OwnRequest is { } own => RequestMessage.On(own.Owner, own.Number),
         _ => RequestMessage.Nothing(topic)
     };
@@ -146,17 +121,6 @@ internal static class TaskRequests
         {
             if (message.Number == 0) On.Remove(from);
             else On[from] = (message.Owner, message.Number);
-            return;
-        }
-        if (message.Topic == RequestTopic.Own)
-        {
-            FlightBoard.SetSharedOption(from, message.Task, message.Option);
-            return;
-        }
-        if (message.Topic == RequestTopic.More)
-        {
-            if (message.Number == 0) Mores.Remove(from);
-            else Mores[from] = (message.Number, message.Option, message.Wanted);
             return;
         }
         bool with = message.Topic == RequestTopic.With;
@@ -179,7 +143,6 @@ internal static class TaskRequests
         Forget(Helps, hq);
         Forget(Withs, hq);
         Forget(On, hq);
-        Forget(Mores, hq);
         CanCall = mine != null && !mine.AtBase;
         if (!CanCall) _help = null;
         CanLead = mine != null && !(mine.AtBase && mine.Landed);
@@ -196,14 +159,6 @@ internal static class TaskRequests
             TaskRequest request = All[i];
             request.Joined.Clear();
             request.MakerOn = false;
-            if (!request.Mine)
-            {
-                // Comes on its own, before or after the request it belongs to.
-                bool more = request.From != null && Mores.TryGetValue(request.From, out var said) && said.Number == request.Number;
-                request.Wanted = more ? Mores[request.From].Wanted : 0;
-                request.Option = more && System.Array.IndexOf(TaskOptions.For(request.Task), Mores[request.From].Option) >= 0
-                    ? Mores[request.From].Option : TaskOption.None;
-            }
             request.Maker = FlightBoard.Entries.Find(e => e.Player != null && e.Player == request.From);
             if (request.Kind != RequestKind.Task)
             {
@@ -246,7 +201,7 @@ internal static class TaskRequests
         // Always the same way round among equals, so that the list holds still.
         All.Sort((a, b) =>
         {
-            int rank = RequestRules.Rank(a.Help, a.Covered).CompareTo(RequestRules.Rank(b.Help, b.Covered));
+            int rank = RequestRules.Rank(a.Help, a.Players > 0).CompareTo(RequestRules.Rank(b.Help, b.Players > 0));
             return rank != 0 ? rank : ByMaker(a, b);
         });
     }
@@ -305,7 +260,5 @@ internal static class TaskRequests
         Helps.Clear();
         Withs.Clear();
         On.Clear();
-        Mores.Clear();
-        Wanted = 0;
     }
 }

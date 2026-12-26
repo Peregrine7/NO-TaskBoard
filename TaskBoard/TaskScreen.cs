@@ -161,7 +161,7 @@ internal sealed class TaskScreen : MonoBehaviour
         _lines = Toggle(Tool(template, 0, "SHOW LINES", ToggleLines, out _linesLabel));
         Tool(template, 1, "SET TASK", ToggleSet, out _setLabel);
         Tool(template, 2, "CLEAR", FlightBoard.ClearOwnTask, out _clearLabel);
-        _share = Toggle(Tool(template, 3, "SHARE TASK", ToggleShare, out _shareLabel));
+        _share = Toggle(Tool(template, 3, "TEAM CHAT", ToggleShare, out _shareLabel));
 
         _own = NewSection(list, "Own Group");
         _others = NewSection(list, "Aircraft");
@@ -302,7 +302,7 @@ internal sealed class TaskScreen : MonoBehaviour
     {
         bool open = TaskPicker.ForRequest;
         TaskPicker.Close();
-        if (!open && Plugin.ShareTask.Value)
+        if (!open)
         {
             Button template = _setLabel.GetComponentInParent<Button>(true);
             FollowMenu.OpenRequests(_panel, (RectTransform)_askButton.transform, template, () => TaskPicker.Open(template, true));
@@ -312,7 +312,7 @@ internal sealed class TaskScreen : MonoBehaviour
 
     private void CallHelp()
     {
-        if (Plugin.ShareTask.Value || TaskRequests.Calling) TaskRequests.ToggleHelp();
+        TaskRequests.ToggleHelp();
         Refresh();
     }
 
@@ -334,15 +334,15 @@ internal sealed class TaskScreen : MonoBehaviour
         int waiting = 0;
         foreach (TaskRequest request in TaskRequests.All)
         {
-            if (request.Mine || request.Covered) continue;
+            if (request.Mine || request.Players > 0) continue;
             waiting++;
             if (request.Help) _tasksTab.image.color = _tasksLabel.color = TaskColours.Help;
         }
         _tasksLabel.text = waiting > 0 ? $"TASKS ({waiting})" : "TASKS";
         _helpLabel.text = TaskRequests.Calling ? "CANCEL HELP" : "HELP!";
-        _helpButton.image.color = _helpLabel.color = TaskRequests.Calling || Plugin.ShareTask.Value && TaskRequests.CanCall ? TaskColours.Help : Color.grey;
+        _helpButton.image.color = _helpLabel.color = TaskRequests.Calling || TaskRequests.CanCall ? TaskColours.Help : Color.grey;
         _askLabel.text = TaskPicker.ForRequest ? "CLICK MAP" : "CREATE REQUEST";
-        Light(_askButton, _askLabel, Plugin.ShareTask.Value);
+        Light(_askButton, _askLabel, true);
 
         List<FlightEntry> entries = FlightBoard.Entries;
         int own = Mathf.Min(FlightBoard.OwnGroup, entries.Count);
@@ -402,7 +402,7 @@ internal sealed class TaskScreen : MonoBehaviour
         string where = PlaceNames.InList(request.Position, request.Task);
         string from = request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : "";
         int joined = request.Players;
-        string status = request.Wanted > 0 ? $"{request.Taken}/{request.Wanted} joined" : joined > 0 ? $"{joined} joined" : "UNASSIGNED";
+        string status = joined > 0 ? $"{joined} joined" : "UNASSIGNED";
         Aircraft own = GameManager.GetLocalPlayer<Player>(out var me) ? me.Aircraft : null;
         string away = own == null || own.disabled || request.Mine && request.Kind != RequestKind.Task ? ""
             : UnitConverter.DistanceReading(TaskRequests.Flat(own.GlobalPosition() - request.Position));
@@ -410,7 +410,7 @@ internal sealed class TaskScreen : MonoBehaviour
             FillTask(row, request.Kind == RequestKind.Join ? "JOIN" : "ESCORT", TaskColours.Of(FlightTask.Escort), from,
                 status, where, away);
         else if (request.Help) FillTask(row, "HELP!", TaskColours.Help, from, joined > 0 ? $"{joined} helping" : "UNASSIGNED", where, away);
-        else FillTask(row, TaskOptions.Label(request.Task, request.Option), TaskColours.Of(request.Task), where, status, request.Mine ? "your request" : "for " + from, away);
+        else FillTask(row, FlightRules.Name(request.Task), TaskColours.Of(request.Task), where, status, request.Mine ? "your request" : "for " + from, away);
     }
 
     private static void FillGroup(Row row, TaskGroup group) => FillTask(row, FlightRules.Name(group.Task), TaskColours.Of(group.Task), Plain(group.Place),
@@ -550,8 +550,8 @@ internal sealed class TaskScreen : MonoBehaviour
         // Players only: green with Task Board, grey without, as far as is known.
         row.Mod.enabled = entry.Human;
         row.Mod.color = entry.Mine || TaskSharing.HasMod(entry.Player) ? new Color(0.3f, 0.9f, 0.4f, 0.8f) : new Color(0.75f, 0.75f, 0.75f, 0.5f);
-        string how = entry.Leader != null && !entry.Escort ? "joined" : entry.Shared ? "shared" : "", option = TaskOptions.Name(entry.Option);
-        string note = how.Length + option.Length == 0 ? "" : $" ({option}{(how.Length > 0 && option.Length > 0 ? ", " : "")}{how})";
+        string how = entry.Leader != null && !entry.Escort ? "joined" : entry.Shared ? "shared" : "";
+        string note = how.Length == 0 ? "" : $" ({how})";
         string stage = entry.Landed ? "LANDED" : FlightRules.Name(intent.Phase);
         string arrow = $" {Arrow(row.Left)} ";
         string away = "", where = "";

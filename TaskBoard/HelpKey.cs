@@ -32,13 +32,12 @@ internal static class HelpKey
                 TaskRequests.ToggleHelp();
                 Say("Call for help cancelled");
             }
-            else if (!Plugin.ShareTask.Value) Say("Turn on SHARE TASK to call for help");
             else if (!TaskRequests.CanCall) Say("You can only call for help away from base");
             else
             {
                 TaskRequests.ToggleHelp();
                 _called = now;
-                if (TaskRequests.Calling) Say("Calling your team for help");
+                if (TaskRequests.Calling) Say(Plugin.ShareTask.Value ? "Calling your team for help" : "Calling teammates with Task Board for help");
             }
         }
         catch (Exception e)

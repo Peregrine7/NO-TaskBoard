@@ -35,8 +35,7 @@ internal static class TaskList
         items.Clear();
         Used.Clear();
         items.Add(new ListItem { Text = "REQUESTS", Heading = true });
-        if (!Plugin.ShareTask.Value) items.Add(new ListItem { Text = "Turn on SHARE TASK to make requests" });
-        else if (TaskRequests.All.Count == 0) items.Add(new ListItem { Text = "No requests" });
+        if (TaskRequests.All.Count == 0) items.Add(new ListItem { Text = "No requests" });
         foreach (TaskRequest request in TaskRequests.All)
         {
             items.Add(new ListItem { Request = request });

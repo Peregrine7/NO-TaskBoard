@@ -9,7 +9,7 @@ namespace TaskBoard;
 
 // Shares the task you set with teammates who have Task Board, from game to game through Steam, so it works
 // on any server. Everybody else gets one line of team chat when you set a task, and nothing after that.
-// SHARE TASK turns both off; what teammates share is always read.
+// The TEAM CHAT button is for that line only.
 internal static class TaskSharing
 {
     private const float RequestSeconds = 60f, AnnounceAfter = 2f, AnnounceWithin = 20f, RepeatAfter = 60f;
@@ -62,8 +62,8 @@ internal static class TaskSharing
         string Line(in Where place) => request.Kind switch
         {
             RequestKind.Help => RequestRules.HelpLine(place),
-            RequestKind.Task => RequestRules.AskLine(task, place, request.Players, request.Option, request.Wanted),
-            _ => RequestRules.WithLine(request.Kind == RequestKind.Escort, task, place, request.Players, request.Wanted)
+            RequestKind.Task => RequestRules.AskLine(task, place, request.Players),
+            _ => RequestRules.WithLine(request.Kind == RequestKind.Escort, task, place, request.Players)
         };
     }
 
@@ -78,7 +78,7 @@ internal static class TaskSharing
     {
         float now = Time.unscaledTime;
         if (_announce == null || now < _announceFrom) return;
-        // Cleared, replaced or no longer shared, or chat has been busy for so long that it is old news.
+        // Cleared, replaced or chat turned off, or chat has been busy for so long that it is old news.
         if (_announce != own || !Plugin.ShareTask.Value || !PlayerSettings.chatEnabled || now > _announceFrom + AnnounceWithin)
         {
             _announce = null;
@@ -88,7 +88,7 @@ internal static class TaskSharing
         if (own.Leader is null)
         {
             Where where = PlaceNames.Describe(own.Position, own.Task);
-            if (where.Grid.Length > 0) text = FlightRules.Announcement(own.Task, where) + TaskOptions.Note(own.Option);
+            if (where.Grid.Length > 0) text = FlightRules.Announcement(own.Task, where);
         }
         // The game shows [@id] as the player's name.
         else if (Mention(own.Leader) is { } leader)
@@ -99,7 +99,7 @@ internal static class TaskSharing
             text = FlightRules.WithAirframe(airframe, plain);
             // Too long for one chat message with the name of the place: the grid reference alone, then.
             if (text.Length > TaskMessage.MaxLength && own.Leader is null)
-                text = FlightRules.WithAirframe(airframe, FlightRules.Announcement(own.Task, PlaceNames.Describe(own.Position, own.Task).Grid)) + TaskOptions.Note(own.Option);
+                text = FlightRules.WithAirframe(airframe, FlightRules.Announcement(own.Task, PlaceNames.Describe(own.Position, own.Task).Grid));
         }
         if (text == null || text == _announced && now - _announcedAt < RepeatAfter)
         {
@@ -153,9 +153,9 @@ internal static class TaskSharing
             }
             Answer(hq);
             Receive(hq);
-            States[0] = Plugin.ShareTask.Value ? State(own, mine) : TaskMessage.Clear;
+            States[0] = State(own, mine);
             foreach (RequestTopic topic in RequestMessage.Topics)
-                States[1 + (int)topic] = Plugin.ShareTask.Value ? TaskRequests.State(topic) : RequestMessage.Nothing(topic);
+                States[1 + (int)topic] = TaskRequests.State(topic);
             Send(hq);
         }
         catch (Exception e)
@@ -266,7 +266,7 @@ internal static class TaskSharing
             ShareLink[] links = LinksTo(player);
             for (int i = 0; i < links.Length; i++)
             {
-                if (!links[i].Due(States[i], Time.unscaledTime, i == 0 && Plugin.ShareTask.Value)) continue;
+                if (!links[i].Due(States[i], Time.unscaledTime, i == 0)) continue;
                 if (SteamLink.Send(player.SteamID, States[i])) links[i].Sent(States[i]);
                 else links[i].Failed(Time.unscaledTime);
             }
