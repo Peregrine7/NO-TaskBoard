@@ -26,8 +26,9 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
   AWACS is a C-75 or Medusa with its radar fitted, whatever else it carries. While either has its laser on a
   missile it shows MSL DEF, missile defence.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
-- **Destination:** the target, airbase or grid square it is heading for. Within 10 km of an airbase it is named too, such as
-  "NW of Maris Fd42". Only airbases your side holds, or has found the enemy at, are named.
+- **Destination:** beside the task, the airbase or grid square it is heading for. Within 10 km of an airbase, that is
+  named too, such as "NW of Maris Fd42". Only airbases your side holds, or has found the enemy at, are named.
+- **Target:** underneath, what it has selected to attack.
 
 Click an aircraft in the list to centre the map on it. While you are dead or spectating, the camera follows it too. Click a
 friendly aircraft on the map and the list scrolls to it and highlights it.
@@ -52,7 +53,7 @@ To change these colours, open the game's settings, then **Accessibility**, and s
 
 A line to a selected enemy ends in a box around it. A line to anywhere else ends in the task's icon.
 
-Guesses are drawn fainter than known destinations. The faintest lines, marked with a **?**, are only a guess at a likely
+Guesses are drawn fainter than known destinations. The faintest are only a guess at a likely
 area or, for attackers, the nearest known enemy group on the ground or objective.
 
 ![Task lines on the minimap in flight, with an escort line to the helicopter being escorted](docs/images/lines-minimap.webp)
@@ -96,7 +97,7 @@ relays, so that players do not see each other's IP address.
 ## How it knows
 
 Most tasks are **worked out, not reported**. Task Board looks at each aircraft's selected targets, weapons, cargo and
-position, so it is sometimes wrong. **(likely)** and **probably** mark a guess.
+position, so it is sometimes wrong. Guesses have fainter lines on the map.
 
 - It takes more than a token load of ground weapons to count as an attacker, even alongside air-to-air missiles.
 - After a target is destroyed or deselected, a strike stays where that target was until the aircraft leaves.

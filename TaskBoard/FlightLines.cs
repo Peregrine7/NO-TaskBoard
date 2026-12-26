@@ -137,7 +137,7 @@ internal sealed class FlightLines : MonoBehaviour
             mark.Box[i].color = mark.LineImage.color;
             mark.Box[i].rectTransform.sizeDelta = i < 2 ? new Vector2(thick, 0f) : new Vector2(0f, thick);
         }
-        mark.Label.text = !named || !full || area && task == FlightTask.None ? "" : area ? FlightRules.Name(task) + "?" : FlightRules.Name(task);
+        mark.Label.text = !named || !full || area && task == FlightTask.None ? "" : FlightRules.Name(task);
         mark.Label.color = new Color(colour.r, colour.g, colour.b, area ? 0.4f : Mathf.Max(0.6f, strength));
     }
 

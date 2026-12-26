@@ -361,17 +361,38 @@ internal static class FlightRules
         return name.Length > 40 ? name.Substring(0, 40).Trim() : name;
     }
 
-    // In the list: "to Fd42", "on Maris Fd42" for a strike, "NW of Maris Fd42".
+    // Follows the task in the list: STRIKE "on Maris Fd42", CAP "NW of Maris Fd42", TRANSPORT "to Fd42".
     internal static string Destination(in Where where, FlightTask task, bool area)
     {
-        if (where.Grid.Length == 0) return "to an area off the map";
-        string to = area ? "around " : "to ";
-        if (where.Name == null) return to + where.Grid;
-        if (task is FlightTask.Strike or FlightTask.Sead or FlightTask.DroneStrike) to = "on ";
-        if (where.Side == null) return $"{to}{where.Name} {where.Grid}";
+        if (where.Grid.Length == 0) return "off the map";
+        string at = task switch
+        {
+            FlightTask.Strike or FlightTask.Sead or FlightTask.DroneStrike => "on",
+            FlightTask.AntiShip or FlightTask.Intercept or FlightTask.None => "at",
+            FlightTask.Transport or FlightTask.Rtb => "to",
+            _ => "around"
+        };
+        bool attack = at is "on" or "at";
+        if (attack && (area || where.Name == null)) at = "near";
+        if (where.Name == null) return $"{at} {where.Grid}";
+        if (where.Side == null) return $"{at} {where.Name} {where.Grid}";
         string[] words = where.Side.Split('-');
         string side = char.ToUpperInvariant(words[0][0]) + (words.Length > 1 ? char.ToUpperInvariant(words[1][0]).ToString() : "");
         return $"{side} of {where.Name} {where.Grid}";
+    }
+
+    // One letter less of a destination too long for its line, keeping the grid reference: "NW of Durgha Moun.. Fd42".
+    internal static string Shorten(string destination)
+    {
+        string grid = "";
+        int space = destination.LastIndexOf(' ');
+        if (space > 0 && destination.Length - space == 5 && char.IsDigit(destination[space + 4]))
+        {
+            grid = destination.Substring(space);
+            destination = destination.Substring(0, space);
+        }
+        destination = destination.TrimEnd('.');
+        return destination.Length < 2 ? destination + grid : destination.Substring(0, destination.Length - 1).TrimEnd() + ".." + grid;
     }
 
     // A task somebody has just set, for teammates without the mod.

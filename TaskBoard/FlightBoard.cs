@@ -10,7 +10,7 @@ internal sealed class FlightEntry
 {
     internal Aircraft Aircraft;
     internal string Pilot, Airframe;
-    internal string Destination;        // with its preposition: "on Maris Fd42"
+    internal string Destination;        // follows the task: "on Maris Fd42"
     internal FlightIntent Intent;
     internal GlobalPosition? Position;
     internal Unit Target;       // the enemy selected at that position, or at EscortTarget; none for a waypoint
@@ -349,11 +349,11 @@ internal static class FlightBoard
         FlightTask task = entry.Intent.Task;
         if (entry.Intent.Phase == FlightPhase.Rtb)
         {
-            if (home != null) Aim(entry, home.center.GlobalPosition(), "to " + home.SavedAirbase.DisplayName);
+            if (home != null) Aim(entry, home.center.GlobalPosition(), "to " + FlightRules.ShortName(home.SavedAirbase.DisplayName));
         }
         else if (entry.Escort)
         {
-            Aim(entry, set.Position, "to " + (leader.Human ? leader.Pilot : "AI " + FlightRules.Nickname(leader.Airframe)));
+            Aim(entry, set.Position, leader.Human ? leader.Pilot : "AI " + FlightRules.Nickname(leader.Airframe));
             if (target != null)
             {
                 entry.Target = target;
@@ -365,8 +365,7 @@ internal static class FlightBoard
         else if (target != null && task is not (FlightTask.Transport or FlightTask.Awacs) && (entry.Human || !entry.Intent.Likely && !FlightRules.IsDrones(task)))
         {
             entry.Target = target;
-            Aim(entry, targetPosition, "to " + (target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName)
-                ? target.definition.bogeyName : target.definition.unitName));
+            Aim(entry, targetPosition, PlaceNames.OfTarget(target, targetPosition, task));
         }
         else if (set != null)
         {

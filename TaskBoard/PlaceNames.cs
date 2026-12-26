@@ -41,6 +41,20 @@ internal static class PlaceNames
         return where;
     }
 
+    // Where a target is, rather than what it is.
+    internal static string OfTarget(Unit target, GlobalPosition position, FlightTask task)
+    {
+        Where where = Describe(position, task);
+        // A building of an airbase is on it, however far from the middle.
+        if (Plugin.PlaceNames.Value && where.Grid.Length > 0 && target is Building
+            && target.GetAirbase() is { } airbase && airbase != null && !airbase.AttachedAirbase && airbase.SavedAirbase != null)
+        {
+            string name = FlightRules.ShortName(airbase.SavedAirbase.DisplayName);
+            if (name.Length > 0) where = new Where(where.Grid, name);
+        }
+        return FlightRules.Destination(where, task, false);
+    }
+
     internal static string InList(GlobalPosition position, FlightTask task, bool area = false) =>
         FlightRules.Destination(Describe(position, task), task, area);
 }

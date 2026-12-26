@@ -308,28 +308,42 @@ internal sealed class TaskScreen : MonoBehaviour
         camera.SetFollowingUnit(aircraft);
     }
 
-    // Pilot and airframe; task and stage; then, once it is known, where to, how far and how long.
+    // Pilot and airframe; task, where to and stage; then, once that is known, the target, how far and how long.
     private static void Fill(Row row)
     {
         FlightEntry entry = row.Entry;
         string dim = $"<color=#{ColorUtility.ToHtmlStringRGB(Dim)}>";
         FlightIntent intent = entry.Intent;
         Indent(row, entry.Depth, TaskColours.Of(intent.Task));
-        string note = entry.Leader != null && !entry.Escort ? " (joined)" : intent.Likely && intent.Task != FlightTask.None ? " (likely)" : entry.Shared ? " (shared)" : "";
+        string note = entry.Leader != null && !entry.Escort ? " (joined)" : entry.Shared ? " (shared)" : "";
+        string stage = entry.Landed ? "LANDED" : FlightRules.Name(intent.Phase);
+        string where = entry.Position.HasValue ? Fit(row, FlightRules.Name(intent.Task) + note + " ", Plain(entry.Destination), stage) : "";
         string left = $"{Plain(entry.Pilot)}{(entry.Mine ? " (you)" : "")}\n"
             + $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(intent.Task))}>{FlightRules.Name(intent.Task)}</color>"
-            + $"{dim}{note}</color>";
-        string right = $"{dim}{Plain(entry.Airframe)}</color>\n{(entry.Landed ? "LANDED" : FlightRules.Name(intent.Phase))}";
+            + $"{dim}{note}</color> {where}";
+        string right = $"{dim}{Plain(entry.Airframe)}</color>\n{stage}";
         if (entry.Position.HasValue)
         {
             float distance = FastMath.Distance(entry.Aircraft.GlobalPosition(), entry.Position.Value);
-            left += $"\n{dim}{(entry.Guessed ? "probably " : "")}{Plain(entry.Destination)}</color>";
+            left += $"\n{dim}{Plain(TargetName(entry.Target))}</color>";
             right += $"\n{dim}{UnitConverter.DistanceReading(distance)}"
                 + (entry.EtaMinutes.HasValue ? $"  ~{entry.EtaMinutes} min" : "") + "</color>";
         }
         row.Left.text = left;
         row.Right.text = right;
         row.Size.minHeight = row.Size.preferredHeight = entry.Position.HasValue ? TallRowHeight : RowHeight;
+    }
+
+    private static string TargetName(Unit target) =>
+        target == null || target.definition == null ? ""
+        : target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName) ? target.definition.bogeyName : target.definition.unitName;
+
+    // The destination, cut down until its line stops short of the stage at the other end of it.
+    private static string Fit(Row row, string before, string where, string stage)
+    {
+        float room = Width - 2f * Margin - 10f - row.Left.rectTransform.offsetMin.x - 10f - row.Right.GetPreferredValues(stage).x;
+        for (int cut = 0; cut < 40 && row.Left.GetPreferredValues(before + where).x > room; cut++) where = FlightRules.Shorten(where);
+        return where;
     }
 
     // Followers sit in from their leader, with a bar in their task's colour.
