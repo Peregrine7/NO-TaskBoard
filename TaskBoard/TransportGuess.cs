@@ -16,7 +16,7 @@ internal static class TransportGuess
     private readonly struct Place
     {
         internal readonly GlobalPosition Position;
-        internal readonly string Name;
+        internal readonly string Name;      // with its preposition
         internal readonly float Need;
         internal readonly bool Wanted;      // a mission objective for this very cargo
 
@@ -121,7 +121,7 @@ internal static class TransportGuess
                 break;
             case Cargo.Vehicle:
                 if (hq.TryGetNearestGroundEnemy(here, out TrackingInfo enemy))
-                    Places.Add(new Place(enemy.lastKnownPosition, Grid(enemy.lastKnownPosition), 0f));
+                    Places.Add(new Place(enemy.lastKnownPosition, PlaceNames.InList(enemy.lastKnownPosition, FlightTask.Transport), 0f));
                 AddObjective(hq, here);
                 break;
             case Cargo.Drones:
@@ -167,7 +167,7 @@ internal static class TransportGuess
             if (unit != null && !unit.disabled && unit.definition != null && (naval ? unit is Ship : unit is GroundVehicle))
             {
                 float missing = unit.GetAmmoValue().Missing;
-                if (missing > 0f) Places.Add(new Place(unit.GlobalPosition(), unit.definition.unitName, missing));
+                if (missing > 0f) Places.Add(new Place(unit.GlobalPosition(), "to " + unit.definition.unitName, missing));
             }
     }
 
@@ -201,7 +201,7 @@ internal static class TransportGuess
     private static void AddObjective(FactionHQ hq, GlobalPosition here)
     {
         if (TryNearestObjective(hq, here, out GlobalPosition objective))
-            Places.Add(new Place(objective, Grid(objective), 0f));
+            Places.Add(new Place(objective, PlaceNames.InList(objective, FlightTask.Transport), 0f));
     }
 
     // The game's own TryGetClosestObjectivePosition also finds objectives that the mission hides.
@@ -225,8 +225,5 @@ internal static class TransportGuess
     }
 
     private static Place At(Airbase airbase, float need, bool wanted = false) =>
-        new(airbase.center.GlobalPosition(), airbase.SavedAirbase.DisplayName ?? "", need, wanted);
-
-    private static string Grid(GlobalPosition position) =>
-        SceneSingleton<DynamicMap>.i.gridLabels.GetGridPosition(position);
+        new(airbase.center.GlobalPosition(), "to " + airbase.SavedAirbase.DisplayName, need, wanted);
 }

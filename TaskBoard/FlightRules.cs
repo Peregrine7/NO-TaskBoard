@@ -92,6 +92,36 @@ internal struct Load
     }
 }
 
+// A spot on the map in words: its grid reference and, near an airbase, that airbase and the side of it.
+internal readonly struct Where
+{
+    // Within this of an airbase's centre a spot is named after it.
+    internal const float Near = 10000f;
+    private static readonly string[] Sides = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+
+    internal readonly string Grid, Name, Side;      // no name when not near one, no side when at it
+
+    internal Where(string grid, string name = null, string side = null)
+    {
+        Grid = grid ?? "";
+        Name = name;
+        Side = side;
+    }
+
+    internal static Where From(string grid, string name, float east, float north, FlightTask task)
+    {
+        double distance = Math.Sqrt(east * east + north * north);
+        if (distance > Near) return new Where(grid);
+        if (distance <= AtRadius(task)) return new Where(grid, name);
+        int side = (int)Math.Round(Math.Atan2(east, north) / (Math.PI / 4d));
+        return new Where(grid, name, Sides[(side + 8) % 8]);
+    }
+
+    // What goes to a spot is at the airbase itself from further off than what flies around one.
+    private static float AtRadius(FlightTask task) =>
+        task is FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.DroneStrike or FlightTask.Transport ? 2000f : 500f;
+}
+
 internal static class FlightRules
 {
     internal const float ObjectiveRadius = 10000f;
@@ -316,7 +346,48 @@ internal static class FlightRules
         _ => "NO TASK"
     };
 
+    // "Feldspar International Airport" is Feldspar. The rows have little room, and players say it that way too.
+    internal static string ShortName(string airbase)
+    {
+        string name = (airbase ?? "").Replace("<", "").Replace(">", "").Replace("[", "").Replace("]", "").Trim();
+        foreach (string kind in new[] { " International Airport", " Auxiliary Airstrip", " Naval Airbase", " Airport", " Airbase", " Airstrip", " Airfield", " Heliport" })
+        {
+            if (!name.EndsWith(kind, StringComparison.OrdinalIgnoreCase)) continue;
+            string bare = name.Substring(0, name.Length - kind.Length).Trim();
+            // Too plain on its own.
+            if (bare.Length > 0 && bare != "City") name = bare;
+            break;
+        }
+        return name.Length > 40 ? name.Substring(0, 40).Trim() : name;
+    }
+
+    // In the list: "to Fd42", "on Maris Fd42" for a strike, "NW of Maris Fd42".
+    internal static string Destination(in Where where, FlightTask task, bool area)
+    {
+        if (where.Grid.Length == 0) return "to an area off the map";
+        string to = area ? "around " : "to ";
+        if (where.Name == null) return to + where.Grid;
+        if (task is FlightTask.Strike or FlightTask.Sead or FlightTask.DroneStrike) to = "on ";
+        if (where.Side == null) return $"{to}{where.Name} {where.Grid}";
+        string[] words = where.Side.Split('-');
+        string side = char.ToUpperInvariant(words[0][0]) + (words.Length > 1 ? char.ToUpperInvariant(words[1][0]).ToString() : "");
+        return $"{side} of {where.Name} {where.Grid}";
+    }
+
     // A task somebody has just set, for teammates without the mod.
+    internal static string Announcement(FlightTask task, in Where where)
+    {
+        if (where.Name == null) return Announcement(task, where.Grid);
+        const string mark = "@";
+        string line = Announcement(task, mark);
+        if (line == null) return null;
+        string place = $"{where.Name} {where.Grid}";
+        line = line.Substring(0, line.Length - mark.Length);
+        if (where.Side != null) return $"{line.Substring(0, line.TrimEnd().LastIndexOf(' '))} {where.Side} of {place}";
+        string on = task is FlightTask.Strike or FlightTask.DroneStrike ? "on " : "at ";
+        return (line.EndsWith(" near ") ? line.Substring(0, line.Length - 5) + on : line) + place;
+    }
+
     internal static string Announcement(FlightTask task, string grid) => task switch
     {
         FlightTask.Strike => "Flying a strike near " + grid,

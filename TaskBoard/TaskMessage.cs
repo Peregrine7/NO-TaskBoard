@@ -5,6 +5,7 @@ namespace TaskBoard;
 
 // What one Task Board tells another about the task its player has set. Nobody sees this text:
 //   TB1 SET CAP -37500 26500 EnRoute     TB1 JOIN 7656119... Active     TB1 ESCORT 7656119... -     TB1 CLEAR
+// An aircraft flown by the AI is followed by the number the game gives it, which is far below any Steam ID.
 internal readonly struct TaskMessage
 {
     private const string Version = "TB1", NoPhase = "-";
@@ -14,7 +15,7 @@ internal readonly struct TaskMessage
 
     internal readonly FlightTask Task;      // none for a clear or a join; a joined task is the leader's
     internal readonly float X, Z;
-    internal readonly ulong Leader;         // Steam ID; 0 unless following somebody
+    internal readonly ulong Leader;         // Steam ID, or the aircraft's number for the AI; 0 unless following somebody
     internal readonly FlightPhase? Phase;
 
     private TaskMessage(FlightTask task, float x, float z, ulong leader, FlightPhase? phase)
@@ -25,6 +26,8 @@ internal readonly struct TaskMessage
         Leader = leader;
         Phase = phase;
     }
+
+    internal uint? LeaderAircraft => Leader is > 0 and <= uint.MaxValue ? (uint)Leader : null;
 
     internal bool Ends => Task == FlightTask.None && Leader == 0;
 

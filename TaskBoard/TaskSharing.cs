@@ -45,12 +45,12 @@ internal static class TaskSharing
         string text = null;
         if (own.Leader is null)
         {
-            string grid = SceneSingleton<DynamicMap>.i.gridLabels.GetGridPosition(own.Position);
-            if (!string.IsNullOrEmpty(grid)) text = FlightRules.Announcement(own.Task, grid);
+            Where where = PlaceNames.Describe(own.Position, own.Task);
+            if (where.Grid.Length > 0) text = FlightRules.Announcement(own.Task, where);
         }
         // The game shows [@id] as the player's name.
-        else if (own.Leader != null && own.Leader.SteamID != 0)
-            text = own.Escort ? "Escorting " + own.Leader.MentionArg : FlightRules.Joining(own.Task, own.Leader.MentionArg);
+        else if (Mention(own.Leader) is { } leader)
+            text = own.Escort ? "Escorting " + leader : FlightRules.Joining(own.Task, leader);
         if (text != null && own.Aircraft != null && own.Aircraft.definition != null)
             text = FlightRules.WithAirframe(own.Aircraft.definition.unitName, text);
         if (text == null || text == _announced && now - _announcedAt < RepeatAfter)
@@ -64,6 +64,14 @@ internal static class TaskSharing
         _announcedAt = now;
         ChatManager.SendChatMessage(text, false);
     }
+
+    private static string Mention(UnityEngine.Object leader) => leader switch
+    {
+        Player player when player != null && player.SteamID != 0 => player.MentionArg,
+        Aircraft aircraft when aircraft != null && aircraft.definition != null =>
+            "an AI " + FlightRules.Nickname(aircraft.definition.unitName),
+        _ => null
+    };
 
     internal static void Reset()
     {
@@ -108,8 +116,13 @@ internal static class TaskSharing
         if (own == null || phase == FlightPhase.Ground && own.Station.Flown) return TaskMessage.Clear;
         // By reference: once the leader has left there is no place to name instead.
         if (own.Leader is null) return TaskMessage.Set(own.Task, own.Position.x, own.Position.z, phase);
-        return own.Leader != null && own.Leader.SteamID != 0
-            ? TaskMessage.Follow(own.Escort, own.Leader.SteamID, phase) : TaskMessage.Clear;
+        ulong id = own.Leader switch
+        {
+            Player player when player != null => player.SteamID,
+            Aircraft aircraft when aircraft != null => aircraft.persistentID.Id,
+            _ => 0
+        };
+        return id != 0 ? TaskMessage.Follow(own.Escort, id, phase) : TaskMessage.Clear;
     }
 
     private static Player Find(ulong id) =>
@@ -151,6 +164,12 @@ internal static class TaskSharing
             if (message.Ends) FlightBoard.SetShared(player, null);
             else if (message.Leader == 0)
                 Share(player, new SetTask(message.Task, new GlobalPosition(message.X, 0f, message.Z)), message);
+            else if (message.LeaderAircraft is { } number)
+            {
+                if (UnitRegistry.TryGetUnit(new PersistentID { Id = number }, out Unit unit) && unit is Aircraft aircraft
+                    && !aircraft.disabled && aircraft.Player == null && aircraft.NetworkHQ == hq)
+                    Share(player, new SetTask(aircraft, message.Task == FlightTask.Escort), message);
+            }
             else if (Find(message.Leader) is { } leader && leader != player && leader.HQ == hq)
                 Share(player, new SetTask(leader, message.Task == FlightTask.Escort), message);
         }

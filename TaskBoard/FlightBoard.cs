@@ -9,7 +9,8 @@ namespace TaskBoard;
 internal sealed class FlightEntry
 {
     internal Aircraft Aircraft;
-    internal string Pilot, Airframe, Destination;
+    internal string Pilot, Airframe;
+    internal string Destination;        // with its preposition: "on Maris Fd42"
     internal FlightIntent Intent;
     internal GlobalPosition? Position;
     internal Unit Target;       // the enemy selected at that position, or at EscortTarget; none for a waypoint
@@ -19,6 +20,8 @@ internal sealed class FlightEntry
     internal int? EtaMinutes;
     internal Player Player;
     internal bool AtBase;
+    // What others follow: a player from one aircraft to the next, the AI only in this one.
+    internal UnityEngine.Object Followed => Human ? Player : Aircraft;
     internal bool Landed;       // on the ground after a flight, rather than before one
     // Groups: who this one joined or escorts, and how deep that puts it in the list.
     internal FlightEntry Leader;
@@ -48,11 +51,12 @@ internal sealed class SetTask
     }
 
     // Joined to somebody's mission, or escorting them: the task and the place are theirs, and follow them.
-    internal Player Leader;
+    // A player, or an aircraft that the AI flies.
+    internal UnityEngine.Object Leader;
     internal readonly bool Escort;
     internal bool LeaderFlew, HasPosition;
 
-    internal SetTask(Player leader, bool escort)
+    internal SetTask(UnityEngine.Object leader, bool escort)
     {
         Leader = leader;
         Escort = escort;
@@ -100,23 +104,23 @@ internal static class FlightBoard
         _next = 0f;
     }
 
-    internal static void Follow(Player leader, bool escort)
+    internal static void Follow(UnityEngine.Object leader, bool escort)
     {
         _own = new SetTask(leader, escort);
         TaskSharing.Announce(_own);
         _next = 0f;
     }
 
-    internal static bool IsFollowing(Player player) => _own != null && _own.Leader == player;
+    internal static bool IsFollowing(UnityEngine.Object leader) => _own != null && _own.Leader == leader;
 
     // Not somebody who is following you, directly or through others.
-    internal static bool CanFollow(Player player)
+    internal static bool CanFollow(UnityEngine.Object leader)
     {
         if (!GameManager.GetLocalPlayer<Player>(out var me)) return false;
-        for (int i = 0; i < 16 && player != null; i++)
+        for (int i = 0; i < 16 && leader != null; i++)
         {
-            if (player == me) return false;
-            player = Shared.TryGetValue(player, out SetTask task) ? task.Leader : null;
+            if (leader == me) return false;
+            leader = leader is Player player && Shared.TryGetValue(player, out SetTask task) ? task.Leader : null;
         }
         return true;
     }
@@ -188,6 +192,7 @@ internal static class FlightBoard
         Entries.Clear();
         Followers.Clear();
         AreaGuess.Collect(hq);
+        PlaceNames.Collect(hq);
         GameManager.GetLocalPlayer<Player>(out var me);
         foreach (PersistentID id in hq.factionUnits)
             if (UnitRegistry.TryGetUnit(id, out Unit unit) && unit is Aircraft aircraft
@@ -236,9 +241,9 @@ internal static class FlightBoard
             {
                 Aircraft aircraft = Followers[i];
                 bool mine = me != null && me.Aircraft == aircraft;
-                Player leader = SetFor(aircraft, mine).Leader;
+                UnityEngine.Object leader = SetFor(aircraft, mine).Leader;
                 if (Followers.Exists(a => a.Player == leader)) continue;
-                Entries.Add(Read(aircraft, hq, mine, Entries.Find(e => e.Human && e.Player == leader)));
+                Entries.Add(Read(aircraft, hq, mine, Entries.Find(e => e.Followed == leader)));
                 Followers.RemoveAt(i);
                 progress = true;
             }
@@ -344,11 +349,11 @@ internal static class FlightBoard
         FlightTask task = entry.Intent.Task;
         if (entry.Intent.Phase == FlightPhase.Rtb)
         {
-            if (home != null) Aim(entry, home.center.GlobalPosition(), home.SavedAirbase.DisplayName);
+            if (home != null) Aim(entry, home.center.GlobalPosition(), "to " + home.SavedAirbase.DisplayName);
         }
         else if (entry.Escort)
         {
-            Aim(entry, set.Position, leader.Pilot);
+            Aim(entry, set.Position, "to " + (leader.Human ? leader.Pilot : "AI " + FlightRules.Nickname(leader.Airframe)));
             if (target != null)
             {
                 entry.Target = target;
@@ -360,17 +365,17 @@ internal static class FlightBoard
         else if (target != null && task is not (FlightTask.Transport or FlightTask.Awacs) && (entry.Human || !entry.Intent.Likely && !FlightRules.IsDrones(task)))
         {
             entry.Target = target;
-            Aim(entry, targetPosition, target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName)
-                ? target.definition.bogeyName : target.definition.unitName);
+            Aim(entry, targetPosition, "to " + (target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName)
+                ? target.definition.bogeyName : target.definition.unitName));
         }
         else if (set != null)
         {
-            if (set.Leader == null) Aim(entry, set.Position, Grid(set.Position));
+            if (set.Leader == null) Aim(entry, set.Position, PlaceNames.InList(set.Position, task));
             else if (set.HasPosition)
             {
                 bool shown = leader.Position.HasValue && !leader.Area;
                 if (shown && !leader.Escort) entry.Target = leader.Target;
-                Aim(entry, set.Position, shown ? leader.Destination : Grid(set.Position));
+                Aim(entry, set.Position, shown ? leader.Destination : PlaceNames.InList(set.Position, task));
             }
         }
         else if ((task == FlightTask.Transport || FlightRules.IsDrones(task)) && !facts.OnGround
@@ -380,11 +385,11 @@ internal static class FlightBoard
             Aim(entry, delivery, place);
         }
         else if (objective && !entry.Human && !facts.OnGround && task != FlightTask.Transport)
-            Aim(entry, closest, Grid(closest));
+            Aim(entry, closest, PlaceNames.InList(closest, task));
         else if (!facts.OnGround && FlightRules.IsAttack(task) && FlightRules.StillAttacking(facts))
         {
             entry.Guessed = true;
-            Aim(entry, memory.AttackedAt, Grid(memory.AttackedAt));
+            Aim(entry, memory.AttackedAt, PlaceNames.InList(memory.AttackedAt, task));
         }
         // Every aircraft in the air gets a line, if only a guess, unless it has the one to its leader.
         if (!entry.Position.HasValue && !facts.OnGround && entry.Leader == null)
@@ -392,8 +397,7 @@ internal static class FlightBoard
             GlobalPosition area = AreaGuess.Guess(aircraft,
                 entry.Intent.Phase == FlightPhase.Rtb ? FlightTask.Rtb : task, ref memory.Area);
             entry.Guessed = entry.Area = true;
-            string grid = Grid(area);
-            Aim(entry, area, grid.Length > 0 ? "around " + grid : "to an area off the map");
+            Aim(entry, area, PlaceNames.InList(area, task, true));
         }
         entry.EtaMinutes = Eta(entry, here);
         return entry;
@@ -414,9 +418,6 @@ internal static class FlightBoard
         entry.Position = position;
         entry.Destination = name;
     }
-
-    private static string Grid(GlobalPosition position) =>
-        SceneSingleton<DynamicMap>.i.gridLabels.GetGridPosition(position);
 
     // Brings a follower's task up to date with its leader. False when there is nothing left to follow.
     private static bool Track(SetTask set, FlightEntry leader)

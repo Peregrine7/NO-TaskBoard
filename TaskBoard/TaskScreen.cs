@@ -224,7 +224,9 @@ internal sealed class TaskScreen : MonoBehaviour
             row.Entry = i < entries.Count ? entries[i] : null;
             row.Root.SetActive(row.Entry != null || i == 0);
             bool selected = row.Entry != null && _selected != null && row.Entry.Aircraft == _selected;
-            row.Back.color = new Color(1f, 1f, 1f, selected ? 0.3f : 0.05f);
+            // Your own is dark, to find it at a glance.
+            row.Back.color = selected ? new Color(1f, 1f, 1f, 0.3f)
+                : row.Entry != null && row.Entry.Mine ? new Color(0f, 0f, 0f, 0.6f) : new Color(1f, 1f, 1f, 0.05f);
             if (row.Entry != null) Fill(row);
             else if (i == 0)
             {
@@ -321,7 +323,7 @@ internal sealed class TaskScreen : MonoBehaviour
         if (entry.Position.HasValue)
         {
             float distance = FastMath.Distance(entry.Aircraft.GlobalPosition(), entry.Position.Value);
-            left += $"\n{dim}{(entry.Guessed ? "probably " : "")}{(entry.Area ? "" : "to ")}{Plain(entry.Destination)}</color>";
+            left += $"\n{dim}{(entry.Guessed ? "probably " : "")}{Plain(entry.Destination)}</color>";
             right += $"\n{dim}{UnitConverter.DistanceReading(distance)}"
                 + (entry.EtaMinutes.HasValue ? $"  ~{entry.EtaMinutes} min" : "") + "</color>";
         }

@@ -8,7 +8,7 @@
 
 Task Board is a mod for Nuclear Option that adds a **TASK** screen to the full-screen map. It lists your side's aircraft,
 players and AI, with their task, stage and approximate time to go, and draws a line on the map to where each one is headed.
-You can also set your own task, share it with your team, and join or escort other players.
+You can also set your own task, share it with your team, and join or escort other aircraft.
 
 Only you need it installed: the server and other players do not.
 
@@ -26,7 +26,8 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
   AWACS is a C-75 or Medusa with its radar fitted, whatever else it carries. While either has its laser on a
   missile it shows MSL DEF, missile defence.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
-- **Destination:** the target, airbase or grid square it is heading for.
+- **Destination:** the target, airbase or grid square it is heading for. Within 10 km of an airbase it is named too, such as
+  "NW of Maris Fd42". Only airbases your side holds, or has found the enemy at, are named.
 
 Click an aircraft in the list to centre the map on it. While you are dead or spectating, the camera follows it too. Click a
 friendly aircraft on the map and the list scrolls to it and highlights it.
@@ -67,10 +68,10 @@ and **CLEAR** drops it at any time.
 
 <!-- IMAGE 4: docs/images/set-task.gif -->
 
-### Join or escort another player
+### Join or escort another aircraft
 
-Right-click a player in the list and choose **JOIN MISSION** to take on their task, or **ESCORT** to follow them. Groups are
-listed together under their leader.
+Right-click a player or an AI aircraft in the list and choose **JOIN MISSION** to take on their task, or **ESCORT** to follow
+them. Groups are listed together under their leader. Your own row is the dark one.
 
 ![Right-clicking a player on the TASK screen to join their mission or escort them](docs/images/join-escort.png)
 
@@ -126,6 +127,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
 | `ShareTask` | `true` | Shares your task with teammates, and posts a line of team chat when you set it. Same as the SHARE TASK button. |
+| `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |
 
 ## Build and test

@@ -48,7 +48,7 @@ internal sealed class RightClick : MonoBehaviour, IPointerClickHandler
     }
 }
 
-// JOIN MISSION or ESCORT for one player, over the list. A click anywhere else closes it.
+// JOIN MISSION or ESCORT for one aircraft, over the list. A click anywhere else closes it.
 internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
 {
     private static FollowMenu _open;
@@ -56,18 +56,18 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     internal static void Open(GameObject panel, PointerEventData click, Button template, FlightEntry entry)
     {
         Close();
-        if (entry == null || entry.Mine || entry.Player == null || !FlightBoard.CanFollow(entry.Player)) return;
-        var player = entry.Player;
+        if (entry == null || entry.Mine || entry.Followed == null || !FlightBoard.CanFollow(entry.Followed)) return;
+        Object leader = entry.Followed;
         RectTransform sheet = Ui.Rect("Task Board Follow Menu", panel.transform);
         Ui.Stretch(sheet);
         sheet.gameObject.AddComponent<Image>().color = Color.clear;
         _open = sheet.gameObject.AddComponent<FollowMenu>();
         var choices = new List<(string, UnityAction)>
         {
-            ("JOIN MISSION", () => Choose(() => FlightBoard.Follow(player, false))),
-            ("ESCORT", () => Choose(() => FlightBoard.Follow(player, true)))
+            ("JOIN MISSION", () => Choose(() => FlightBoard.Follow(leader, false))),
+            ("ESCORT", () => Choose(() => FlightBoard.Follow(leader, true)))
         };
-        if (FlightBoard.IsFollowing(player)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
+        if (FlightBoard.IsFollowing(leader)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
         choices.Add(("CANCEL", Close));
         if (TaskMenu.Show(sheet, click, template, choices) == null) Close();
     }

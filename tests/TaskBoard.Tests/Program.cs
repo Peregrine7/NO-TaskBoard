@@ -258,6 +258,13 @@ foreach (FlightPhase? stage in stages)
             && read.Leader == 76561198000000001UL && read.Phase == stage && !read.Ends, true, $"Round trip: {line}");
     }
 }
+Expect(TaskMessage.TryParse(TaskMessage.Follow(true, 4294967295UL, null), out var aiLeader) && aiLeader.LeaderAircraft == 4294967295u
+    && !aiLeader.Ends, true, "Escorting an AI aircraft");
+Expect(TaskMessage.TryParse(TaskMessage.Follow(false, 76561198000000001UL, null), out var playerLeader)
+    && playerLeader.LeaderAircraft == null, true, "A Steam ID is never taken for an aircraft");
+Expect(TaskMessage.TryParse(TaskMessage.Clear, out var none) && none.LeaderAircraft == null, true, "Nor is nobody");
+Expect(FlightRules.WithAirframe("KR-67 Ifrit", FlightRules.Joining(FlightTask.Cap, "an AI " + FlightRules.Nickname("FS-12 Revoker")))
+    == "Ifrit joining CAP with an AI Revoker", true, "Chat line for joining the AI");
 Expect(TaskMessage.TryParse(TaskMessage.Clear, out var cleared) && cleared.Ends, true, "Clearing ends the task");
 Expect(TaskMessage.Set(FlightTask.Cap, 101f, 0f, null) == TaskMessage.Set(FlightTask.Cap, 99f, 0f, null), true, "The same place is the same message");
 foreach (string bad in new[] { "", " ", "TB1", "TB1 ", "TB2 CLEAR", "TB1 CLEAR now", "TB1 SET", "TB1 SET Cap 0 0", "TB1 SET Rtb 0 0 Rtb", "TB1 SET None 0 0 -",
@@ -313,6 +320,49 @@ foreach (FlightTask task in Enum.GetValues<FlightTask>())
 }
 foreach (FlightTask task in FlightRules.Settable)
     Expect(FlightRules.Joining(FlightRules.ForWingman(task), "[@1]").EndsWith(" with [@1]"), true, $"Joining names the mission: {task}");
+// Places named after the airbase near them.
+void Same(string got, string expected) => Expect(got == expected, true, $"\"{expected}\", got \"{got}\"");
+foreach (var (east, north, listed, said) in new[] {
+    (500f, -900f, "on Maris Fd42", "Flying a strike on Maris Fd42"),
+    (0f, 5000f, "N of Maris Fd42", "Flying a strike north of Maris Fd42"),
+    (-4000f, 4000f, "NW of Maris Fd42", "Flying a strike north-west of Maris Fd42"),
+    (4000f, 4500f, "NE of Maris Fd42", "Flying a strike north-east of Maris Fd42"),
+    (5000f, 0f, "E of Maris Fd42", "Flying a strike east of Maris Fd42"),
+    (3000f, -3000f, "SE of Maris Fd42", "Flying a strike south-east of Maris Fd42"),
+    (100f, -9900f, "S of Maris Fd42", "Flying a strike south of Maris Fd42"),
+    (-100f, -9900f, "S of Maris Fd42", "Flying a strike south of Maris Fd42"),
+    (-3000f, -3000f, "SW of Maris Fd42", "Flying a strike south-west of Maris Fd42"),
+    (-5000f, 100f, "W of Maris Fd42", "Flying a strike west of Maris Fd42"),
+    (8000f, 8000f, "to Fd42", "Flying a strike near Fd42") })
+{
+    Where where = Where.From("Fd42", "Maris", east, north, FlightTask.Strike);
+    Same(FlightRules.Destination(where, FlightTask.Strike, false), listed);
+    Same(FlightRules.Announcement(FlightTask.Strike, where), said);
+}
+Same(FlightRules.Destination(new Where("Fd42", "Maris"), FlightTask.Cap, true), "around Maris Fd42");
+Same(FlightRules.Destination(new Where("Fd42"), FlightTask.Cap, true), "around Fd42");
+Same(FlightRules.Destination(new Where(null), FlightTask.Cap, true), "to an area off the map");
+Same(FlightRules.Announcement(FlightTask.Cap, new Where("Fd42", "Maris", "north-west")), "Flying CAP north-west of Maris Fd42");
+Same(FlightRules.Announcement(FlightTask.Cap, new Where("Fd42", "Maris")), "Flying CAP around Maris Fd42");
+Same(FlightRules.Announcement(FlightTask.Transport, new Where("Fd42", "Maris")), "Flying a transport to Maris Fd42");
+Same(FlightRules.Announcement(FlightTask.Transport, new Where("Fd42", "Maris", "east")), "Flying a transport east of Maris Fd42");
+// A strike 1.5 km off is on the airbase; a CAP there is still to one side of it.
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Sead), FlightTask.Sead, false), "on Maris Fd42");
+Same(FlightRules.Announcement(FlightTask.Sead, Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Sead)), "Going after air defences at Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Cap), FlightTask.Cap, false), "N of Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 300f, FlightTask.Cap), FlightTask.Cap, false), "to Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 2100f, FlightTask.Strike), FlightTask.Strike, false), "N of Maris Fd42");
+Same(FlightRules.Destination(Where.From("Fd42", "Maris", 0f, 1500f, FlightTask.Transport), FlightTask.Transport, false), "to Maris Fd42");
+foreach (FlightTask task in FlightRules.Settable)
+    foreach (string side in new[] { null, "south-west" })
+    {
+        string said = FlightRules.WithAirframe("SFB-81 Darkreach", FlightRules.Announcement(task, new Where("Fd42", new string('x', 40), side)));
+        Expect(said.Length <= 128 && !said.Contains("  "), true, $"Fits in one chat message: {said}");
+    }
+foreach (var (full, brief) in new[] { ("Maris Airport", "Maris"), ("Feldspar International Airport", "Feldspar"), ("Vigil Cay Naval Airbase", "Vigil Cay"),
+    ("Ashwood Auxiliary Airstrip", "Ashwood"), ("City Airport", "City Airport"), ("Helibase J3", "Helibase J3"), ("Airport", "Airport"),
+    ("<b>Red Belt</b> Airstrip", "bRed Belt/b"), ("", ""), (null, "") })
+    Same(FlightRules.ShortName(full), brief);
 Expect(FlightRules.Joining(FlightTask.Cap, "[@1]") == "Joining CAP with [@1]", true, "Joining CAP");
 Expect(FlightRules.Joining(FlightTask.None, "[@1]") == "Joining [@1]", true, "Joining somebody with no known task");
 // The SET TASK menu, with ratings from the game's own data.
