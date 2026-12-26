@@ -76,9 +76,6 @@ each in the colour of its line. You need an aircraft for this and for joining or
 of weapons, head home or leave the area. Landing at a base or losing your aircraft ends the task,
 and **CLEAR** drops it at any time.
 
-With the `NestedMenus` [setting](#settings) on, a triangle beside a task opens more options for it: what a strike is on, how large an area a CAP covers, or what a transport
-carries. Click the task itself to leave that open.
-
 <!-- IMAGE 4: docs/images/set-task.gif -->
 
 ### Join or escort another aircraft
@@ -113,8 +110,6 @@ and turns red when somebody calls for help.
     listed underneath. Both follow your aircraft, and end when you land at a base or lose it.
   - **CLICK MAP:** click the map and choose what you want done there. It also ends once the enemies you had selected there are
     destroyed, or for CSAR once the pilots there are picked up.
-  - **PLAYERS**, with the `NestedMenus` [setting](#settings) on, is how many you want, from 1 to 4. The request then shows how many have joined, such as `1/3 joined`, and
-    stays among the first until it has them all.
 
   ![The CREATE REQUEST menu: JOIN ME, REQUEST ESCORT, CLICK MAP and CANCEL](docs/images/create-request.png)
 
@@ -184,7 +179,6 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
 | `ShareTask` | `true` | Shares your task and requests with teammates, and posts a line of team chat for each. Same as the SHARE TASK button. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
-| `NestedMenus` | `false` | Experimental. More options for some tasks, and how many players a request is for. Options that teammates set are shown either way. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
 | `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |
 
