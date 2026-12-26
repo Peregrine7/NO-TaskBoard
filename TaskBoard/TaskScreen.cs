@@ -15,10 +15,11 @@ namespace TaskBoard;
 // The backgrounds, buttons and scrolling list are copies of the game's, so they follow its look.
 internal sealed class TaskScreen : MonoBehaviour
 {
-    // All the room there is beside the map. The game's own screens are 650 tall.
+    // The height is only until the map opens; from then on it is the map's. The game's own screens are 650 tall.
     private const float Width = 450f, Height = 900f, Margin = 10f, Header = 84f;
     private const float RowHeight = 44f, TallRowHeight = 62f;
     private static char _arrow;
+    private static readonly Vector3[] Corners = new Vector3[4];
     private static readonly Color Dim = new(0.62f, 0.68f, 0.64f);
 
     internal static TaskScreen Instance;
@@ -106,6 +107,7 @@ internal sealed class TaskScreen : MonoBehaviour
     // The game switches the panel on and off with its button, and when the map closes.
     private void Update()
     {
+        if (_panel.activeInHierarchy) MatchMap();
         if (_panel.activeInHierarchy == _shown) return;
         _shown = !_shown;
         if (_shown) Refresh();
@@ -114,6 +116,22 @@ internal sealed class TaskScreen : MonoBehaviour
             TaskPicker.Close();
             FollowMenu.Close();
         }
+    }
+
+    // Level with the full-screen map at the top and the bottom, whatever size the game gives it.
+    private void MatchMap()
+    {
+        DynamicMap map = SceneSingleton<DynamicMap>.i;
+        if (!DynamicMap.mapMaximized || map == null || map.mapBackground == null) return;
+        map.mapBackground.rectTransform.GetWorldCorners(Corners);
+        Transform parent = transform.parent;
+        float bottom = parent.InverseTransformPoint(Corners[0]).y, top = parent.InverseTransformPoint(Corners[1]).y;
+        var root = (RectTransform)transform;
+        float height = top - bottom, middle = (top + bottom) / 2f;
+        Vector3 at = root.localPosition;
+        if (height < 100f || Mathf.Abs(root.sizeDelta.y - height) < 0.5f && Mathf.Abs(at.y - middle) < 0.5f) return;
+        root.sizeDelta = new Vector2(Width, height);
+        root.localPosition = new Vector3(at.x, middle, at.z);
     }
 
     private void Build(Button template, GameObject list)
