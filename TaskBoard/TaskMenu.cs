@@ -48,7 +48,7 @@ internal sealed class RightClick : MonoBehaviour, IPointerClickHandler
     }
 }
 
-// JOIN MISSION or ESCORT for one aircraft, over the list. A click anywhere else closes it.
+// What can be done with one row of the list, over it. A click anywhere else closes it.
 internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
 {
     private static FollowMenu _open;
@@ -58,16 +58,46 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
         Close();
         if (entry == null || entry.Mine || entry.Followed == null || !FlightBoard.CanFollow(entry.Followed)) return;
         Object leader = entry.Followed;
-        RectTransform sheet = Ui.Rect("Task Board Follow Menu", panel.transform);
-        Ui.Stretch(sheet);
-        sheet.gameObject.AddComponent<Image>().color = Color.clear;
-        _open = sheet.gameObject.AddComponent<FollowMenu>();
         var choices = new List<(string, UnityAction)>
         {
             ("JOIN MISSION", () => Choose(() => FlightBoard.Follow(leader, false))),
             ("ESCORT", () => Choose(() => FlightBoard.Follow(leader, true)))
         };
         if (FlightBoard.IsFollowing(leader)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
+        Show(panel, click, template, choices);
+    }
+
+    internal static void Open(GameObject panel, PointerEventData click, Button template, TaskRequest request)
+    {
+        Close();
+        var choices = new List<(string, UnityAction)>();
+        if (request.Mine) choices.Add(("REMOVE", () => Choose(() => TaskRequests.Remove(request))));
+        else if (TaskRequests.IsOn(request)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
+        else if (!request.Help) choices.Add((Join(request.Task), () => Choose(() => TaskRequests.Join(request))));
+        else if (request.From != null && FlightBoard.CanFollow(request.From)) choices.Add(("ESCORT", () => Choose(() => TaskRequests.Join(request))));
+        else return;
+        Show(panel, click, template, choices);
+    }
+
+    internal static void Open(GameObject panel, PointerEventData click, Button template, TaskGroup group)
+    {
+        Close();
+        if (!group.Position.HasValue || System.Array.IndexOf(FlightRules.Settable, group.Task) < 0) return;
+        GlobalPosition position = group.Position.Value;
+        Show(panel, click, template, new List<(string, UnityAction)>
+            { (Join(group.Task), () => Choose(() => FlightBoard.SetOwnTask(group.Task, position))) });
+    }
+
+    // Dim when your aircraft and its load are not fit for it, but still there: you may be about to rearm.
+    private static string Join(FlightTask task) =>
+        FlightBoard.OwnLoad() is { } load && !load.Suits(task) ? "<alpha=#66>JOIN TASK" : "JOIN TASK";
+
+    private static void Show(GameObject panel, PointerEventData click, Button template, List<(string, UnityAction)> choices)
+    {
+        RectTransform sheet = Ui.Rect("Task Board Follow Menu", panel.transform);
+        Ui.Stretch(sheet);
+        sheet.gameObject.AddComponent<Image>().color = Color.clear;
+        _open = sheet.gameObject.AddComponent<FollowMenu>();
         choices.Add(("CANCEL", Close));
         if (TaskMenu.Show(sheet, click, template, choices) == null) Close();
     }

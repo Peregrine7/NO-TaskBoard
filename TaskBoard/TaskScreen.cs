@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using NuclearOption.UIStyleSystem;
+using NuclearOption.Networking;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -26,11 +27,13 @@ internal sealed class TaskScreen : MonoBehaviour
     internal static TaskScreen Instance;
 
     private GameObject _panel;
-    // You and your group, always in sight; then everybody else, behind the PLAYERS button.
-    private Section _own, _others;
+    // You and your group, always in sight; then everybody else, or what there is to do.
+    private Section _own, _others, _tasks;
+    private readonly List<ListItem> _items = new();
+    private Button _helpButton, _askButton;
+    private TextMeshProUGUI _helpLabel, _askLabel;
     private Button _playersTab, _tasksTab;
     private TextMeshProUGUI _playersLabel, _tasksLabel;
-    private TMP_Text _nothing;
     private bool _onTasks;
     private Aircraft _selected;     // last picked on the map or in the list
     private TextMeshProUGUI _sample, _linesLabel, _setLabel, _clearLabel, _shareLabel;
@@ -51,7 +54,7 @@ internal sealed class TaskScreen : MonoBehaviour
         internal LayoutElement Size;
         internal TMP_Text Left, Right;
         internal Image Bar, Mod, Back;
-        internal FlightEntry Entry;
+        internal ListItem Item;
     }
 
     internal static void Create(VirtualMFD mfd, List<Button> buttons, List<MFDScreen> screens)
@@ -164,8 +167,9 @@ internal sealed class TaskScreen : MonoBehaviour
         _others = NewSection(list, "Aircraft");
         _playersTab = Toggle(Copy(template, _panel.transform, "PLAYERS", () => ShowTab(false), out _playersLabel));
         _tasksTab = Toggle(Copy(template, _panel.transform, "TASKS", () => ShowTab(true), out _tasksLabel));
-        _nothing = Ui.Label("Nothing here yet", _panel.transform, _sample, 15f, Dim);
-        _nothing.alignment = TextAlignmentOptions.Center;
+        _tasks = NewSection(list, "Tasks");
+        _helpButton = Toggle(Copy(template, _panel.transform, "HELP!", CallHelp, out _helpLabel));
+        _askButton = Toggle(Copy(template, _panel.transform, "CREATE REQUEST", ToggleAsk, out _askLabel));
         Arrange();
     }
 
@@ -205,7 +209,7 @@ internal sealed class TaskScreen : MonoBehaviour
             RectOffset padding = _own.Content.GetComponent<VerticalLayoutGroup>().padding;
             float height = padding.top + padding.bottom - Spacing;
             foreach (Row row in _own.Rows)
-                if (row.Entry != null) height += row.Size.minHeight + Spacing;
+                if (row.Item != null) height += row.Size.minHeight + Spacing;
             // The frame around the rows, if the game's list has one, and a little so that it does not scroll for nothing.
             if (_own.Scroll.viewport != null) height += Mathf.Clamp(_own.Root.rect.height - _own.View.rect.height, 0f, 20f);
             height = Mathf.Min(height + 1f, ((RectTransform)_panel.transform).rect.height * 0.4f);
@@ -216,10 +220,14 @@ internal sealed class TaskScreen : MonoBehaviour
         Top((RectTransform)_playersTab.transform, -(half + Gap) / 2f, down, half, TabHeight);
         Top((RectTransform)_tasksTab.transform, (half + Gap) / 2f, down, half, TabHeight);
         down += TabHeight + Gap;
-        Ui.Stretch(_others.Root, Margin, Margin, Margin, down);
         _others.Root.gameObject.SetActive(!_onTasks);
-        Top(_nothing.rectTransform, 0f, down + 10f, Width - 2f * Margin, RowHeight);
-        _nothing.enabled = _onTasks;
+        Ui.Stretch(_others.Root, Margin, Margin, Margin, down);
+        _tasks.Root.gameObject.SetActive(_onTasks);
+        _helpButton.gameObject.SetActive(_onTasks);
+        _askButton.gameObject.SetActive(_onTasks);
+        Top((RectTransform)_helpButton.transform, -(half + Gap) / 2f, down, half, TabHeight);
+        Top((RectTransform)_askButton.transform, (half + Gap) / 2f, down, half, TabHeight);
+        Ui.Stretch(_tasks.Root, Margin, Margin, Margin, down + TabHeight + Gap);
     }
 
     private Button Tool(Button template, int index, string text, UnityAction click, out TextMeshProUGUI label)
@@ -282,8 +290,23 @@ internal sealed class TaskScreen : MonoBehaviour
 
     private void ToggleSet()
     {
-        if (TaskPicker.IsOpen) TaskPicker.Close();
-        else TaskPicker.Open(_setLabel.GetComponentInParent<Button>(true));
+        bool open = TaskPicker.IsOpen && !TaskPicker.ForRequest;
+        TaskPicker.Close();
+        if (!open) TaskPicker.Open(_setLabel.GetComponentInParent<Button>(true));
+        Refresh();
+    }
+
+    private void ToggleAsk()
+    {
+        bool open = TaskPicker.ForRequest;
+        TaskPicker.Close();
+        if (!open && Plugin.ShareTask.Value) TaskPicker.Open(_setLabel.GetComponentInParent<Button>(true), true);
+        Refresh();
+    }
+
+    private void CallHelp()
+    {
+        if (Plugin.ShareTask.Value || TaskRequests.Calling) TaskRequests.ToggleHelp();
         Refresh();
     }
 
@@ -293,42 +316,107 @@ internal sealed class TaskScreen : MonoBehaviour
         if (!_panel.activeInHierarchy) return;
         Light(_lines, _linesLabel, Plugin.ShowLines.Value);
         Light(_share, _shareLabel, Plugin.ShareTask.Value);
-        _setLabel.text = TaskPicker.IsOpen ? "CLICK MAP" : "SET TASK";
+        _setLabel.text = TaskPicker.IsOpen && !TaskPicker.ForRequest ? "CLICK MAP" : "SET TASK";
         _clearLabel.alpha = FlightBoard.HasOwnTask ? 1f : 0.35f;
 
         Light(_playersTab, _playersLabel, !_onTasks);
         Light(_tasksTab, _tasksLabel, _onTasks);
+        // How many are waiting for somebody, in red while one of them is a call for help.
+        int waiting = 0;
+        foreach (TaskRequest request in TaskRequests.All)
+        {
+            if (request.Mine || request.Players > 0) continue;
+            waiting++;
+            if (request.Help) _tasksTab.image.color = _tasksLabel.color = TaskColours.Help;
+        }
+        _tasksLabel.text = waiting > 0 ? $"TASKS ({waiting})" : "TASKS";
+        _helpLabel.text = TaskRequests.Calling ? "CANCEL HELP" : "HELP!";
+        _helpButton.image.color = _helpLabel.color = TaskRequests.Calling || Plugin.ShareTask.Value && TaskRequests.CanCall ? TaskColours.Help : Color.grey;
+        _askLabel.text = TaskPicker.ForRequest ? "CLICK MAP" : "CREATE REQUEST";
+        Light(_askButton, _askLabel, Plugin.ShareTask.Value);
 
         List<FlightEntry> entries = FlightBoard.Entries;
         int own = Mathf.Min(FlightBoard.OwnGroup, entries.Count);
-        Show(_own, entries, 0, own, null);
-        Show(_others, entries, own, entries.Count - own, own > 0 ? "No other friendly aircraft" : "No friendly aircraft");
+        Show(_own, Listed(entries, 0, own));
+        Show(_others, Listed(entries, own, entries.Count), own > 0 ? "No other friendly aircraft" : "No friendly aircraft");
+        if (_onTasks)
+        {
+            TaskList.Build(_items);
+            Show(_tasks, _items);
+        }
         Arrange();
     }
 
-    private void Show(Section section, List<FlightEntry> entries, int first, int count, string none)
+    private List<ListItem> Listed(List<FlightEntry> entries, int first, int end)
     {
+        _items.Clear();
+        for (int i = first; i < end; i++) _items.Add(new ListItem { Entry = entries[i], Depth = entries[i].Depth });
+        return _items;
+    }
+
+    private void Show(Section section, List<ListItem> items, string none = null)
+    {
+        if (items.Count == 0 && none != null) items.Add(new ListItem { Text = none });
         List<Row> rows = section.Rows;
-        while (rows.Count < Mathf.Max(none != null ? 1 : 0, count)) rows.Add(NewRow(section.Content));
+        while (rows.Count < items.Count) rows.Add(NewRow(section.Content));
         for (int i = 0; i < rows.Count; i++)
         {
             Row row = rows[i];
-            row.Entry = i < count ? entries[first + i] : null;
-            row.Root.SetActive(row.Entry != null || i == 0 && none != null);
-            bool selected = row.Entry != null && _selected != null && row.Entry.Aircraft == _selected;
-            // Your own is dark, to find it at a glance.
-            row.Back.color = selected ? new Color(1f, 1f, 1f, 0.3f)
-                : row.Entry != null && row.Entry.Mine ? new Color(0f, 0f, 0f, 0.6f) : new Color(1f, 1f, 1f, 0.05f);
-            if (row.Entry != null) Fill(row);
-            else if (i == 0 && none != null)
+            ListItem item = row.Item = i < items.Count ? items[i] : null;
+            row.Root.SetActive(item != null);
+            if (item == null) continue;
+            bool selected = item.Entry != null && _selected != null && item.Entry.Aircraft == _selected;
+            // Your own is dark, to find it at a glance. Tasks stand out a little from the players under them.
+            row.Back.color = selected ? new Color(1f, 1f, 1f, 0.3f) : item.Heading ? Color.clear
+                : item.Entry != null && item.Entry.Mine ? new Color(0f, 0f, 0f, 0.6f)
+                : new Color(1f, 1f, 1f, item.Request != null || item.Group != null ? 0.14f : 0.05f);
+            row.Left.alpha = item.Group is { Chosen: false } ? 0.6f : 1f;
+            if (item.Entry != null) Fill(row);
+            else if (item.Request != null) FillRequest(row, item.Request);
+            else if (item.Group != null) FillGroup(row, item.Group);
+            else
             {
-                row.Left.text = none;
+                row.Left.text = item.Heading ? $"{DimTag}{item.Text}</color>" : item.Text;
                 row.Right.text = "";
                 row.Mod.enabled = false;
                 Indent(row, 0, Color.clear);
-                row.Size.minHeight = row.Size.preferredHeight = RowHeight;
+                row.Size.minHeight = row.Size.preferredHeight = RowHeight - LineHeight;
             }
         }
+    }
+
+    private static readonly string DimTag = $"<color=#{ColorUtility.ToHtmlStringRGB(Dim)}>";
+
+    private static void FillRequest(Row row, TaskRequest request)
+    {
+        string where = PlaceNames.InList(request.Position, request.Task);
+        string from = request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : "";
+        int joined = request.Players;
+        Aircraft own = GameManager.GetLocalPlayer<Player>(out var me) ? me.Aircraft : null;
+        string away = own == null || own.disabled || request.Mine && request.Help ? ""
+            : UnitConverter.DistanceReading(TaskRequests.Flat(own.GlobalPosition() - request.Position));
+        if (request.Help) FillTask(row, "HELP!", TaskColours.Help, from, joined > 0 ? $"{joined} helping" : "UNASSIGNED", where, away);
+        else FillTask(row, FlightRules.Name(request.Task), TaskColours.Of(request.Task), where,
+            joined > 0 ? $"{joined} joined" : "UNASSIGNED", request.Mine ? "your request" : "for " + from, away);
+    }
+
+    private static void FillGroup(Row row, TaskGroup group) => FillTask(row, FlightRules.Name(group.Task), TaskColours.Of(group.Task), Plain(group.Place),
+        group.Players == 1 ? "1 player" : $"{group.Players} players", "", "");
+
+    // A task by itself: what and where; how many are on it; then whose it is and how far off.
+    private static void FillTask(Row row, string name, Color colour, string place, string status, string below, string away)
+    {
+        Indent(row, 0, colour);
+        row.Bar.enabled = true;
+        row.Mod.enabled = false;
+        string arrow = $" {Arrow(row.Left)} ";
+        if (place.Length > 0) place = arrow + FlightRules.Wrap(place, (text, line) => Fits(row, line == 0 ? name + arrow + text : text, line == 0 ? status : away));
+        string left = $"<color=#{ColorUtility.ToHtmlStringRGB(colour)}>{name}</color>{place}";
+        if (below.Length > 0) left += $"\n{DimTag}{Fit(row, "", below, place.Contains("\n") ? "" : away)}</color>";
+        row.Left.text = EvenLines + left;
+        row.Right.text = EvenLines + status + (away.Length > 0 ? $"\n{DimTag}{away}</color>" : "");
+        int lines = Mathf.Max(left.Split('\n').Length, away.Length > 0 ? 2 : 1);
+        row.Size.minHeight = row.Size.preferredHeight = RowHeight + (lines - 2) * LineHeight;
     }
 
     // An icon was clicked on the map: a friendly aircraft is shown in the list, anything else ends that.
@@ -337,12 +425,17 @@ internal sealed class TaskScreen : MonoBehaviour
         if (!_panel.activeInHierarchy) return;
         DynamicMap map = SceneSingleton<DynamicMap>.i;
         _selected = unit is Aircraft aircraft && map.HQ != null && aircraft.NetworkHQ == map.HQ ? aircraft : null;
-        if (_selected != null) _onTasks = false;
         Refresh();
         if (_selected == null) return;
-        foreach (Section section in new[] { _own, _others })
+        // On the TASKS page too, if they are on any of them.
+        if (_onTasks && Find(_tasks) == null && Find(_own) == null)
         {
-            Row row = section.Rows.Find(r => r.Entry != null && r.Entry.Aircraft == _selected);
+            _onTasks = false;
+            Refresh();
+        }
+        foreach (Section section in new[] { _own, _onTasks ? _tasks : _others })
+        {
+            Row row = Find(section);
             if (row == null) continue;
             RectTransform content = section.Content, rect = (RectTransform)row.Root.transform;
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
@@ -351,6 +444,8 @@ internal sealed class TaskScreen : MonoBehaviour
             section.Scroll.verticalNormalizedPosition = FlightRules.ScrollTo(middle, section.View.rect.height, content.rect.height);
         }
     }
+
+    private Row Find(Section section) => section.Rows.Find(r => r.Item?.Entry != null && r.Item.Entry.Aircraft == _selected);
 
     private Row NewRow(RectTransform content)
     {
@@ -372,9 +467,14 @@ internal sealed class TaskScreen : MonoBehaviour
         var button = rect.gameObject.AddComponent<Button>();
         button.targetGraphic = back;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() => Pick(row.Entry));
-        rect.gameObject.AddComponent<RightClick>().Clicked =
-            click => FollowMenu.Open(_panel, click, _setLabel.GetComponentInParent<Button>(true), row.Entry);
+        button.onClick.AddListener(() => Pick(row.Item));
+        rect.gameObject.AddComponent<RightClick>().Clicked = click =>
+        {
+            Button template = _setLabel.GetComponentInParent<Button>(true);
+            if (row.Item?.Request != null) FollowMenu.Open(_panel, click, template, row.Item.Request);
+            else if (row.Item?.Group != null) FollowMenu.Open(_panel, click, template, row.Item.Group);
+            else FollowMenu.Open(_panel, click, template, row.Item?.Entry);
+        };
         RectTransform bar = Ui.Rect("Follows", rect);
         bar.anchorMin = Vector2.zero;
         bar.anchorMax = bar.pivot = new Vector2(0f, 1f);
@@ -386,6 +486,18 @@ internal sealed class TaskScreen : MonoBehaviour
         row.Mod = mod.gameObject.AddComponent<Image>();
         row.Mod.raycastTarget = false;
         return row;
+    }
+
+    // Click a task to see where on the map it is.
+    private void Pick(ListItem item)
+    {
+        if (item == null) return;
+        if (item.Entry != null) Pick(item.Entry);
+        else if ((item.Request != null ? item.Request.Position : item.Group?.Position) is { } position)
+        {
+            SceneSingleton<DynamicMap>.i.SetMapTarget(position);
+            FlightLines.Point(position, item.Request is { Help: true } ? TaskColours.Help : TaskColours.Of(item.Request?.Task ?? item.Group.Task));
+        }
     }
 
     // Click a row to centre the map on that aircraft and, while you have none of your own, to watch it.
@@ -414,10 +526,10 @@ internal sealed class TaskScreen : MonoBehaviour
     // Pilot and airframe; task, where to and stage; then, once that is known, the target, how far and how long.
     private static void Fill(Row row)
     {
-        FlightEntry entry = row.Entry;
+        FlightEntry entry = row.Item.Entry;
         string dim = $"<color=#{ColorUtility.ToHtmlStringRGB(Dim)}>";
         FlightIntent intent = entry.Intent;
-        Indent(row, entry.Depth, TaskColours.Of(intent.Task));
+        Indent(row, row.Item.Depth, TaskColours.Of(intent.Task));
         // Players only: green with Task Board, grey without, as far as is known.
         row.Mod.enabled = entry.Human;
         row.Mod.color = entry.Mine || TaskSharing.HasMod(entry.Player) ? new Color(0.3f, 0.9f, 0.4f, 0.8f) : new Color(0.75f, 0.75f, 0.75f, 0.5f);

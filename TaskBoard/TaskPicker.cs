@@ -12,11 +12,14 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
 {
     private static TaskPicker _open;
     private Button _template;
+    private bool _request;
     private GameObject _menu;
 
     internal static bool IsOpen => _open != null;
+    // For a request to the team, rather than a task of your own.
+    internal static bool ForRequest => _open != null && _open._request;
 
-    internal static void Open(Button template)
+    internal static void Open(Button template, bool request = false)
     {
         DynamicMap map = SceneSingleton<DynamicMap>.i;
         if (IsOpen || map == null || !DynamicMap.mapMaximized) return;
@@ -30,6 +33,7 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
         sheet.gameObject.AddComponent<Image>().color = Color.clear;
         _open = sheet.gameObject.AddComponent<TaskPicker>();
         _open._template = template;
+        _open._request = request;
     }
 
     internal static void Close()
@@ -54,14 +58,16 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
     {
         if (_menu != null) Destroy(_menu);
         var choices = new List<(string, UnityAction)>();
-        Load? load = FlightBoard.OwnLoad();
+        // Somebody else will fly a request, in whatever suits it.
+        Load? load = _request ? null : FlightBoard.OwnLoad();
         foreach (FlightTask task in FlightRules.Settable)
         {
             // Only what your aircraft and its load are fit for; everything before you have one.
             if (load.HasValue && !load.Value.Suits(task)) continue;
             choices.Add((FlightRules.Name(task), () =>
             {
-                FlightBoard.SetOwnTask(task, position);
+                if (_request) TaskRequests.Create(task, position);
+                else FlightBoard.SetOwnTask(task, position);
                 Finish();
             }));
         }

@@ -109,6 +109,14 @@ Task(radarPlane, FlightTask.Awacs, FlightPhase.EnRoute, true, "The radar makes i
 Task(radarPlane with { Lasing = true, Target = TargetKind.Air }, FlightTask.MissileDefence, FlightPhase.Active, false, "AWACS with its laser on a missile");
 Task(radarPlane with { Lasing = true, HeadingHome = true }, FlightTask.MissileDefence, FlightPhase.Active, false, "Also on its way home");
 Task(radarPlane with { OnGround = true }, FlightTask.Awacs, FlightPhase.Ground, true, "AWACS, still parked");
+// The same with a task its pilot has set: only AWACS gives way, and only while there is a missile.
+foreach (var (set, lasing, parked, shown) in new[] { (FlightTask.Awacs, true, false, FlightTask.MissileDefence), (FlightTask.Awacs, false, false, FlightTask.Awacs),
+    (FlightTask.Awacs, true, true, FlightTask.Awacs), (FlightTask.Transport, true, false, FlightTask.Transport), (FlightTask.MissileDefence, false, false, FlightTask.MissileDefence) })
+    foreach (FlightPhase phase in new[] { FlightPhase.EnRoute, FlightPhase.Active, FlightPhase.Rtb })
+    {
+        FlightIntent got = FlightRules.WhileSet(new FlightIntent(set, phase), radarPlane with { Lasing = lasing, OnGround = parked });
+        Expect(got.Task == shown && got.Phase == (shown == set ? phase : FlightPhase.Active), true, $"Set to {set}, lasing {lasing}, parked {parked}, {phase}");
+    }
 Task(radarPlane with { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "AWACS flying home");
 Task(radarPlane with { Human = false, HasObjective = true, ObjectiveDistance = 1000f }, FlightTask.Awacs, FlightPhase.EnRoute, true, "The AI's AWACS");
 
@@ -407,6 +415,55 @@ foreach (var (airframe, line) in new[] { ("KR-67 Ifrit", "Ifrit joining CAP with
     ("Ifrit", "Ifrit joining CAP with [@1]"), ("", "Joining CAP with [@1]"), (null, "Joining CAP with [@1]") })
     Expect(FlightRules.WithAirframe(airframe, FlightRules.Joining(FlightTask.Cap, "[@1]")) == line, true, $"Airframe first: {airframe}");
 Expect(FlightRules.WithAirframe("UH-90 Ibis", FlightRules.Announcement(FlightTask.Transport, "Fd42")) == "Ibis flying a transport to Fd42", true, "Airframe before your own task");
+// Requests: read back as they were sent, and anything else refused.
+foreach (FlightTask task in FlightRules.Settable)
+{
+    string text = RequestMessage.Ask(12, task, -37504f, 26496f);
+    Expect(RequestMessage.TryParse(text, out RequestMessage ask) && ask.Topic == RequestTopic.Ask && ask.Number == 12 && ask.Task == task
+        && ask.X == -37500f && ask.Z == 26500f, true, text);
+    Expect(TaskMessage.TryParse(text, out _), false, "Not taken for a task: " + text);
+}
+Expect(RequestMessage.TryParse(RequestMessage.Help(3), out RequestMessage called) && called.Topic == RequestTopic.Help && called.Number == 3, true, "Help");
+Expect(RequestMessage.TryParse(RequestMessage.On(76561197960265729, 4), out RequestMessage on) && on.Topic == RequestTopic.On
+    && on.Owner == 76561197960265729 && on.Number == 4, true, "Joined a request");
+foreach (RequestTopic topic in RequestMessage.Topics)
+{
+    Expect(RequestMessage.TryParse(RequestMessage.Nothing(topic), out RequestMessage empty) && empty.Topic == topic && empty.Number == 0, true, $"No {topic}");
+    Expect(TaskMessage.TryParse(RequestMessage.Nothing(topic), out _), false, $"No {topic} is not a task");
+}
+foreach (string wrong in new[] { null, "", "TB1", "TB1 ASK", "TB1 ASK 0 Strike 0 0", "TB1 ASK -1 Strike 0 0", "TB1 ASK 1 Rtb 0 0", "TB1 ASK 1 0 0 0", "TB1 ASK 1 Strike 0",
+    "TB1 ASK 1 Strike 9999999 0", "TB1 ASK 1 Strike 0 0 ", "TB1 HELP 0", "TB1 HELP 1 2", "TB1 HELP 99999999999", "TB1 ON 0 1", "TB1 ON 5", "TB1 ON 5 0", "TB2 HELP 1", TaskMessage.Clear })
+    Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+var asks = new ShareLink(RequestMessage.Nothing(RequestTopic.Ask));
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 0f), false, "Nothing asked, nothing to say");
+Expect(asks.Due(RequestMessage.Help(1), 0f), true, "Something to say");
+asks.Sent(RequestMessage.Help(1));
+Expect(asks.Due(RequestMessage.Help(1), 1f), false, "Said once");
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 1f), true, "Then that it is over");
+asks.Sent(RequestMessage.Nothing(RequestTopic.Ask));
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 2f), false, "Also once");
+
+Expect(RequestRules.Expired(true, false, 179f) || !RequestRules.Expired(true, true, 180f), false, "Help lasts three minutes, joined or not");
+Expect(RequestRules.Expired(false, false, 899f) || !RequestRules.Expired(false, false, 900f) || RequestRules.Expired(false, true, 9000f), false, "A request lasts until 15 minutes with nobody on it");
+Expect(RequestRules.Rank(true, false) < RequestRules.Rank(false, false) && RequestRules.Rank(false, false) < RequestRules.Rank(true, true)
+    && RequestRules.Rank(true, true) < RequestRules.Rank(false, true), true, "Unassigned first, help before the rest");
+Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Cap, null, 10000f), true, "The same task close by");
+Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Cap, null, 10001f), false, "Further off");
+Expect(RequestRules.Similar(FlightTask.Cap, "Maris", FlightTask.Cap, "Maris", 18000f), true, "Either side of an airbase");
+Expect(RequestRules.Similar(FlightTask.Cap, "Maris", FlightTask.Strike, "Maris", 0f), false, "Another task");
+Same(RequestRules.HelpLine(new Where("Fd42", "Maris Airport", "north")), "I need help north of Maris Airport Fd42!");
+Same(RequestRules.HelpLine(new Where("Fd42", "Maris Airport")), "I need help near Maris Airport Fd42!");
+Same(RequestRules.HelpLine(new Where("Fd42")), "I need help near Fd42!");
+Same(RequestRules.HelpLine(new Where(null)), "I need help!");
+Same(RequestRules.AskLine(FlightTask.Strike, new Where("Fd42", "Maris Airport")), "Requesting a strike on Maris Airport Fd42");
+Same(RequestRules.AskLine(FlightTask.Cap, new Where("Fd42", "Maris Airport", "north-west")), "Requesting CAP north-west of Maris Airport Fd42");
+Same(RequestRules.AskLine(FlightTask.Transport, new Where("Fd42")), "Requesting a transport to Fd42");
+Same(RequestRules.AskLine(FlightTask.Sead, new Where("Fd42")), "Requesting SEAD near Fd42");
+Same(RequestRules.AskLine(FlightTask.Cap, new Where("Fd42", "Maris Airport", "north"), 2), "Requesting CAP north of Maris Airport Fd42 (2 already on it)");
+Same(RequestRules.AskLine(FlightTask.Strike, new Where("Fd42"), 1), "Requesting a strike near Fd42 (1 already on it)");
+foreach (FlightTask task in FlightRules.Settable)
+    Expect(RequestRules.AskLine(task, new Where("Fd42")).Contains("support"), false, $"{task} has a line of its own");
+
 var link = new ShareLink();
 Expect(link.Due(TaskMessage.Clear, 0f), false, "Nothing to share at first");
 Expect(link.Due("A", 1f), true, "A task is sent at once");

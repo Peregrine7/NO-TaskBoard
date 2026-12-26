@@ -15,6 +15,7 @@ internal sealed class FlightEntry
     internal GlobalPosition? Position;
     internal Unit Target;       // the enemy selected at that position, or at EscortTarget; none for a waypoint
     internal bool Mine, Human, Shared;
+    internal bool Chosen;       // its pilot set or joined this task, rather than it being worked out
     internal bool Guessed;      // where to is a guess, though the task is not
     internal bool Area;         // nothing says where to: only an area that would suit it
     internal int? EtaMinutes;
@@ -43,6 +44,8 @@ internal sealed class SetTask
     // Enemies picked for this task so far, to know when they are all gone.
     internal readonly HashSet<Unit> Targets = new();
     internal bool TargetsDestroyed;
+    // Whose request this answers, by Steam ID, and which.
+    internal (ulong Owner, int Number)? Request;
 
     internal SetTask(FlightTask task, GlobalPosition position)
     {
@@ -99,9 +102,13 @@ internal static class FlightBoard
     private static readonly List<Player> Left = new();
     internal static bool HasOwnTask => _own != null;
 
-    internal static void SetOwnTask(FlightTask task, GlobalPosition position)
+    internal static (ulong Owner, int Number)? OwnRequest => _own?.Request;
+    // Read everything again at the next frame.
+    internal static void Hurry() => _next = 0f;
+
+    internal static void SetOwnTask(FlightTask task, GlobalPosition position, (ulong Owner, int Number)? request = null)
     {
-        _own = new SetTask(task, position);
+        _own = new SetTask(task, position) { Request = request };
         TaskSharing.Announce(_own);
         _next = 0f;
     }
@@ -114,6 +121,7 @@ internal static class FlightBoard
     }
 
     internal static bool IsFollowing(UnityEngine.Object leader) => _own != null && _own.Leader == leader;
+    internal static bool IsEscorting(UnityEngine.Object leader) => leader != null && IsFollowing(leader) && _own.Escort;
 
     // Not somebody who is following you, directly or through others.
     internal static bool CanFollow(UnityEngine.Object leader)
@@ -153,13 +161,15 @@ internal static class FlightBoard
             _own = null;
             _side = null;
             TaskSharing.Reset();
+            TaskRequests.Reset();
         }
         DynamicMap map = SceneSingleton<DynamicMap>.i;
         if (!Plugin.TaskScreen.Value || mission == null || MissionManager.Runner == null
             || map == null || map.HQ == null)
         {
-            if (Entries.Count == 0) return;
+            if (Entries.Count == 0 && TaskRequests.All.Count == 0) return;
             Entries.Clear();
+            TaskRequests.All.Clear();
             Changed?.Invoke();
             return;
         }
@@ -172,12 +182,14 @@ internal static class FlightBoard
                 Shared.Clear();
                 _own = null;
                 TaskSharing.Reset();
+                TaskRequests.Reset();
             }
             // Your task ends with the aircraft it was flown in. One set before you had any waits for the first.
             // Ejecting counts too, even while the empty aircraft flies on.
             if (_own?.Aircraft is { } flown && (flown == null || flown.disabled
                 || GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != flown)) _own = null;
             Rebuild(map.HQ);
+            TaskRequests.Tick(map.HQ, Entries.Find(e => e.Mine));
             Changed?.Invoke();
             TaskSharing.Tick(map.HQ, _own, Entries.Find(e => e.Mine));
         }
@@ -259,7 +271,7 @@ internal static class FlightBoard
         }
     }
 
-    // Followers go under their leader, and the group you are in goes first.
+    // Followers go under their leader. The group you are in goes first, then those with somebody who has Task Board.
     private static void Group()
     {
         Ordered.Clear();
@@ -267,10 +279,19 @@ internal static class FlightBoard
         while (mine?.Leader != null) mine = mine.Leader;
         if (mine != null) AddGroup(mine, 0);
         OwnGroup = Ordered.Count;
-        foreach (FlightEntry entry in Entries)
-            if (entry.Leader == null && entry != mine) AddGroup(entry, 0);
+        foreach (bool first in new[] { true, false })
+            foreach (FlightEntry entry in Entries)
+                if (entry.Leader == null && entry != mine && AnyMod(entry) == first) AddGroup(entry, 0);
         Entries.Clear();
         Entries.AddRange(Ordered);
+    }
+
+    private static bool AnyMod(FlightEntry leader)
+    {
+        if (TaskSharing.HasMod(leader.Player)) return true;
+        foreach (FlightEntry entry in Entries)
+            if (entry.Leader == leader && AnyMod(entry)) return true;
+        return false;
     }
 
     private static void AddGroup(FlightEntry leader, int depth)
@@ -285,6 +306,8 @@ internal static class FlightBoard
     {
         if (a.Mine != b.Mine) return a.Mine ? -1 : 1;
         if (a.Human != b.Human) return a.Human ? -1 : 1;
+        bool mod = TaskSharing.HasMod(a.Player);
+        if (mod != TaskSharing.HasMod(b.Player)) return mod ? -1 : 1;
         int byName = string.CompareOrdinal(a.Human ? a.Pilot : a.Airframe, b.Human ? b.Pilot : b.Airframe);
         return byName != 0 ? byName : a.Aircraft.persistentID.GetHashCode().CompareTo(b.Aircraft.persistentID.GetHashCode());
     }
@@ -305,7 +328,7 @@ internal static class FlightBoard
         entry.Shared = !mine && set != null;
         Memory memory = Remember(aircraft);
         Unit target = Target(aircraft, hq, PrefersAir(set, memory), out GlobalPosition targetPosition);
-        if (LaserTarget(aircraft) is { } missile && missile != null)
+        if (LaserTarget(aircraft, hq) is { } missile && missile != null)
         {
             facts.Lasing = true;
             if (hq.TryGetKnownPosition(missile, out GlobalPosition missilePosition))
@@ -342,7 +365,8 @@ internal static class FlightBoard
                 set = null;
             }
         }
-        if (set == null) entry.Intent = FlightRules.Resolve(facts);
+        entry.Chosen = set != null;
+        entry.Intent = set == null ? FlightRules.Resolve(facts) : FlightRules.WhileSet(entry.Intent, facts);
         if (set?.Leader != null)
         {
             entry.Leader = leader;
@@ -595,23 +619,27 @@ internal static class FlightBoard
         return false;
     }
 
-    // The missile an anti-missile laser is on, whether its turret or its crew picked it. The game tells every
-    // player what each weapon station is aimed at.
-    private static Missile LaserTarget(Aircraft aircraft)
+    // The missile an anti-missile laser is on, whether its turret or its crew picked it, or else one the crew
+    // has selected. The game tells every player what each weapon station is aimed at.
+    private static Missile LaserTarget(Aircraft aircraft, FactionHQ hq)
     {
+        bool aboard = false;
         foreach (WeaponStation station in aircraft.weaponStations)
         {
             bool laser = false;
             foreach (Weapon weapon in station.Weapons)
             {
                 if (weapon is not Laser || weapon == null) continue;
-                laser = true;
+                laser = aboard = true;
                 if (Live(weapon.GetTarget()) is { } aimed) return aimed;
             }
             if (!laser) continue;
             foreach (Turret turret in station.Turrets)
                 if (turret != null && Live(turret.GetTarget()) is { } tracked) return tracked;
         }
+        if (!aboard) return null;
+        foreach (Unit unit in aircraft.weaponManager.GetTargetList())
+            if (Live(unit) is { } selected && selected.NetworkHQ != hq) return selected;
         return null;
 
         static Missile Live(Unit unit) => unit is Missile missile && missile != null && !missile.disabled ? missile : null;

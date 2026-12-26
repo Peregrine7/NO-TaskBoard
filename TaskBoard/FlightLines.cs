@@ -86,7 +86,63 @@ internal sealed class FlightLines : MonoBehaviour
                     Place(Next(ref used), entry, entry.Position.Value, home ? FlightTask.Rtb : entry.Intent.Task, true, entry.Area, entry.Target, factor, inverse);
             }
         }
+        if (map != null) PlaceRequests(map, ref used);
         for (int i = used; i < _marks.Count; i++) SetActive(_marks[i], false);
+    }
+
+    private const float PointSeconds = 5f;
+    private static GlobalPosition _pointed;
+    private static Color _pointColour;
+    private static float _pointedAt = -PointSeconds;
+
+    // A blinking box around this place for a moment.
+    internal static void Point(GlobalPosition position, Color colour)
+    {
+        _pointed = position;
+        _pointColour = colour;
+        _pointedAt = Time.unscaledTime;
+    }
+
+    // What teammates ask for shows whether or not the lines do.
+    private void PlaceRequests(DynamicMap map, ref int used)
+    {
+        bool lit = Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f;
+        foreach (TaskRequest request in TaskRequests.All)
+        {
+            GlobalPosition position = request.Position;
+            // The list is only read now and then, and a caller moves on.
+            if (request.Help && request.From != null && request.From.Aircraft is { } caller && caller != null) position = caller.GlobalPosition();
+            if (request.Help) PlaceSpot(Next(ref used), map, position, TaskColours.Help, null, "HELP!", lit ? 34f : 0f);
+            else PlaceSpot(Next(ref used), map, position, TaskColours.Of(request.Task), Icon(request.Task), FlightRules.Name(request.Task) + " REQUEST", 0f);
+        }
+        if (Time.unscaledTime - _pointedAt < PointSeconds) PlaceSpot(Next(ref used), map, _pointed, _pointColour, null, "", lit ? 44f : 0f);
+    }
+
+    // A place with no line to it, named above, clear of the name under the end of a line there.
+    private void PlaceSpot(Mark mark, DynamicMap map, GlobalPosition position, Color colour, Sprite icon, string text, float box)
+    {
+        SetActive(mark, true);
+        mark.LineImage.enabled = false;
+        bool full = DynamicMap.mapMaximized;
+        float inverse = 1f / Mathf.Max(0.0001f, map.mapImage.transform.localScale.x);
+        mark.End.localPosition = OnMap(position, map.mapDisplayFactor);
+        mark.End.localScale = Vector3.one * (full ? inverse : 0.6f * inverse);
+        mark.End.rotation = map.transform.rotation;
+        float size = box > 0f ? box : 22f;
+        mark.End.sizeDelta = new Vector2(size, size);
+        if (mark.Icon.sprite != icon) mark.Icon.sprite = icon;
+        mark.Icon.enabled = icon != null;
+        mark.Icon.color = colour;
+        float thick = 2f / Mathf.Max(0.0001f, mark.End.lossyScale.x);
+        for (int i = 0; i < mark.Box.Length; i++)
+        {
+            mark.Box[i].enabled = box > 0f;
+            mark.Box[i].color = colour;
+            mark.Box[i].rectTransform.sizeDelta = i < 2 ? new Vector2(thick, 0f) : new Vector2(0f, thick);
+        }
+        mark.Label.rectTransform.anchoredPosition = new Vector2(0f, text == "HELP!" ? 25f : 19f);
+        mark.Label.text = full ? text : "";
+        mark.Label.color = colour;
     }
 
     private Mark Next(ref int used)
@@ -99,6 +155,7 @@ internal sealed class FlightLines : MonoBehaviour
         bool area, Unit target, float factor, float inverse)
     {
         SetActive(mark, true);
+        mark.LineImage.enabled = true;
         // The list is only read now and then, and the box has to stay on a moving target.
         bool locked = target != null && !target.disabled && target.definition != null;
         if (locked && SceneSingleton<DynamicMap>.i.HQ is { } hq && hq != null && hq.TryGetKnownPosition(target, out GlobalPosition known))

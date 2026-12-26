@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+
+namespace TaskBoard;
+
+// Several players on the same task in the same area.
+internal sealed class TaskGroup
+{
+    internal FlightTask Task;
+    internal GlobalPosition? Position;
+    internal string Place, Airbase;
+    internal bool Chosen;       // by at least one of them, rather than worked out
+    internal int Players;
+    internal readonly List<ListItem> Members = new();
+}
+
+// One row of either list: an aircraft, a request, a task that players are on, or only some text.
+internal sealed class ListItem
+{
+    internal FlightEntry Entry;
+    internal TaskRequest Request;
+    internal TaskGroup Group;
+    internal string Text;
+    internal bool Heading;
+    internal int Depth;
+}
+
+// The TASKS page: requests, then what players are doing anyway, each with its players underneath.
+internal static class TaskList
+{
+    private static readonly HashSet<FlightEntry> Used = new();
+    private static readonly List<TaskGroup> Groups = new();
+
+    internal static void Build(List<ListItem> items)
+    {
+        items.Clear();
+        Used.Clear();
+        items.Add(new ListItem { Text = "REQUESTS", Heading = true });
+        if (!Plugin.ShareTask.Value) items.Add(new ListItem { Text = "Turn on SHARE TASK to make requests" });
+        else if (TaskRequests.All.Count == 0) items.Add(new ListItem { Text = "No requests" });
+        foreach (TaskRequest request in TaskRequests.All)
+        {
+            items.Add(new ListItem { Request = request });
+            foreach (FlightEntry entry in request.Joined) AddWithFollowers(items, FlightBoard.Entries.IndexOf(entry));
+        }
+
+        items.Add(new ListItem { Text = "PLAYER TASKS", Heading = true });
+        Collect();
+        if (Groups.Count == 0) items.Add(new ListItem { Text = "No player tasks" });
+        // What players chose themselves goes before what is only worked out.
+        foreach (bool chosen in new[] { true, false })
+            foreach (TaskGroup group in Groups)
+            {
+                if (group.Chosen != chosen) continue;
+                items.Add(new ListItem { Group = group });
+                items.AddRange(group.Members);
+            }
+    }
+
+    // An aircraft and whoever follows it, who come straight after it and further in.
+    private static void AddWithFollowers(List<ListItem> items, int first)
+    {
+        List<FlightEntry> entries = FlightBoard.Entries;
+        for (int i = first; i >= 0 && i < entries.Count && (i == first || entries[i].Depth > entries[first].Depth); i++)
+            if (Used.Add(entries[i])) items.Add(new ListItem { Entry = entries[i], Depth = entries[i].Depth - entries[first].Depth + 1 });
+    }
+
+    private static void Collect()
+    {
+        Groups.Clear();
+        List<FlightEntry> entries = FlightBoard.Entries;
+        for (int first = 0, next; first < entries.Count; first = next)
+        {
+            // Somebody and their followers stay together. The first who is on a task of their own says which.
+            FlightEntry sample = null, any = null;
+            for (next = first; next < entries.Count && (next == first || entries[next].Depth > 0); next++)
+            {
+                FlightEntry entry = entries[next];
+                if (Used.Contains(entry) || !IsShown(entry)) continue;
+                any ??= entry;
+                if (entry.Intent.Task != FlightTask.Escort) sample ??= entry;
+            }
+            if (any == null) continue;
+            sample ??= Used.Contains(entries[first]) ? any : entries[first];
+
+            string airbase = sample.Position.HasValue ? PlaceNames.Describe(sample.Position.Value, sample.Intent.Task).Name : null;
+            TaskGroup group = Groups.Find(g => g.Position.HasValue && sample.Position.HasValue
+                && RequestRules.Similar(g.Task, g.Airbase, sample.Intent.Task, airbase, TaskRequests.Flat(g.Position.Value - sample.Position.Value)));
+            if (group == null)
+                Groups.Add(group = new TaskGroup { Task = sample.Intent.Task, Position = sample.Position, Airbase = airbase, Place = sample.Destination ?? "" });
+            int before = group.Members.Count;
+            AddWithFollowers(group.Members, first);
+            for (int i = before; i < group.Members.Count; i++)
+            {
+                if (group.Members[i].Entry.Human) group.Players++;
+                group.Chosen |= group.Members[i].Entry.Chosen;
+            }
+        }
+    }
+
+    // Not the AI, nor anybody on their way home, nor parked, unless they have said what they will be doing.
+    internal static bool IsShown(FlightEntry entry) =>
+        entry.Human && entry.Intent.Task is not (FlightTask.None or FlightTask.Rtb) && entry.Intent.Phase != FlightPhase.Rtb
+        && (entry.Intent.Phase != FlightPhase.Ground || entry.Chosen);
+}

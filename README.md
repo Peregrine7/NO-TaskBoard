@@ -23,8 +23,8 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
 - **Pilot and airframe.**
 - **Task:** STRIKE, SEAD, ANTI-SHIP, INTERCEPT, CAP, RECON, TRANSPORT, ESCORT or RTB. A transport
   carrying Q-4D drones shows DRONE STRIKE or DRONE CAP, depending on how the drones are armed.
-  AWACS is a C-75 or Medusa with its radar fitted, whatever else it carries. While either has its laser on a
-  missile it shows MSL DEF, missile defence.
+  AWACS is a C-75 or Medusa with its radar fitted, whatever else it carries. While either has a laser aboard
+  and is targeting a missile it shows MSL DEF, missile defence, even if its pilot has set AWACS.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
 - **Destination:** beside the task, the airbase or grid square it is heading for. Within 10 km of an airbase, that is
   named too, such as "NW of Maris Airport Fd42". Long names run onto a second line, and are cut at the end of that.
@@ -32,9 +32,10 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
 - **Target:** underneath, what it has selected to attack.
 
 A thin line at the left of each player's row is **green** if they have Task Board and **grey** if they are not known to.
+Players who have it are listed first, along with their group.
 
 You, and everyone in your group if you have joined or are leading one, stay at the top while the list below scrolls. The
-**PLAYERS** button shows that list. **TASKS**, beside it, is empty for now.
+**PLAYERS** button shows that list, and **TASKS**, beside it, shows [what needs doing](#ask-your-team).
 
 Click an aircraft in the list to centre the map on it. While you are dead or spectating, the camera follows it too. Click a
 friendly aircraft on the map and the list scrolls to it and highlights it.
@@ -86,6 +87,28 @@ them. Groups are listed together under their leader. Your own row is the dark on
 
 ![Selecting a transport on the map, then right-clicking it in the list to escort it](docs/images/escort.webp)
 
+### Ask your team
+
+The **TASKS** page lists what your team needs and what players are doing. Its button counts the requests nobody has taken,
+and turns red when somebody calls for help.
+
+- **HELP!** calls teammates to your aircraft. It follows you, and ends after 3 minutes, when you land at a base or lose the
+  aircraft, or when you press it again. To call without opening the map, bind **Task Board Request Help** in the game's
+  flight controls, to a key or a joystick button. It has no key until you give it one.
+- **CREATE REQUEST:** click the map and choose what you want done there. You can have one request at a time; right-click it to
+  remove it. It goes after 15 minutes with nobody on it, or once the enemies you had selected there are destroyed.
+- **Requests** nobody has taken come first, then those with players on them, who are listed underneath.
+  Players already flying the same task near there are moved under the request and counted as on it. The line in team chat
+  says how many, such as `Requesting CAP north of Maris Airport Fd42 (2 already on it)`.
+- **Player tasks** come after: what players have set for themselves, then, fainter, what Task Board works out they are doing.
+  The same task near the same place is listed once, with everybody on it underneath.
+
+Click a task to see where it is. Right-click it and choose **JOIN TASK** to make it yours, or **ESCORT** to answer a call for
+help. JOIN TASK is dim when your aircraft and its load are not fit for it, but still works.
+
+Requests need **SHARE TASK** on. Teammates with this version of Task Board see them in their list and on their map. Everybody
+else gets a line of team chat, such as `Requesting a strike on Maris Airport Fd42`.
+
 ### Share with your team
 
 **SHARE TASK** is on by default and remembers your choice. With it on, setting a task does two things:
@@ -136,7 +159,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 |---|---|---|
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
-| `ShareTask` | `true` | Shares your task with teammates, and posts a line of team chat when you set it. Same as the SHARE TASK button. |
+| `ShareTask` | `true` | Shares your task and requests with teammates, and posts a line of team chat for each. Same as the SHARE TASK button. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |
 

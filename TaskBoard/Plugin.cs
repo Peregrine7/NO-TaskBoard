@@ -23,7 +23,7 @@ public class Plugin : BaseUnityPlugin
         ShowLines = Config.Bind("Tasks", "ShowLines", true,
             "Draw a line from each friendly aircraft to where it is going, on the full-screen map and the minimap. The SHOW LINES button on the TASK screen changes this too.");
         ShareTask = Config.Bind("Tasks", "ShareTask", true,
-            "Share the task you set in the TASK screen with your team. Teammates with Task Board see it in their TASK screen; it goes to them through Steam. For everybody else, one line is posted to team chat under your name when you set a task. The SHARE TASK button changes this too.");
+            "Share the task you set in the TASK screen, your requests and your calls for help with your team. Teammates with Task Board see it in their TASK screen; it goes to them through Steam. For everybody else, one line is posted to team chat under your name when you set a task or make a request. The SHARE TASK button changes this too.");
         PlaceNames = Config.Bind("Tasks", "PlaceNames", true,
             "Name the airbase beside the grid reference for places within 10 km of one, in the TASK screen and in the line of team chat. Only airbases your side holds or has found the enemy at.");
         TaskColours.Bind(Config);
@@ -31,5 +31,9 @@ public class Plugin : BaseUnityPlugin
         Logger.LogInfo($"{MyPluginInfo.PLUGIN_NAME} {MyPluginInfo.PLUGIN_VERSION} is loaded.");
     }
 
-    private void Update() => FlightBoard.Tick();
+    private void Update()
+    {
+        FlightBoard.Tick();
+        HelpKey.Tick();
+    }
 }

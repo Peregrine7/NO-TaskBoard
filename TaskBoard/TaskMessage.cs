@@ -38,7 +38,7 @@ internal readonly struct TaskMessage
     internal static string Follow(bool escort, ulong leader, FlightPhase? phase) =>
         $"{Version} {(escort ? "ESCORT" : "JOIN")} {leader.ToString(CultureInfo.InvariantCulture)} {phase?.ToString() ?? NoPhase}";
 
-    private static string Metres(float value) => ((int)Math.Round(value / 10f) * 10).ToString(CultureInfo.InvariantCulture);
+    internal static string Metres(float value) => ((int)Math.Round(value / 10f) * 10).ToString(CultureInfo.InvariantCulture);
 
     // Comes from another computer, so anything that is not exactly right is refused.
     internal static bool TryParse(string text, out TaskMessage message)
@@ -61,7 +61,7 @@ internal readonly struct TaskMessage
         return true;
     }
 
-    private static bool TryMetres(string text, out float value)
+    internal static bool TryMetres(string text, out float value)
     {
         bool read = int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int metres);
         value = metres;
@@ -79,9 +79,13 @@ internal readonly struct TaskMessage
 }
 
 // What one teammate has been told. Whether they have Task Board only shows by it getting through, so
-// after a failure they are tried again, less and less often.
+// after a failure they are tried again, less and less often. One for each subject; `none` is what says there is nothing.
 internal sealed class ShareLink
 {
+    private readonly string _none;
+
+    internal ShareLink(string none = TaskMessage.Clear) => _none = none;
+
     internal const float FirstRetry = 30f, LastRetry = 300f;
     private string _told;
     private float _wait, _next;
@@ -90,7 +94,7 @@ internal sealed class ShareLink
     // Somebody who was never told anything need not hear that it has ended, except as a hello: that is how
     // two Task Boards find out about each other before either has a task to share.
     internal bool Due(string state, float now, bool hello = false) =>
-        now >= _next && (state != _told || _again) && (state != TaskMessage.Clear || hello || _told is not (null or TaskMessage.Clear));
+        now >= _next && (state != _told || _again) && (state != _none || hello || _told != null && _told != _none);
 
     internal void Sent(string state)
     {

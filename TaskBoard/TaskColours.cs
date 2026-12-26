@@ -14,6 +14,8 @@ internal static class TaskColours
     }
 
     internal static readonly List<Choice> Choices = new();
+    // Not a choice: a call for help should look like nothing else.
+    internal static readonly Color Help = new(1f, 0.2f, 0.2f);
     private static ConfigEntry<Color> _ground, _air, _support, _transport, _recon, _escort, _rtb, _other;
     private static ConfigFile _config;
 

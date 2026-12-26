@@ -13,7 +13,8 @@ namespace TaskBoard;
 internal static class TaskSharing
 {
     private const float RequestSeconds = 60f, AnnounceAfter = 2f, AnnounceWithin = 20f, RepeatAfter = 60f;
-    private static readonly Dictionary<Player, ShareLink> Links = new();
+    // For each teammate, your task and then the topics of RequestMessage.
+    private static readonly Dictionary<Player, ShareLink[]> Links = new();
     private static readonly Dictionary<ulong, float> Requests = new();
     private static readonly List<Player> Gone = new();
     private static readonly List<ulong> Answered = new();
@@ -26,6 +27,36 @@ internal static class TaskSharing
     private static SetTask _announce;
     private static float _announceFrom, _announcedAt;
     private static string _announced;
+
+    // Requests waiting for their line of team chat, a while apart.
+    private const float AskEvery = 30f, AskWithin = 60f;
+    private static readonly List<(TaskRequest request, float from)> Asking = new();
+    private static float _asked = -AskEvery;
+
+    internal static void Announce(TaskRequest request)
+    {
+        if (!Plugin.ShareTask.Value) return;
+        // Help does not wait for a request made before it.
+        Asking.Insert(request.Help ? 0 : Asking.Count, (request, Time.unscaledTime + (request.Help ? 0.5f : AnnounceAfter)));
+    }
+
+    private static void PostRequest()
+    {
+        float now = Time.unscaledTime;
+        Asking.RemoveAll(a => !Plugin.ShareTask.Value || !PlayerSettings.chatEnabled || !TaskRequests.IsCurrent(a.request) || now > a.from + AskWithin);
+        if (Asking.Count == 0 || now < Asking[0].from || now - _asked < AskEvery) return;
+        TaskRequest request = Asking[0].request;
+        Where where = PlaceNames.Describe(request.Position, request.Task);
+        string text = Line(where);
+        // Too long for one chat message with the name of the place: the grid reference alone, then.
+        if (text.Length > TaskMessage.MaxLength) text = Line(new Where(where.Grid));
+        if (NetworkSceneSingleton<ChatManager>.i == null || !ChatManager.CanSend(text, false, false)) return;
+        Asking.RemoveAt(0);
+        _asked = now;
+        ChatManager.SendChatMessage(text, false);
+
+        string Line(in Where place) => request.Help ? RequestRules.HelpLine(place) : RequestRules.AskLine(request.Task, place, request.Players);
+    }
 
     // You have just set this task. Waits a moment, so that a slip put right at once is not posted as well.
     internal static void Announce(SetTask own)
@@ -85,6 +116,7 @@ internal static class TaskSharing
     {
         _announce = null;
         _announced = null;
+        Asking.Clear();
         Links.Clear();
         Requests.Clear();
     }
@@ -98,6 +130,7 @@ internal static class TaskSharing
         try
         {
             Post(own);
+            PostRequest();
             if (!SteamLink.Ready) return;
             if (!_listening)
             {
@@ -105,18 +138,33 @@ internal static class TaskSharing
                 SteamLink.Requested += id => Requests[id] = Time.unscaledTime;
                 SteamLink.Failed += id =>
                 {
-                    if (Find(id) is { } player && Links.TryGetValue(player, out ShareLink link)) link.Failed(Time.unscaledTime);
+                    if (Find(id) is { } player && Links.TryGetValue(player, out ShareLink[] links))
+                        foreach (ShareLink link in links) link.Failed(Time.unscaledTime);
                 };
             }
             Answer(hq);
             Receive(hq);
-            Send(hq, Plugin.ShareTask.Value ? State(own, mine) : TaskMessage.Clear);
+            States[0] = Plugin.ShareTask.Value ? State(own, mine) : TaskMessage.Clear;
+            foreach (RequestTopic topic in RequestMessage.Topics)
+                States[1 + (int)topic] = Plugin.ShareTask.Value ? TaskRequests.State(topic) : RequestMessage.Nothing(topic);
+            Send(hq);
         }
         catch (Exception e)
         {
             if (!_warned) Plugin.Logger.LogWarning("Task sharing: " + e);
             _warned = true;
         }
+    }
+
+    private static readonly string[] States = new string[1 + RequestMessage.Topics.Length];
+
+    private static ShareLink[] LinksTo(Player player)
+    {
+        if (Links.TryGetValue(player, out ShareLink[] links)) return links;
+        links = new ShareLink[States.Length];
+        links[0] = new ShareLink();
+        foreach (RequestTopic topic in RequestMessage.Topics) links[1 + (int)topic] = new ShareLink(RequestMessage.Nothing(topic));
+        return Links[player] = links;
     }
 
     private static string State(SetTask own, FlightEntry mine)
@@ -139,7 +187,7 @@ internal static class TaskSharing
         UnitRegistry.playerLookupSteamId.TryGetValue(new CSteamID(id), out Player player) && player != null ? player : null;
 
     // Another player on your side whom you have not blocked or muted.
-    private static bool IsTeammate(Player player, FactionHQ hq) =>
+    internal static bool IsTeammate(Player player, FactionHQ hq) =>
         player != null && player.SteamID != 0 && player.HQ == hq
         && !GameManager.MutedList.Contains(player) && !GameManager.BlockList.Contains(player)
         && !(GameManager.GetLocalPlayer<Player>(out var me) && me == player);
@@ -164,16 +212,19 @@ internal static class TaskSharing
         foreach (var (from, text) in Messages)
         {
             Player player = Find(from);
-            if (!IsTeammate(player, hq) || !TaskMessage.TryParse(text, out TaskMessage message)) continue;
+            if (!IsTeammate(player, hq)) continue;
+            bool asks = RequestMessage.TryParse(text, out RequestMessage request);
+            TaskMessage message = default;
+            if (!asks && !TaskMessage.TryParse(text, out message)) continue;
             Known.Add(from);
-            if (!Links.TryGetValue(player, out ShareLink link)) Links[player] = link = new ShareLink();
-            link.Heard();
+            foreach (ShareLink link in LinksTo(player)) link.Heard();
             if (!_linked && SteamLink.Relayed(from) is { } relayed)
             {
                 _linked = true;
                 Plugin.Logger.LogInfo($"Task sharing reached a teammate ({(relayed ? "through Steam's relays" : "DIRECTLY, which should not happen")}).");
             }
-            if (message.Ends) FlightBoard.SetShared(player, null);
+            if (asks) TaskRequests.Receive(player, request);
+            else if (message.Ends) FlightBoard.SetShared(player, null);
             else if (message.Leader == 0)
                 Share(player, new SetTask(message.Task, new GlobalPosition(message.X, 0f, message.Z)), message);
             else if (message.LeaderAircraft is { } number)
@@ -194,7 +245,7 @@ internal static class TaskSharing
         FlightBoard.SetShared(player, task);
     }
 
-    private static void Send(FactionHQ hq, string state)
+    private static void Send(FactionHQ hq)
     {
         Gone.Clear();
         foreach (Player player in Links.Keys)
@@ -203,10 +254,13 @@ internal static class TaskSharing
         foreach (Player player in UnitRegistry.playerLookupSteamId.Values)
         {
             if (!IsTeammate(player, hq)) continue;
-            if (!Links.TryGetValue(player, out ShareLink link)) Links[player] = link = new ShareLink();
-            if (!link.Due(state, Time.unscaledTime, Plugin.ShareTask.Value)) continue;
-            if (SteamLink.Send(player.SteamID, state)) link.Sent(state);
-            else link.Failed(Time.unscaledTime);
+            ShareLink[] links = LinksTo(player);
+            for (int i = 0; i < links.Length; i++)
+            {
+                if (!links[i].Due(States[i], Time.unscaledTime, i == 0 && Plugin.ShareTask.Value)) continue;
+                if (SteamLink.Send(player.SteamID, States[i])) links[i].Sent(States[i]);
+                else links[i].Failed(Time.unscaledTime);
+            }
         }
     }
 }

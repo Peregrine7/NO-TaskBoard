@@ -15,7 +15,7 @@ internal struct FlightFacts
     public bool CargoLoaded;
     public FlightTask Drones;       // what the drones aboard are for, or none
     public bool RadarFitted;        // brought a surveillance radar
-    public bool Lasing;             // its anti-missile laser is on a missile
+    public bool Lasing;             // has an anti-missile laser, and a missile it is on or has selected
     public bool Armed;              // carries any weapon, spent or not
     public bool AnyAmmo;            // any weapon left, guns included
     public bool OrdnanceSpent;      // carried more than guns, and all of that is gone
@@ -193,6 +193,10 @@ internal static class FlightRules
         if (f.HeadingHome) return new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb);
         return new FlightIntent(attacking ? TaskAgainst(f.LastTarget) : LikelyTask(f), FlightPhase.EnRoute, true);
     }
+
+    // Set to AWACS, by its own pilot: missile defence all the same, for as long as its laser has a missile.
+    internal static FlightIntent WhileSet(in FlightIntent set, in FlightFacts f) =>
+        set.Task == FlightTask.Awacs && f.Lasing && !f.OnGround ? Resolve(f) : set;
 
     // Its last target is destroyed or no longer selected, and it has something left for the next one there.
     internal static bool StillAttacking(in FlightFacts f) => f.LastTarget != TargetKind.None && !f.SurfaceSpent;
