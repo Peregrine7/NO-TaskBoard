@@ -46,7 +46,11 @@ internal static class TaskSharing
         Asking.RemoveAll(a => !Plugin.ShareTask.Value || !PlayerSettings.chatEnabled || !TaskRequests.IsCurrent(a.request) || now > a.from + AskWithin);
         if (Asking.Count == 0 || now < Asking[0].from || now - _asked < AskEvery) return;
         TaskRequest request = Asking[0].request;
-        Where where = PlaceNames.Describe(request.Position, request.Task);
+        // Company is for what they are doing. Those joining them go where they are going, if that is known.
+        FlightEntry maker = request.Kind is RequestKind.Join or RequestKind.Escort ? request.Maker : null;
+        FlightTask task = maker != null ? maker.Intent.Task : request.Task;
+        Where where = PlaceNames.Describe(request.Kind == RequestKind.Join && maker is { Position: not null, Area: false }
+            ? maker.Position.Value : request.Position, task);
         string text = Line(where);
         // Too long for one chat message with the name of the place: the grid reference alone, then.
         if (text.Length > TaskMessage.MaxLength) text = Line(new Where(where.Grid));
@@ -55,7 +59,12 @@ internal static class TaskSharing
         _asked = now;
         ChatManager.SendChatMessage(text, false);
 
-        string Line(in Where place) => request.Help ? RequestRules.HelpLine(place) : RequestRules.AskLine(request.Task, place, request.Players);
+        string Line(in Where place) => request.Kind switch
+        {
+            RequestKind.Help => RequestRules.HelpLine(place),
+            RequestKind.Task => RequestRules.AskLine(task, place, request.Players, request.Option, request.Wanted),
+            _ => RequestRules.WithLine(request.Kind == RequestKind.Escort, task, place, request.Players, request.Wanted)
+        };
     }
 
     // You have just set this task. Waits a moment, so that a slip put right at once is not posted as well.
@@ -79,7 +88,7 @@ internal static class TaskSharing
         if (own.Leader is null)
         {
             Where where = PlaceNames.Describe(own.Position, own.Task);
-            if (where.Grid.Length > 0) text = FlightRules.Announcement(own.Task, where);
+            if (where.Grid.Length > 0) text = FlightRules.Announcement(own.Task, where) + TaskOptions.Note(own.Option);
         }
         // The game shows [@id] as the player's name.
         else if (Mention(own.Leader) is { } leader)
@@ -90,7 +99,7 @@ internal static class TaskSharing
             text = FlightRules.WithAirframe(airframe, plain);
             // Too long for one chat message with the name of the place: the grid reference alone, then.
             if (text.Length > TaskMessage.MaxLength && own.Leader is null)
-                text = FlightRules.WithAirframe(airframe, FlightRules.Announcement(own.Task, PlaceNames.Describe(own.Position, own.Task).Grid));
+                text = FlightRules.WithAirframe(airframe, FlightRules.Announcement(own.Task, PlaceNames.Describe(own.Position, own.Task).Grid)) + TaskOptions.Note(own.Option);
         }
         if (text == null || text == _announced && now - _announcedAt < RepeatAfter)
         {

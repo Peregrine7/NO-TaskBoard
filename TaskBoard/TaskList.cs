@@ -40,6 +40,9 @@ internal static class TaskList
         foreach (TaskRequest request in TaskRequests.All)
         {
             items.Add(new ListItem { Request = request });
+            // Whoever wants company comes first, with what they are doing, and those with them under them.
+            if (request.Kind is (RequestKind.Join or RequestKind.Escort) && request.Maker != null)
+                AddWithFollowers(items, FlightBoard.Entries.IndexOf(request.Maker));
             foreach (FlightEntry entry in request.Joined) AddWithFollowers(items, FlightBoard.Entries.IndexOf(entry));
         }
 

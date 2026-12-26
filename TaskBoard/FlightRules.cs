@@ -2,7 +2,7 @@ using System;
 
 namespace TaskBoard;
 
-internal enum FlightTask { None, Strike, Sead, AntiShip, Intercept, Cap, Recon, Transport, Rtb, Escort, DroneStrike, DroneCap, MissileDefence, Awacs }
+internal enum FlightTask { None, Strike, Sead, AntiShip, Intercept, Cap, Recon, Transport, Rtb, Escort, DroneStrike, DroneCap, MissileDefence, Awacs, Csar }
 internal enum FlightPhase { Ground, EnRoute, Active, Rtb }
 internal enum TargetKind { None, Air, Ship, Radar, Surface }
 
@@ -29,6 +29,8 @@ internal struct FlightFacts
     public float LastTargetDistance;
     public bool HasObjective;       // an AI without a target flies to the nearest mission objective
     public float ObjectiveDistance;
+    public bool Rescue;             // a player going for a downed pilot, by what they selected or where they are landing
+    public float RescueDistance;
 }
 
 internal readonly struct FlightIntent
@@ -49,6 +51,7 @@ internal readonly struct FlightIntent
 internal struct Load
 {
     public bool Cargo, StrikeDrones, CapDrones, Radar, Laser, Jammer;
+    public bool Rescue;             // room for a downed pilot, or a hook to lift one
     public bool AirWeapon, SurfaceWeapon, RadarWeapon;      // missiles, bombs and rockets, by what each is mainly for
     public bool AirGun, SurfaceGun;
 
@@ -86,6 +89,7 @@ internal struct Load
             FlightTask.Awacs => Radar,
             FlightTask.MissileDefence => Laser,
             FlightTask.Transport => Cargo,
+            FlightTask.Csar => Rescue,
             FlightTask.Recon => true,
             _ => false
         };
@@ -119,7 +123,7 @@ internal readonly struct Where
 
     // What goes to a spot is at the airbase itself from further off than what flies around one.
     private static float AtRadius(FlightTask task) =>
-        task is FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.DroneStrike or FlightTask.Transport ? 2000f : 500f;
+        task is FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.DroneStrike or FlightTask.Transport or FlightTask.Csar ? 2000f : 500f;
 }
 
 internal static class FlightRules
@@ -136,11 +140,21 @@ internal static class FlightRules
     {
         FlightTask.Strike, FlightTask.Sead, FlightTask.AntiShip, FlightTask.DroneStrike,
         FlightTask.Intercept, FlightTask.Cap, FlightTask.DroneCap,
-        FlightTask.Awacs, FlightTask.MissileDefence, FlightTask.Recon, FlightTask.Transport
+        FlightTask.Awacs, FlightTask.MissileDefence, FlightTask.Recon, FlightTask.Transport,
+        FlightTask.Csar
     };
+
+    // The game picks a pilot up from this close.
+    internal const float PickupRange = 500f;
+    // Gear down this close to a pilot is for them. A task set within the larger distance is about them.
+    internal const float LandingByPilot = 2000f, PilotArea = 5000f;
+    // Slow and low, since some helicopters never raise their gear.
+    internal static bool IsLandingSpeed(float speed, float height) => speed < 60f && height < 300f;
 
     // Flown with a radar or a laser, so running out of weapons does not end it.
     internal static bool IsSupport(FlightTask task) => task is FlightTask.Awacs or FlightTask.MissileDefence;
+
+    internal static bool NeedsWeapons(FlightTask task) => !IsSupport(task) && task != FlightTask.Csar;
 
     internal static bool IsDrones(FlightTask task) => task is FlightTask.DroneStrike or FlightTask.DroneCap;
 
@@ -161,6 +175,9 @@ internal static class FlightRules
 
     internal static FlightIntent Resolve(in FlightFacts f)
     {
+        if (f.Rescue)
+            return new FlightIntent(FlightTask.Csar, f.RescueDistance <= PickupRange ? FlightPhase.Active
+                : f.OnGround ? FlightPhase.Ground : FlightPhase.EnRoute);
         if (f.OnGround) return new FlightIntent(LikelyTask(f), FlightPhase.Ground, true);
         if (f.Lasing) return new FlightIntent(FlightTask.MissileDefence, FlightPhase.Active);
         if (f.Landing || Winchester(f)) return new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb);
@@ -277,6 +294,16 @@ internal static class FlightRules
         return distance / 1000f * (1f + turn * turn) - (wanted ? 10000f : 0f);
     }
 
+    // Where a bearing is on a compass that shows `span` degrees around `heading`, as the game's shows this many: from
+    // -0.5 at its left end to 0.5 at its right. `beyond` is -1 or 1 when it is past that end, by the shorter way round.
+    internal const float CompassSpan = 90f;
+    internal static float OnCompass(float bearing, float heading, float span, out int beyond)
+    {
+        float off = (float)Math.IEEERemainder(bearing - heading, 360d) / span;
+        beyond = off < -0.5f ? -1 : off > 0.5f ? 1 : 0;
+        return Math.Max(-0.5f, Math.Min(0.5f, off));
+    }
+
     // Guessed areas are squares this size.
     internal const float AreaSize = 10000f;
     internal static int Square(float metres) => (int)Math.Floor(metres / AreaSize);
@@ -327,7 +354,7 @@ internal static class FlightRules
         FlightTask.Cap => 20000f,
         FlightTask.DroneStrike or FlightTask.DroneCap => DroneRange,
         FlightTask.Awacs => 30000f,
-        FlightTask.Transport => 3000f,
+        FlightTask.Transport or FlightTask.Csar => 3000f,
         FlightTask.Escort => 10000f,
         _ => 15000f
     };
@@ -347,6 +374,7 @@ internal static class FlightRules
         FlightTask.DroneCap => "DRONE CAP",
         FlightTask.MissileDefence => "MSL DEF",
         FlightTask.Awacs => "AWACS",
+        FlightTask.Csar => "CSAR",
         _ => "NO TASK"
     };
 
@@ -411,6 +439,7 @@ internal static class FlightRules
         FlightTask.MissileDefence => "Flying missile defence around " + grid,
         FlightTask.Recon => "Scouting around " + grid,
         FlightTask.Transport => "Flying a transport to " + grid,
+        FlightTask.Csar => "Rescuing a downed pilot near " + grid,
         _ => null
     };
 
@@ -439,6 +468,7 @@ internal static class FlightRules
         FlightTask.Cap => "Joining CAP with ",
         FlightTask.Recon => "Joining recon with ",
         FlightTask.Transport => "Joining a transport run with ",
+        FlightTask.Csar => "Joining a pilot rescue with ",
         _ => "Joining "
     } + player;
 

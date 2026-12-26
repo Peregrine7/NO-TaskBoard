@@ -96,6 +96,12 @@ internal static class TaskIcons
                 yield return new Stroke(Thin, 0.75f, 0.15f, 0.2f, -0.45f);
                 yield return new Stroke(0.4f, -0.08f, -0.65f, 0.08f, -0.65f);
                 break;
+            // A cross in a ring, for the rescue of a pilot.
+            case FlightTask.Csar:
+                yield return Arc(0f, 0f, 0.82f, 0.82f, 0f, 360f);
+                yield return new Stroke(0.22f, 0f, 0.4f, 0f, -0.4f);
+                yield return new Stroke(0.22f, -0.4f, 0f, 0.4f, 0f);
+                break;
             // Home.
             case FlightTask.Rtb:
                 yield return new Stroke(Width, -0.8f, 0f, 0f, 0.75f, 0.8f, 0f);
@@ -145,6 +151,22 @@ internal static class TaskIcons
                 foreach (Stroke stroke in strokes)
                     cover = Math.Max(cover, (stroke.Width / 2f - Distance(stroke.Points, x, y)) / pixel + 0.5f);
                 alpha[row * Size + column] = (byte)(Math.Min(1f, cover) * 255f);
+            }
+        return alpha;
+    }
+
+    // A solid triangle pointing right, for what opens a menu beside it.
+    internal static byte[] Triangle()
+    {
+        var alpha = new byte[Size * Size];
+        const float pixel = 2f / Size, back = -0.5f, tip = 0.7f, half = 0.7f;
+        float slope = half / (tip - back), length = Length(slope, 1f);
+        for (int row = 0; row < Size; row++)
+            for (int column = 0; column < Size; column++)
+            {
+                float x = (column + 0.5f) * pixel - 1f, y = Math.Abs((row + 0.5f) * pixel - 1f);
+                float inside = Math.Min(x - back, ((tip - x) * slope - y) / length);
+                alpha[row * Size + column] = (byte)(Math.Max(0f, Math.Min(1f, inside / pixel + 0.5f)) * 255f);
             }
         return alpha;
     }

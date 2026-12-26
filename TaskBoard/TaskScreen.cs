@@ -273,6 +273,8 @@ internal sealed class TaskScreen : MonoBehaviour
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.overflowMode = TextOverflowModes.Overflow;
         label.text = text;
+        // SET TASK is copied too, and may be dim.
+        label.alpha = 1f;
         return button;
     }
 
@@ -292,7 +294,7 @@ internal sealed class TaskScreen : MonoBehaviour
     {
         bool open = TaskPicker.IsOpen && !TaskPicker.ForRequest;
         TaskPicker.Close();
-        if (!open) TaskPicker.Open(_setLabel.GetComponentInParent<Button>(true));
+        if (!open && FlightBoard.CanSetOwn) TaskPicker.Open(_setLabel.GetComponentInParent<Button>(true));
         Refresh();
     }
 
@@ -300,7 +302,11 @@ internal sealed class TaskScreen : MonoBehaviour
     {
         bool open = TaskPicker.ForRequest;
         TaskPicker.Close();
-        if (!open && Plugin.ShareTask.Value) TaskPicker.Open(_setLabel.GetComponentInParent<Button>(true), true);
+        if (!open && Plugin.ShareTask.Value)
+        {
+            Button template = _setLabel.GetComponentInParent<Button>(true);
+            FollowMenu.OpenRequests(_panel, (RectTransform)_askButton.transform, template, () => TaskPicker.Open(template, true));
+        }
         Refresh();
     }
 
@@ -316,6 +322,9 @@ internal sealed class TaskScreen : MonoBehaviour
         if (!_panel.activeInHierarchy) return;
         Light(_lines, _linesLabel, Plugin.ShowLines.Value);
         Light(_share, _shareLabel, Plugin.ShareTask.Value);
+        // You may have lost your aircraft while choosing.
+        if (TaskPicker.IsOpen && !TaskPicker.ForRequest && !FlightBoard.CanSetOwn) TaskPicker.Close();
+        _setLabel.alpha = FlightBoard.CanSetOwn ? 1f : 0.35f;
         _setLabel.text = TaskPicker.IsOpen && !TaskPicker.ForRequest ? "CLICK MAP" : "SET TASK";
         _clearLabel.alpha = FlightBoard.HasOwnTask ? 1f : 0.35f;
 
@@ -325,7 +334,7 @@ internal sealed class TaskScreen : MonoBehaviour
         int waiting = 0;
         foreach (TaskRequest request in TaskRequests.All)
         {
-            if (request.Mine || request.Players > 0) continue;
+            if (request.Mine || request.Covered) continue;
             waiting++;
             if (request.Help) _tasksTab.image.color = _tasksLabel.color = TaskColours.Help;
         }
@@ -366,11 +375,12 @@ internal sealed class TaskScreen : MonoBehaviour
             row.Root.SetActive(item != null);
             if (item == null) continue;
             bool selected = item.Entry != null && _selected != null && item.Entry.Aircraft == _selected;
-            // Your own is dark, to find it at a glance. Tasks stand out a little from the players under them.
-            row.Back.color = selected ? new Color(1f, 1f, 1f, 0.3f) : item.Heading ? Color.clear
+            // Your own is dark, to find it at a glance. Tasks stand out a little from the players under them. Light greys
+            // drown the coloured names, so these stay low.
+            row.Back.color = selected ? new Color(1f, 1f, 1f, 0.12f) : item.Heading ? Color.clear
                 : item.Entry != null && item.Entry.Mine ? new Color(0f, 0f, 0f, 0.6f)
-                : new Color(1f, 1f, 1f, item.Request != null || item.Group != null ? 0.14f : 0.05f);
-            row.Left.alpha = item.Group is { Chosen: false } ? 0.6f : 1f;
+                : new Color(1f, 1f, 1f, item.Request != null || item.Group != null ? 0.05f : 0.02f);
+            row.Left.alpha = item.Group is { Chosen: false } ? 0.8f : 1f;
             if (item.Entry != null) Fill(row);
             else if (item.Request != null) FillRequest(row, item.Request);
             else if (item.Group != null) FillGroup(row, item.Group);
@@ -392,12 +402,15 @@ internal sealed class TaskScreen : MonoBehaviour
         string where = PlaceNames.InList(request.Position, request.Task);
         string from = request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : "";
         int joined = request.Players;
+        string status = request.Wanted > 0 ? $"{request.Taken}/{request.Wanted} joined" : joined > 0 ? $"{joined} joined" : "UNASSIGNED";
         Aircraft own = GameManager.GetLocalPlayer<Player>(out var me) ? me.Aircraft : null;
-        string away = own == null || own.disabled || request.Mine && request.Help ? ""
+        string away = own == null || own.disabled || request.Mine && request.Kind != RequestKind.Task ? ""
             : UnitConverter.DistanceReading(TaskRequests.Flat(own.GlobalPosition() - request.Position));
-        if (request.Help) FillTask(row, "HELP!", TaskColours.Help, from, joined > 0 ? $"{joined} helping" : "UNASSIGNED", where, away);
-        else FillTask(row, FlightRules.Name(request.Task), TaskColours.Of(request.Task), where,
-            joined > 0 ? $"{joined} joined" : "UNASSIGNED", request.Mine ? "your request" : "for " + from, away);
+        if (request.Kind is RequestKind.Join or RequestKind.Escort)
+            FillTask(row, request.Kind == RequestKind.Join ? "JOIN" : "ESCORT", TaskColours.Of(FlightTask.Escort), from,
+                status, where, away);
+        else if (request.Help) FillTask(row, "HELP!", TaskColours.Help, from, joined > 0 ? $"{joined} helping" : "UNASSIGNED", where, away);
+        else FillTask(row, TaskOptions.Label(request.Task, request.Option), TaskColours.Of(request.Task), where, status, request.Mine ? "your request" : "for " + from, away);
     }
 
     private static void FillGroup(Row row, TaskGroup group) => FillTask(row, FlightRules.Name(group.Task), TaskColours.Of(group.Task), Plain(group.Place),
@@ -414,7 +427,10 @@ internal sealed class TaskScreen : MonoBehaviour
         string left = $"<color=#{ColorUtility.ToHtmlStringRGB(colour)}>{name}</color>{place}";
         if (below.Length > 0) left += $"\n{DimTag}{Fit(row, "", below, place.Contains("\n") ? "" : away)}</color>";
         row.Left.text = EvenLines + left;
-        row.Right.text = EvenLines + status + (away.Length > 0 ? $"\n{DimTag}{away}</color>" : "");
+        // A set height only spaces the lines below the first, and the arrow makes that one taller. The same arrow unseen at
+        // the other end keeps the two level.
+        string level = place.Length > 0 ? $"<alpha=#00>{Arrow(row.Right)}<alpha=#FF>" : "";
+        row.Right.text = EvenLines + level + status + (away.Length > 0 ? $"\n{DimTag}{away}</color>" : "");
         int lines = Mathf.Max(left.Split('\n').Length, away.Length > 0 ? 2 : 1);
         row.Size.minHeight = row.Size.preferredHeight = RowHeight + (lines - 2) * LineHeight;
     }
@@ -496,7 +512,8 @@ internal sealed class TaskScreen : MonoBehaviour
         else if ((item.Request != null ? item.Request.Position : item.Group?.Position) is { } position)
         {
             SceneSingleton<DynamicMap>.i.SetMapTarget(position);
-            FlightLines.Point(position, item.Request is { Help: true } ? TaskColours.Help : TaskColours.Of(item.Request?.Task ?? item.Group.Task));
+            FlightLines.Point(position, item.Request is { Help: true } ? TaskColours.Help
+                : TaskColours.Of(item.Group?.Task ?? (item.Request.Kind == RequestKind.Task ? item.Request.Task : FlightTask.Escort)));
         }
     }
 
@@ -533,7 +550,8 @@ internal sealed class TaskScreen : MonoBehaviour
         // Players only: green with Task Board, grey without, as far as is known.
         row.Mod.enabled = entry.Human;
         row.Mod.color = entry.Mine || TaskSharing.HasMod(entry.Player) ? new Color(0.3f, 0.9f, 0.4f, 0.8f) : new Color(0.75f, 0.75f, 0.75f, 0.5f);
-        string note = entry.Leader != null && !entry.Escort ? " (joined)" : entry.Shared ? " (shared)" : "";
+        string how = entry.Leader != null && !entry.Escort ? "joined" : entry.Shared ? "shared" : "", option = TaskOptions.Name(entry.Option);
+        string note = how.Length + option.Length == 0 ? "" : $" ({option}{(how.Length > 0 && option.Length > 0 ? ", " : "")}{how})";
         string stage = entry.Landed ? "LANDED" : FlightRules.Name(intent.Phase);
         string arrow = $" {Arrow(row.Left)} ";
         string away = "", where = "";

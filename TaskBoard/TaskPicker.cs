@@ -58,21 +58,33 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
     {
         if (_menu != null) Destroy(_menu);
         var choices = new List<(string, UnityAction)>();
+        var tasks = new List<FlightTask>();
         // Somebody else will fly a request, in whatever suits it.
         Load? load = _request ? null : FlightBoard.OwnLoad();
         foreach (FlightTask task in FlightRules.Settable)
         {
-            // Only what your aircraft and its load are fit for; everything before you have one.
+            // Only what your aircraft and its load are fit for.
             if (load.HasValue && !load.Value.Suits(task)) continue;
-            choices.Add((FlightRules.Name(task), () =>
-            {
-                if (_request) TaskRequests.Create(task, position);
-                else FlightBoard.SetOwnTask(task, position);
-                Finish();
-            }));
+            choices.Add(($"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(task))}>{FlightRules.Name(task)}</color>", () => Choose(task, TaskOption.None)));
+            tasks.Add(task);
         }
         choices.Add(("CANCEL", Finish));
-        _menu = TaskMenu.Show((RectTransform)transform, click, _template, choices);
+        _menu = TaskMenu.Show((RectTransform)transform, click, _template, choices, i => Plugin.NestedMenus.Value && i < tasks.Count ? Options(tasks[i]) : null);
+
+        List<(string, UnityAction)> Options(FlightTask task)
+        {
+            var options = new List<(string, UnityAction)>();
+            foreach (TaskOption option in TaskOptions.For(task))
+                options.Add((TaskOptions.Name(option).ToUpperInvariant(), () => Choose(task, option)));
+            return options;
+        }
+
+        void Choose(FlightTask task, TaskOption option)
+        {
+            if (_request) TaskRequests.Create(task, position, option);
+            else FlightBoard.SetOwnTask(task, position, option: option);
+            Finish();
+        }
     }
 
     private static void Finish()

@@ -25,7 +25,7 @@ internal static class TaskColours
         _ground = Add("GroundAttack", "Ground Attack", new Color(1f, 0.4f, 0.33f), "Strike, SEAD, anti-ship and drone strike.");
         _air = Add("AirCombat", "Air Combat", new Color(1f, 0.62f, 0.15f), "Intercept, CAP and drone CAP.");
         _support = Add("Support", "Support", new Color(1f, 0.92f, 0.25f), "AWACS and missile defence.");
-        _transport = Add("Transport", "Transport", new Color(0.4f, 0.6f, 1f), "Transports with cargo or troops.");
+        _transport = Add("Transport", "Transport", new Color(0.4f, 0.6f, 1f), "Transports with cargo or troops, and CSAR.");
         _recon = Add("Recon", "Recon", new Color(0.8f, 0.7f, 1f), "Recon.");
         _escort = Add("Escort", "Escort", new Color(1f, 0.5f, 0.75f), "Lines to the aircraft that somebody has joined or is escorting.");
         _rtb = Add("Rtb", "RTB", new Color(0.5f, 1f, 0.55f), "Aircraft returning to base.");
@@ -49,7 +49,7 @@ internal static class TaskColours
             FlightTask.MissileDefence or FlightTask.Awacs => _support,
             FlightTask.Escort => _escort,
             FlightTask.Recon => _recon,
-            FlightTask.Transport => _transport,
+            FlightTask.Transport or FlightTask.Csar => _transport,
             FlightTask.Rtb => _rtb,
             _ => _other
         }).Value;

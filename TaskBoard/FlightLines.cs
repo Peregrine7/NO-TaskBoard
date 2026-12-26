@@ -43,6 +43,9 @@ internal sealed class FlightLines : MonoBehaviour
         return Icons[task] = NewSprite(TaskIcons.Draw(task));
     }
 
+    private static Sprite _triangle;
+    internal static Sprite Triangle => _triangle != null ? _triangle : _triangle = NewSprite(TaskIcons.Triangle());
+
     private static Sprite NewSprite(byte[] alpha)
     {
         const int size = TaskIcons.Size;
@@ -111,8 +114,11 @@ internal sealed class FlightLines : MonoBehaviour
         {
             GlobalPosition position = request.Position;
             // The list is only read now and then, and a caller moves on.
-            if (request.Help && request.From != null && request.From.Aircraft is { } caller && caller != null) position = caller.GlobalPosition();
+            if (request.Kind != RequestKind.Task && request.From != null && request.From.Aircraft is { } caller && caller != null) position = caller.GlobalPosition();
             if (request.Help) PlaceSpot(Next(ref used), map, position, TaskColours.Help, null, "HELP!", lit ? 34f : 0f);
+            else if (request.Kind != RequestKind.Task)
+                PlaceSpot(Next(ref used), map, position, TaskColours.Of(FlightTask.Escort), null,
+                    request.Kind == RequestKind.Join ? "JOIN REQUEST" : "ESCORT REQUEST", 30f);
             else PlaceSpot(Next(ref used), map, position, TaskColours.Of(request.Task), Icon(request.Task), FlightRules.Name(request.Task) + " REQUEST", 0f);
         }
         if (Time.unscaledTime - _pointedAt < PointSeconds) PlaceSpot(Next(ref used), map, _pointed, _pointColour, null, "", lit ? 44f : 0f);
@@ -140,7 +146,7 @@ internal sealed class FlightLines : MonoBehaviour
             mark.Box[i].color = colour;
             mark.Box[i].rectTransform.sizeDelta = i < 2 ? new Vector2(thick, 0f) : new Vector2(0f, thick);
         }
-        mark.Label.rectTransform.anchoredPosition = new Vector2(0f, text == "HELP!" ? 25f : 19f);
+        mark.Label.rectTransform.anchoredPosition = new Vector2(0f, icon == null ? 25f : 19f);
         mark.Label.text = full ? text : "";
         mark.Label.color = colour;
     }

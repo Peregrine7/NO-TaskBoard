@@ -15,6 +15,7 @@ internal sealed class FlightEntry
     internal GlobalPosition? Position;
     internal Unit Target;       // the enemy selected at that position, or at EscortTarget; none for a waypoint
     internal bool Mine, Human, Shared;
+    internal TaskOption Option;
     internal bool Chosen;       // its pilot set or joined this task, rather than it being worked out
     internal bool Guessed;      // where to is a guess, though the task is not
     internal bool Area;         // nothing says where to: only an area that would suit it
@@ -37,6 +38,7 @@ internal sealed class FlightEntry
 internal sealed class SetTask
 {
     internal FlightTask Task;
+    internal TaskOption Option;
     internal GlobalPosition Position;
     internal StationTracker Station = new();
     internal Aircraft Aircraft;
@@ -100,21 +102,37 @@ internal static class FlightBoard
     private static SetTask _own;
     private static readonly Dictionary<Player, SetTask> Shared = new();
     private static readonly List<Player> Left = new();
+    private static readonly Dictionary<Player, (FlightTask Task, TaskOption Option)> SharedOptions = new();
+
+    internal static void SetSharedOption(Player player, FlightTask task, TaskOption option)
+    {
+        if (option == TaskOption.None) SharedOptions.Remove(player);
+        else SharedOptions[player] = (task, option);
+    }
+
+    // Yours, as told to teammates. Somebody you have joined tells them theirs.
+    internal static string OwnOption => _own is { Leader: null } ? RequestMessage.Own(_own.Task, _own.Option) : RequestMessage.Nothing(RequestTopic.Own);
     internal static bool HasOwnTask => _own != null;
 
     internal static (ulong Owner, int Number)? OwnRequest => _own?.Request;
     // Read everything again at the next frame.
     internal static void Hurry() => _next = 0f;
 
-    internal static void SetOwnTask(FlightTask task, GlobalPosition position, (ulong Owner, int Number)? request = null)
+    // A task of your own takes an aircraft to fly it in, though it may still be parked.
+    internal static bool CanSetOwn => GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != null && !me.Aircraft.disabled;
+
+    internal static void SetOwnTask(FlightTask task, GlobalPosition position, (ulong Owner, int Number)? request = null,
+        TaskOption option = TaskOption.None)
     {
-        _own = new SetTask(task, position) { Request = request };
+        if (!CanSetOwn) return;
+        _own = new SetTask(task, DownedPilots.Snap(task, position)) { Request = request, Option = option };
         TaskSharing.Announce(_own);
         _next = 0f;
     }
 
     internal static void Follow(UnityEngine.Object leader, bool escort)
     {
+        if (!CanSetOwn) return;
         _own = new SetTask(leader, escort);
         TaskSharing.Announce(_own);
         _next = 0f;
@@ -158,6 +176,7 @@ internal static class FlightBoard
             Seen.Clear();
             Entries.Clear();
             Shared.Clear();
+            SharedOptions.Clear();
             _own = null;
             _side = null;
             TaskSharing.Reset();
@@ -180,13 +199,14 @@ internal static class FlightBoard
                 // Changing sides: the old side's plans stay with it.
                 _side = map.HQ;
                 Shared.Clear();
+                SharedOptions.Clear();
                 _own = null;
                 TaskSharing.Reset();
                 TaskRequests.Reset();
             }
-            // Your task ends with the aircraft it was flown in. One set before you had any waits for the first.
+            // Your task ends with the aircraft it was flown in.
             // Ejecting counts too, even while the empty aircraft flies on.
-            if (_own?.Aircraft is { } flown && (flown == null || flown.disabled
+            if (!CanSetOwn || _own?.Aircraft is { } flown && (flown == null || flown.disabled
                 || GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != flown)) _own = null;
             Rebuild(map.HQ);
             TaskRequests.Tick(map.HQ, Entries.Find(e => e.Mine));
@@ -207,6 +227,7 @@ internal static class FlightBoard
         Followers.Clear();
         AreaGuess.Collect(hq);
         PlaceNames.Collect(hq);
+        DownedPilots.Collect(hq);
         GameManager.GetLocalPlayer<Player>(out var me);
         foreach (PersistentID id in hq.factionUnits)
             if (UnitRegistry.TryGetUnit(id, out Unit unit) && unit is Aircraft aircraft
@@ -228,6 +249,10 @@ internal static class FlightBoard
         foreach (Player player in Shared.Keys)
             if (player == null || player.HQ != hq) Left.Add(player);
         foreach (Player player in Left) Shared.Remove(player);
+        Left.Clear();
+        foreach (Player player in SharedOptions.Keys)
+            if (player == null || player.HQ != hq) Left.Add(player);
+        foreach (Player player in Left) SharedOptions.Remove(player);
     }
 
     private static readonly List<Aircraft> Followers = new();
@@ -342,6 +367,13 @@ internal static class FlightBoard
             facts.Target = Kind(target);
             facts.TargetDistance = FastMath.Distance(here, targetPosition);
         }
+        PilotDismounted pilot = null;
+        GlobalPosition pilotPosition = default;
+        if (entry.Human && (pilot = DownedPilots.For(aircraft, hq, target != null, out pilotPosition)) != null)
+        {
+            facts.Rescue = true;
+            facts.RescueDistance = Flat(here - pilotPosition).magnitude;
+        }
         ReadWeapons(aircraft, target, memory, ref facts);
         ReadAttack(memory, here, targetPosition, entry.AtBase, ref facts);
 
@@ -350,7 +382,7 @@ internal static class FlightBoard
         bool objective = TransportGuess.TryNearestObjective(hq, here, out GlobalPosition closest);
         facts.HasObjective = objective;
         facts.ObjectiveDistance = objective ? FastMath.Distance(here, closest) : 0f;
-        ReadReturn(aircraft, home, target != null, memory, ref facts);
+        ReadReturn(aircraft, home, target != null || facts.Rescue, memory, ref facts);
         entry.Landed = facts.OnGround && memory.Flown;
 
         if (set != null)
@@ -372,8 +404,15 @@ internal static class FlightBoard
             entry.Leader = leader;
             entry.Escort = set.Escort;
         }
+        else if (set != null && entry.Intent.Task == set.Task)
+            entry.Option = mine ? set.Option : SharedOptions.TryGetValue(player, out var said) && said.Task == set.Task ? said.Option : TaskOption.None;
 
         FlightTask task = entry.Intent.Task;
+        if (task == FlightTask.Csar)
+        {
+            target = pilot;
+            targetPosition = pilotPosition;
+        }
         if (entry.Intent.Phase == FlightPhase.Rtb)
         {
             if (home != null) Aim(entry, home.center.GlobalPosition(), FlightRules.PlaceName(home.SavedAirbase.DisplayName));
@@ -496,6 +535,9 @@ internal static class FlightBoard
             }
         }
         bool attack = FlightRules.IsAttack(set.Task);
+        bool rescue = set.Task == FlightTask.Csar;
+        // Over once everybody there has been picked up.
+        if (rescue && set.Leader == null) DownedPilots.AddNear(set.Position, set.Targets);
         bool engaged = attack && Engaged(set, aircraft, hq);
         set.TargetsDestroyed = set.Targets.Count > 0 && !engaged && !AnyAlive(set.Targets);
         bool joined = set.Leader != null && !set.Escort;
@@ -508,7 +550,7 @@ internal static class FlightBoard
         FlightPhase phase = set.Station.Update(new StationFacts
         {
             Distance = distance,
-            Radius = FlightRules.StationRadius(set.Task, facts),
+            Radius = TaskOptions.Radius(set.Option) ?? FlightRules.StationRadius(set.Task, facts),
             Attack = attack,
             Engaged = engaged,
             // A leader going home does not send home a wingman who still has weapons.
@@ -516,11 +558,13 @@ internal static class FlightBoard
             Following = set.Task == FlightTask.Escort,
             Homeward = facts.HeadingHome,
             // Following somebody, it is your own main weapons that count, not the ones their task needs.
-            Winchester = !FlightRules.IsSupport(set.Task) && (FlightRules.Winchester(facts) || !engaged
+            Winchester = FlightRules.NeedsWeapons(set.Task) && (FlightRules.Winchester(facts) || !engaged
                 && FlightRules.Spent(set.Leader != null ? FlightRules.LikelyTask(facts) : set.Task, facts)),
             OnGround = facts.OnGround,
             AtBase = atBase
         }, Time.timeSinceLevelLoad);
+        // Down beside the pilot is the job itself.
+        if (rescue && phase == FlightPhase.Ground && !atBase && distance <= FlightRules.StationRadius(set.Task, facts)) phase = FlightPhase.Active;
         finished = set.Station.Finished;
         return new FlightIntent(set.Task, set.Declared ?? phase);
     }
@@ -533,6 +577,7 @@ internal static class FlightBoard
         {
             if (unit == null || unit.disabled || unit.definition == null || unit.NetworkHQ == null || unit.NetworkHQ == hq
                 || !hq.TryGetKnownPosition(unit, out GlobalPosition position)) continue;
+            if (unit is PilotDismounted) continue;
             bool air = Kind(unit) == TargetKind.Air;
             if (set.Task == FlightTask.Intercept ? !air
                 : air || Flat(position - set.Position).magnitude > FlightRules.TargetArea) continue;
@@ -557,6 +602,7 @@ internal static class FlightBoard
         foreach (Unit unit in aircraft.weaponManager.GetTargetList())
         {
             if (unit == null || unit.disabled || unit.definition == null || unit.NetworkHQ == null || unit.NetworkHQ == hq
+                || unit is PilotDismounted && aircraft.Player != null && DownedPilots.CanRecover(aircraft)
                 || !hq.TryGetKnownPosition(unit, out GlobalPosition known)) continue;
             bool preferred = !air.HasValue || air.Value == (Kind(unit) == TargetKind.Air);
             if (first != null && !preferred) continue;
@@ -609,6 +655,7 @@ internal static class FlightBoard
             else load.AddWeapon(info.gun, role.antiAir, role.antiSurface, role.antiRadar, role.antiMissile);
         }
         load.Radar = HasRadar(aircraft);
+        load.Rescue = DownedPilots.CanRecover(aircraft);
         return load;
     }
 
