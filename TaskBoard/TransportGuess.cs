@@ -142,7 +142,7 @@ internal static class TransportGuess
     {
         GlobalPosition front;
         if (hq.TryGetNearestGroundEnemy(here, out TrackingInfo enemy)) front = enemy.lastKnownPosition;
-        else if (MissionPosition.TryGetClosestObjectivePosition(hq, here, out var objective)) front = objective.Position;
+        else if (TryNearestObjective(hq, here, out GlobalPosition objective)) front = objective;
         else return;
         Airbase airbase = hq.GetNearestAirbase(front.ToLocalPosition());
         if (airbase != null && !airbase.AttachedAirbase) Places.Add(At(airbase, 0f));
@@ -161,9 +161,10 @@ internal static class TransportGuess
 
     private static void AddCapture(FactionHQ hq, bool human)
     {
-        // The AI only takes enemy bases, once half destroyed. Players also take ones that nobody holds.
+        // The AI only takes enemy bases, once half destroyed, but how damaged one is would give away something
+        // your side may not have seen. Players also take ones that nobody holds.
         foreach (Airbase airbase in FactionRegistry.airbaseLookup.Values)
-            if (Takeable(airbase, hq) && (human || airbase.CurrentHQ != null && airbase.GetStatus() < 0.5f))
+            if (AreaGuess.IsFound(airbase) && Takeable(airbase, hq) && (human || airbase.CurrentHQ != null))
                 Places.Add(At(airbase, 0f));
     }
 
@@ -187,8 +188,28 @@ internal static class TransportGuess
 
     private static void AddObjective(FactionHQ hq, GlobalPosition here)
     {
-        if (MissionPosition.TryGetClosestObjectivePosition(hq, here, out var objective))
-            Places.Add(new Place(objective.Position, Grid(objective.Position), 0f));
+        if (TryNearestObjective(hq, here, out GlobalPosition objective))
+            Places.Add(new Place(objective, Grid(objective), 0f));
+    }
+
+    // The game's own TryGetClosestObjectivePosition also finds objectives that the mission hides.
+    internal static bool TryNearestObjective(FactionHQ hq, GlobalPosition here, out GlobalPosition nearest)
+    {
+        nearest = default;
+        if (!MissionPosition.TryGetActiveObjectives(hq, out List<Objective> objectives) || objectives == null) return false;
+        float best = float.MaxValue;
+        foreach (Objective objective in objectives)
+        {
+            if (objective is not IObjectiveWithPosition placed || objective.SavedObjective.Hidden) continue;
+            foreach (ObjectivePosition target in placed.Positions)
+            {
+                float distance = FastMath.Distance(here, target.Position);
+                if (distance >= best) continue;
+                best = distance;
+                nearest = target.Position;
+            }
+        }
+        return best < float.MaxValue;
     }
 
     private static Place At(Airbase airbase, float need, bool wanted = false) =>

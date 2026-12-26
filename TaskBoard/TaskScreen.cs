@@ -312,10 +312,10 @@ internal sealed class TaskScreen : MonoBehaviour
         FlightEntry entry = row.Entry;
         string dim = $"<color=#{ColorUtility.ToHtmlStringRGB(Dim)}>";
         FlightIntent intent = entry.Intent;
-        Indent(row, entry.Depth, FlightLines.Colour(intent.Task));
+        Indent(row, entry.Depth, TaskColours.Of(intent.Task));
         string note = entry.Leader != null && !entry.Escort ? " (joined)" : intent.Likely && intent.Task != FlightTask.None ? " (likely)" : entry.Shared ? " (shared)" : "";
         string left = $"{Plain(entry.Pilot)}{(entry.Mine ? " (you)" : "")}\n"
-            + $"<color=#{ColorUtility.ToHtmlStringRGB(FlightLines.Colour(intent.Task))}>{FlightRules.Name(intent.Task)}</color>"
+            + $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(intent.Task))}>{FlightRules.Name(intent.Task)}</color>"
             + $"{dim}{note}</color>";
         string right = $"{dim}{Plain(entry.Airframe)}</color>\n{(entry.Landed ? "LANDED" : FlightRules.Name(intent.Phase))}";
         if (entry.Position.HasValue)

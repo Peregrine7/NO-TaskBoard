@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,7 +6,7 @@ using UnityEngine.UI;
 namespace TaskBoard;
 
 // Lines on the map, full-screen and small, from each friendly aircraft to where it is going, with the
-// task's icon at the far end, or none where only the area is guessed. Drawn beneath the unit icons and never clickable, so the map works as before.
+// task's icon at the far end, or a box if that is a selected enemy. Drawn beneath the unit icons and never clickable, so the map works as before.
 internal sealed class FlightLines : MonoBehaviour
 {
     private static FlightLines _instance;
@@ -17,11 +16,11 @@ internal sealed class FlightLines : MonoBehaviour
         internal RectTransform Line, End;
         internal Image LineImage, Icon;
         internal TMP_Text Label;
+        internal readonly Image[] Box = new Image[4];       // left, right, bottom, top
     }
 
     private readonly List<Mark> _marks = new();
     private TMP_Text _sample;
-    private Sprite _strike, _waypoint, _recon;
 
     // The map is rebuilt with each mission, and the lines with it.
     internal static void Ensure(TMP_Text sample)
@@ -32,43 +31,34 @@ internal sealed class FlightLines : MonoBehaviour
         root.SetAsFirstSibling();
         _instance = root.gameObject.AddComponent<FlightLines>();
         _instance._sample = sample;
-        _instance.FindSprites(map);
     }
 
-    // The game's own objective icons.
-    private void FindSprites(DynamicMap map)
+    // Kept for the whole session: they are the same in every mission.
+    private static readonly Dictionary<FlightTask, Sprite> Icons = new();
+
+    private static Sprite Icon(FlightTask task)
     {
-        var marker = Traverse.Create(map).Field("objectiveMarkerManager").Field("markerPrefab").GetValue<ObjectiveMarker>();
-        if (marker == null) return;
-        Traverse sprites = Traverse.Create(marker);
-        _strike = sprites.Field("destroyObjective").GetValue<Sprite>();
-        _waypoint = sprites.Field("waypointObjective").GetValue<Sprite>();
-        _recon = sprites.Field("reconObjective").GetValue<Sprite>();
+        if (task == FlightTask.Escort) return null;     // the leader's own icon is already there
+        if (Icons.TryGetValue(task, out Sprite icon) && icon != null) return icon;
+        return Icons[task] = NewSprite(TaskIcons.Draw(task));
     }
 
-    // Red attacks the ground or ships, orange fights aircraft, yellow supports those who do.
-    internal static Color Colour(FlightTask task) => task switch
+    private static Sprite NewSprite(byte[] alpha)
     {
-        FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.DroneStrike => new Color(1f, 0.4f, 0.33f),
-        FlightTask.Intercept or FlightTask.Cap or FlightTask.DroneCap => new Color(1f, 0.62f, 0.15f),
-        FlightTask.MissileDefence or FlightTask.Awacs => new Color(1f, 0.92f, 0.25f),
-        FlightTask.Escort => new Color(1f, 0.5f, 0.75f),
-        FlightTask.Recon => new Color(0.8f, 0.7f, 1f),
-        FlightTask.Transport => new Color(0.4f, 0.6f, 1f),
-        FlightTask.Rtb => new Color(0.5f, 1f, 0.55f),
-        _ => new Color(0.75f, 0.78f, 0.76f)
-    };
+        const int size = TaskIcons.Size;
+        var pixels = new Color32[alpha.Length];
+        for (int i = 0; i < alpha.Length; i++) pixels[i] = new Color32(255, 255, 255, alpha[i]);
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
+        sprite.hideFlags = HideFlags.HideAndDontSave;
+        return sprite;
+    }
 
-    private Sprite Icon(FlightTask task) => task switch
-    {
-        FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.DroneStrike => _strike,
-        FlightTask.Intercept => GameAssets.i.targetUnitSprite,
-        FlightTask.Cap or FlightTask.DroneCap => GameAssets.i.aircraftSprite,
-        FlightTask.Recon => _recon,
-        FlightTask.Escort => null,      // the leader's own icon is already there
-        FlightTask.Rtb => GameAssets.i.airbaseSprite,
-        _ => _waypoint
-    };
+    // Clear of the target's own icon, which the game draws 15 wide times the airframe's and the player's setting.
+    private static float BoxSize(Unit target) =>
+        Mathf.Max(22f, 15f * target.definition.mapIconSize * SceneSingleton<MapOptions>.i.iconSize * 1.5f);
 
     private void LateUpdate()
     {
@@ -85,15 +75,15 @@ internal sealed class FlightLines : MonoBehaviour
                 // Everyone in a group has a pink line to whoever they follow, besides their own.
                 Aircraft leader = entry.Leader?.Aircraft;
                 if (leader != null && !leader.disabled)
-                    Place(Next(ref used), entry, leader.GlobalPosition(), FlightTask.Escort, entry.Escort && !home, false, factor, inverse);
+                    Place(Next(ref used), entry, leader.GlobalPosition(), FlightTask.Escort, entry.Escort && !home, false, null, factor, inverse);
                 if (entry.Escort && !home)
                 {
                     if (entry.EscortTarget.HasValue)
-                        Place(Next(ref used), entry, entry.EscortTarget.Value, entry.EscortTargetTask, true, false, factor, inverse);
+                        Place(Next(ref used), entry, entry.EscortTarget.Value, entry.EscortTargetTask, true, false, entry.Target, factor, inverse);
                 }
                 // Your own RTB is drawn as RTB even though the list keeps naming the task you set.
                 else if (entry.Position.HasValue)
-                    Place(Next(ref used), entry, entry.Position.Value, home ? FlightTask.Rtb : entry.Intent.Task, true, entry.Area, factor, inverse);
+                    Place(Next(ref used), entry, entry.Position.Value, home ? FlightTask.Rtb : entry.Intent.Task, true, entry.Area, entry.Target, factor, inverse);
             }
         }
         for (int i = used; i < _marks.Count; i++) SetActive(_marks[i], false);
@@ -106,12 +96,16 @@ internal sealed class FlightLines : MonoBehaviour
     }
 
     private void Place(Mark mark, FlightEntry entry, GlobalPosition destination, FlightTask task, bool named,
-        bool area, float factor, float inverse)
+        bool area, Unit target, float factor, float inverse)
     {
         SetActive(mark, true);
+        // The list is only read now and then, and the box has to stay on a moving target.
+        bool locked = target != null && !target.disabled && target.definition != null;
+        if (locked && SceneSingleton<DynamicMap>.i.HQ is { } hq && hq != null && hq.TryGetKnownPosition(target, out GlobalPosition known))
+            destination = known;
         Vector3 from = OnMap(entry.Aircraft.GlobalPosition(), factor), to = OnMap(destination, factor);
         Vector3 along = to - from;
-        Color colour = Colour(task);
+        Color colour = TaskColours.Of(task);
         bool full = DynamicMap.mapMaximized;
         float strength = area ? 0.2f : entry.Mine ? 1f : task != FlightTask.Escort && (entry.Intent.Likely || entry.Guessed) ? 0.35f : 0.65f;
 
@@ -122,13 +116,27 @@ internal sealed class FlightLines : MonoBehaviour
         mark.LineImage.color = new Color(colour.r, colour.g, colour.b, strength);
 
         mark.End.localPosition = to;
-        mark.End.localScale = Vector3.one * (full ? inverse : 0.6f * inverse);
+        // Unit icons are as big on the small map as on the full one, so the boxes around them are too.
+        mark.End.localScale = Vector3.one * (full || locked ? inverse : 0.6f * inverse);
+        float size = locked ? BoxSize(target) : 22f;
+        mark.End.sizeDelta = new Vector2(size, size);
+        mark.Label.rectTransform.anchoredPosition = new Vector2(0f, -size / 2f - 8f);
         // The small map turns with the aircraft; what is written on it stays level.
         mark.End.rotation = SceneSingleton<DynamicMap>.i.transform.rotation;
-        Sprite icon = area ? null : Icon(task);
+        Sprite icon = locked || area && task == FlightTask.None ? null : Icon(task);
         if (mark.Icon.sprite != icon) mark.Icon.sprite = icon;
         mark.Icon.enabled = icon != null;
-        mark.Icon.color = mark.LineImage.color;
+        // As strong as the label, since the line to a guessed area is too faint to make out an icon by.
+        mark.Icon.color = new Color(colour.r, colour.g, colour.b, area ? 0.4f : strength);
+        // Two screen pixels at any zoom.
+        float thick = 2f / Mathf.Max(0.0001f, mark.End.lossyScale.x);
+        for (int i = 0; i < mark.Box.Length; i++)
+        {
+            mark.Box[i].enabled = locked;
+            if (!locked) continue;
+            mark.Box[i].color = mark.LineImage.color;
+            mark.Box[i].rectTransform.sizeDelta = i < 2 ? new Vector2(thick, 0f) : new Vector2(0f, thick);
+        }
         mark.Label.text = !named || !full || area && task == FlightTask.None ? "" : area ? FlightRules.Name(task) + "?" : FlightRules.Name(task);
         mark.Label.color = new Color(colour.r, colour.g, colour.b, area ? 0.4f : Mathf.Max(0.6f, strength));
     }
@@ -150,15 +158,22 @@ internal sealed class FlightLines : MonoBehaviour
         mark.Line.sizeDelta = Vector2.one;
         mark.LineImage = mark.Line.gameObject.AddComponent<Image>();
         mark.LineImage.raycastTarget = false;
-        mark.End.sizeDelta = new Vector2(22f, 22f);
         mark.Icon = mark.End.gameObject.AddComponent<Image>();
         mark.Icon.raycastTarget = false;
         mark.Icon.preserveAspect = true;
+        for (int i = 0; i < mark.Box.Length; i++)
+        {
+            RectTransform side = Ui.Rect("Box", mark.End);
+            // Along one side of the square, its whole length.
+            side.anchorMin = i switch { 1 => new Vector2(1f, 0f), 3 => new Vector2(0f, 1f), _ => Vector2.zero };
+            side.anchorMax = i switch { 0 => new Vector2(0f, 1f), 2 => new Vector2(1f, 0f), _ => Vector2.one };
+            mark.Box[i] = side.gameObject.AddComponent<Image>();
+            mark.Box[i].raycastTarget = false;
+        }
         mark.Label = Ui.Label("", mark.End, _sample, 11f, Color.white);
         mark.Label.alignment = TextAlignmentOptions.Center;
         mark.Label.overflowMode = TextOverflowModes.Overflow;
         mark.Label.rectTransform.sizeDelta = new Vector2(90f, 14f);
-        mark.Label.rectTransform.anchoredPosition = new Vector2(0f, -19f);
         return mark;
     }
 }

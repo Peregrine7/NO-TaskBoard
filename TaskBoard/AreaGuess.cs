@@ -7,13 +7,19 @@ namespace TaskBoard;
 // Roughly where an aircraft is off to when nothing says so. An attacker is probably after the nearest enemy
 // group on the ground, or an objective; anything else gets an area of the map that suits its task, near and
 // ahead of it. Built only from enemies your side has already found, where it last knew them to be,
-// objectives the mission shows you, and airbases.
+// objectives the mission shows you, and your own airbases.
 internal static class AreaGuess
 {
     private const float ObjectiveWeight = 5f;
     private static readonly Dictionary<(int X, int Z), float> Air = new(), Surface = new(), Friendly = new();
     // Enemies on the ground close together, and the middle of them.
     private static readonly Dictionary<(int X, int Z), (Vector3 Sum, int Count)> Groups = new();
+    private static readonly List<GlobalPosition> Found = new();
+    private static readonly HashSet<Airbase> FoundAirbases = new();
+
+    // The game's map leaves out airbases that are not yours, so one counts only once your side has found
+    // something of the enemy's there.
+    internal static bool IsFound(Airbase airbase) => FoundAirbases.Contains(airbase);
 
     // Once for all aircraft, before any is read.
     internal static void Collect(FactionHQ hq)
@@ -22,22 +28,33 @@ internal static class AreaGuess
         Surface.Clear();
         Friendly.Clear();
         Groups.Clear();
+        Found.Clear();
+        FoundAirbases.Clear();
         foreach (PersistentID id in hq.trackingDatabase.Keys)
         {
             if (!UnitRegistry.TryGetUnit(id, out Unit unit) || unit == null || unit.disabled || unit.definition == null
                 || unit is Missile || unit is PilotDismounted || unit.NetworkHQ == null || unit.NetworkHQ == hq
                 || !hq.TryGetKnownPosition(unit, out GlobalPosition position)) continue;
             Add(unit is Aircraft ? Air : Surface, position, 1f);
-            if (unit is GroundVehicle or Building) AddToGroup(position);
+            if (unit is not (GroundVehicle or Building)) continue;
+            AddToGroup(position);
+            Found.Add(position);
         }
         foreach (Airbase airbase in hq.GetAirbases())
             if (airbase != null && airbase.center != null) Add(Friendly, airbase.center.GlobalPosition(), 1f);
         AddObjectives(hq);
-        if (Groups.Count > 0) return;
-        // No enemy found on the ground and no objective: their airbases are the best guess.
         foreach (Airbase airbase in FactionRegistry.airbaseLookup.Values)
-            if (airbase != null && airbase.center != null && !airbase.AttachedAirbase
-                && airbase.CurrentHQ != null && airbase.CurrentHQ != hq) AddToGroup(airbase.center.GlobalPosition());
+        {
+            if (airbase == null || airbase.center == null) continue;
+            GlobalPosition centre = airbase.center.GlobalPosition();
+            float radius = airbase.GetRadius();
+            foreach (GlobalPosition position in Found)
+            {
+                if (!FastMath.InRange(centre, position, radius)) continue;
+                FoundAirbases.Add(airbase);
+                break;
+            }
+        }
     }
 
     private static void AddObjectives(FactionHQ hq)

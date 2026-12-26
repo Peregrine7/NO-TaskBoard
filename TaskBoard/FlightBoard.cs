@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using NuclearOption.Networking;
 using UnityEngine;
 
@@ -11,6 +12,7 @@ internal sealed class FlightEntry
     internal string Pilot, Airframe, Destination;
     internal FlightIntent Intent;
     internal GlobalPosition? Position;
+    internal Unit Target;       // the enemy selected at that position, or at EscortTarget; none for a waypoint
     internal bool Mine, Human, Shared;
     internal bool Guessed;      // where to is a guess, though the task is not
     internal bool Area;         // nothing says where to: only an area that would suit it
@@ -305,9 +307,9 @@ internal static class FlightBoard
 
         Airbase home = LandingQuery.TryGet(aircraft, out RunwayQuery query)
             ? hq.GetNearestAirbase(aircraft.transform.position, query) : null;
-        bool objective = MissionPosition.TryGetClosestObjectivePosition(hq, here, out var closest);
+        bool objective = TransportGuess.TryNearestObjective(hq, here, out GlobalPosition closest);
         facts.HasObjective = objective;
-        facts.ObjectiveDistance = closest.Distance;
+        facts.ObjectiveDistance = objective ? FastMath.Distance(here, closest) : 0f;
         ReadReturn(aircraft, home, target != null, memory, ref facts);
         entry.Landed = facts.OnGround && memory.Flown;
 
@@ -340,18 +342,27 @@ internal static class FlightBoard
             Aim(entry, set.Position, leader.Pilot);
             if (target != null)
             {
+                entry.Target = target;
                 entry.EscortTarget = targetPosition;
                 entry.EscortTargetTask = FlightRules.TaskAgainst(facts.Target);
             }
         }
         // Whatever a player has selected is where their line goes, whether or not it is what they came for.
         else if (target != null && task != FlightTask.Transport && (entry.Human || !entry.Intent.Likely && !FlightRules.IsDrones(task)))
+        {
+            entry.Target = target;
             Aim(entry, targetPosition, target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName)
                 ? target.definition.bogeyName : target.definition.unitName);
+        }
         else if (set != null)
         {
             if (set.Leader == null) Aim(entry, set.Position, Grid(set.Position));
-            else if (set.HasPosition) Aim(entry, set.Position, leader.Position.HasValue && !leader.Area ? leader.Destination : Grid(set.Position));
+            else if (set.HasPosition)
+            {
+                bool shown = leader.Position.HasValue && !leader.Area;
+                if (shown && !leader.Escort) entry.Target = leader.Target;
+                Aim(entry, set.Position, shown ? leader.Destination : Grid(set.Position));
+            }
         }
         else if ((task == FlightTask.Transport || FlightRules.IsDrones(task)) && !facts.OnGround
             && TransportGuess.TryGuess(aircraft, hq, entry.Human, out GlobalPosition delivery, out string place))
@@ -360,7 +371,7 @@ internal static class FlightBoard
             Aim(entry, delivery, place);
         }
         else if (objective && !entry.Human && !facts.OnGround && task != FlightTask.Transport)
-            Aim(entry, closest.Position, Grid(closest.Position));
+            Aim(entry, closest, Grid(closest));
         else if (!facts.OnGround && FlightRules.IsAttack(task) && FlightRules.StillAttacking(facts))
         {
             entry.Guessed = true;
@@ -572,6 +583,15 @@ internal static class FlightBoard
         return false;
     }
 
+    private static readonly AccessTools.FieldRef<Laser, float> LaserPower = AccessTools.FieldRefAccess<Laser, float>("power");
+
+    private static bool HasStrongLaser(WeaponStation station)
+    {
+        foreach (Weapon weapon in station.Weapons)
+            if (weapon is Laser laser && laser != null && LaserPower(laser) >= FlightRules.StrongLaser) return true;
+        return false;
+    }
+
     private static void ReadWeapons(Aircraft aircraft, Unit target, Memory memory, ref FlightFacts facts)
     {
         if (facts.OnGround)
@@ -602,6 +622,7 @@ internal static class FlightBoard
             if (FlightRules.IsDefence(info.gun, role.antiAir, role.antiSurface, role.antiRadar, role.antiMissile))
             {
                 laser = true;
+                facts.StrongLaser |= HasStrongLaser(station);
                 continue;
             }
             facts.Armed = true;

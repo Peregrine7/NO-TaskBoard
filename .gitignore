@@ -13,3 +13,4 @@ TaskBoard/GameDir.local.targets
 .idea/
 .claude/
 *.user
+dist/

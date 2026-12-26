@@ -15,6 +15,7 @@ internal struct FlightFacts
     public bool CargoLoaded;
     public FlightTask Drones;       // what the drones aboard are for, or none
     public bool RadarFitted;        // brought a surveillance radar
+    public bool StrongLaser;        // brought an anti-missile laser strong enough to protect others
     public bool Defence;            // brought an anti-missile laser, and neither cargo nor a jammer
     public bool Armed;              // carries any weapon, spent or not
     public bool AnyAmmo;            // any weapon left, guns included
@@ -198,8 +199,10 @@ internal static class FlightRules
     {
         if (f.Drones != FlightTask.None) return f.Drones;
         if (f.CargoLoaded) return FlightTask.Transport;
-        // Air-to-air missiles beside the radar are for its own protection.
-        if (f.RadarFitted && f.SurfaceRole <= 0f && f.RadarRole <= 0f) return FlightTask.Awacs;
+        // Air-to-air missiles beside the radar are for its own protection. So is the Medusa's weak laser, while
+        // the C-75's is there to protect others.
+        if (f.RadarFitted && f.SurfaceRole <= 0f && f.RadarRole <= 0f)
+            return f.StrongLaser ? FlightTask.MissileDefence : FlightTask.Awacs;
         if (f.AirRole <= 0f && f.SurfaceRole <= 0f && f.RadarRole <= 0f)
             return f.Defence ? FlightTask.MissileDefence : FlightTask.None;
         if (IsFighter(f.AirRole, f.SurfaceRole, f.RadarRole)) return FlightTask.Cap;
@@ -218,6 +221,9 @@ internal static class FlightRules
     // brought for that.
     internal static (float Air, float Surface, float Radar) MainRole(float air, float surface, float radar) =>
         air > Math.Max(surface, radar) ? (air, 0f, 0f) : radar > surface ? (0f, 0f, radar) : (0f, surface, 0f);
+
+    // The C-75's laser has a power of 1100, the Medusa's 120.
+    internal const float StrongLaser = 500f;
 
     // For shooting down missiles, such as the C-75's laser. It is no weapon to fight with.
     internal static bool IsDefence(bool gun, float air, float surface, float radar, float missile) =>

@@ -19,8 +19,8 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
 - **Pilot and airframe.**
 - **Task:** STRIKE, SEAD, ANTI-SHIP, INTERCEPT, CAP, RECON, TRANSPORT, ESCORT or RTB. A transport
   carrying Q-4D drones shows DRONE STRIKE or DRONE CAP, depending on how the drones are armed.
-  MSL DEF is missile defence: an aircraft whose only weapon is an anti-missile laser. AWACS is one
-  carrying a surveillance radar.
+  MSL DEF is missile defence: a C-75 with its laser, or any aircraft whose only weapon is an anti-missile laser.
+  AWACS is one carrying a surveillance radar, such as the Medusa.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
 - **Destination:** the target, airbase or grid square it is heading for.
 
@@ -43,7 +43,11 @@ friendly aircraft on the map and the list scrolls to it and highlights it.
 | Escort | Pink |
 | RTB | Green, to the nearest airbase that aircraft can land at |
 
-Guesses are drawn fainter than known destinations. The faintest lines, with no icon, are only a guess at a likely
+To change these colours, open the game's settings, then **Accessibility**, and scroll down to **Task Board**.
+
+A line to a selected enemy ends in a box around it. A line to anywhere else ends in the task's icon.
+
+Guesses are drawn fainter than known destinations. The faintest lines, marked with a **?**, are only a guess at a likely
 area or, for attackers, the nearest known enemy group on the ground or objective.
 
 ![Task lines on the minimap in flight, with an escort line to the helicopter being escorted](docs/images/lines-minimap.webp)
@@ -100,8 +104,12 @@ reveal anything the game hides from you.
 
 Needs [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) and was built for Nuclear Option 0.35.
 
-There is no packaged release yet, so for now [build it](#build-and-test). Then, with the game closed, put `TaskBoard.dll`,
-`LICENSE` and `THIRD-PARTY-NOTICES.md` in `BepInEx/plugins/TaskBoard/`.
+**With a mod manager:** once it is listed, find Task Board in
+[NOMM](https://github.com/Combat787/NOMM) and install it there.
+
+**By hand:** with the game closed, download `TaskBoard.zip` from the
+[releases page](https://github.com/Peregrine7/NO-TaskBoard/releases) and extract it into the game folder, the one
+with `NuclearOption.exe` in it. To update, do the same and replace the files. Your settings are kept.
 
 It works on its own, and is meant to work alongside [UI Plus](https://github.com/deworadityapanji-ai/UIPlus).
 
@@ -114,6 +122,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
 | `ShareTask` | `true` | Shares your task with teammates, and posts a line of team chat when you set it. Same as the SHARE TASK button. |
+| `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |
 
 ## Build and test
 
@@ -136,6 +145,10 @@ dotnet run --project tests/TaskBoard.Tests
 ```
 
 The DLL ends up in `TaskBoard/bin/Release/netstandard2.1/`.
+
+To release: raise `<Version>` in `TaskBoard/TaskBoard.csproj`, commit, tag the commit `v<Version>`, and run
+`scripts/package.ps1`, which makes the zip and its [NOMNOM](https://github.com/KopterBuzz/NOMNOM) entry in `dist/`.
+Once published, `scripts/check-release.ps1` checks that the code, tag, release, DLL and NOMNOM entry all match.
 
 ## Credits
 

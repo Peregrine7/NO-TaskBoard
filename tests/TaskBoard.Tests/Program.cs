@@ -102,7 +102,28 @@ Task(guard with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.S
 Task(guard with { CargoLoaded = true }, FlightTask.Transport, FlightPhase.EnRoute, false, "So does cargo");
 Task(guard with { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "The laser on its way home");
 var radarPlane = guard with { RadarFitted = true };
-Task(radarPlane, FlightTask.Awacs, FlightPhase.EnRoute, true, "The radar comes before the laser");
+Task(radarPlane, FlightTask.Awacs, FlightPhase.EnRoute, true, "Medusa: the radar comes before its weak laser");
+Task(radarPlane with { StrongLaser = true }, FlightTask.MissileDefence, FlightPhase.EnRoute, true, "C-75: the strong laser comes before the radar");
+Task(radarPlane with { StrongLaser = true, Defence = false }, FlightTask.MissileDefence, FlightPhase.EnRoute, true, "Even once it has delivered cargo");
+
+// Icons: something drawn, all different, and nothing at the edges that would show as a box.
+var drawn = new System.Collections.Generic.HashSet<string>();
+foreach (FlightTask task in Enum.GetValues(typeof(FlightTask)))
+{
+    if (task == FlightTask.Escort) continue;
+    byte[] icon = TaskIcons.Draw(task);
+    int solid = 0, edge = 0;
+    for (int i = 0; i < icon.Length; i++)
+    {
+        if (icon[i] > 200) solid++;
+        int x = i % TaskIcons.Size, y = i / TaskIcons.Size;
+        if (x == 0 || y == 0 || x == TaskIcons.Size - 1 || y == TaskIcons.Size - 1) edge += icon[i];
+    }
+    Expect(solid > 200 && solid < icon.Length / 2, true, $"{task} icon has a symbol: {solid}");
+    Near(edge, 0f, $"{task} icon has clear edges");
+    Expect(drawn.Add(Convert.ToBase64String(icon)), true, $"{task} icon is its own");
+    if (args.Length > 0) System.IO.File.WriteAllBytes(System.IO.Path.Combine(args[0], task + ".raw"), icon);
+}
 Task(radarPlane with { AirRole = 5f, Armed = true, AnyAmmo = true }, FlightTask.Awacs, FlightPhase.EnRoute, true, "AWACS with self-defence missiles");
 Task(radarPlane with { SurfaceRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Strike, FlightPhase.EnRoute, true, "Bombs come before the radar");
 Task(radarPlane with { RadarRole = 1f, Armed = true, AnyAmmo = true }, FlightTask.Sead, FlightPhase.EnRoute, true, "So do anti-radar missiles");
