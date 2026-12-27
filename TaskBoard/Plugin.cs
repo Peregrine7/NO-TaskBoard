@@ -15,6 +15,7 @@ public class Plugin : BaseUnityPlugin
     // The line of team chat only. Teammates with Task Board always get what you set.
     internal static ConfigEntry<bool> ShareTask;
     internal static ConfigEntry<bool> PlaceNames;
+    internal static ConfigEntry<bool> TaskMarker;
     internal static ConfigEntry<bool> CompassMarker;
 
     private void Awake()
@@ -28,6 +29,8 @@ public class Plugin : BaseUnityPlugin
             "Post one line to team chat under your name when you set a task, make a request or call for help. Teammates with Task Board see these on their TASK screen either way. The TEAM CHAT button on the TASK screen changes this too.");
         PlaceNames = Config.Bind("Tasks", "PlaceNames", true,
             "Name the airbase beside the grid reference for places within 10 km of one, in the TASK screen and in the line of team chat. Only airbases your side holds or has found the enemy at.");
+        TaskMarker = Config.Bind("Tasks", "TaskMarker", true,
+            "Mark the task you have set or joined on the HUD: the task's icon from the map, in green, over the place or just above the target. The SHOW OBJECTIVE ON HUD button on the TASK screen changes this too. Applies at once.");
         CompassMarker = Config.Bind("Tasks", "CompassMarker", false,
             "Mark the way to your task on the compass at the top of the HUD: a small triangle in the task's colour. It points to one side when that is beyond the end of the compass. Applies at once.");
         TaskColours.Bind(Config);
@@ -38,8 +41,10 @@ public class Plugin : BaseUnityPlugin
     private void Update()
     {
         FlightBoard.Tick();
-        HudBar.Ensure();
+        HudOutline.Ensure();
+        HudTaskMarker.Ensure();
         HudCompass.Ensure();
         HelpKey.Tick();
+        LookAtTask.Tick();
     }
 }

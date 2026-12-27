@@ -24,7 +24,7 @@ internal sealed class ListItem
     internal int Depth;
 }
 
-// The TASKS page: requests, then what players are doing anyway, each with its players underneath.
+// The TASK LIST page: requests, then what players are doing anyway, each with its players underneath.
 internal static class TaskList
 {
     private static readonly HashSet<FlightEntry> Used = new();
@@ -89,6 +89,14 @@ internal static class TaskList
                 && RequestRules.Similar(g.Task, g.Airbase, sample.Intent.Task, airbase, TaskRequests.Flat(g.Position.Value - sample.Position.Value)));
             if (group == null)
                 Groups.Add(group = new TaskGroup { Task = sample.Intent.Task, Position = sample.Position, Airbase = airbase, Place = sample.Destination ?? "" });
+            else if (group.Task != sample.Intent.Task && sample.Intent.Task == FlightTask.Cap)
+            {
+                // Intercepts in the same area go under the CAP.
+                group.Task = FlightTask.Cap;
+                group.Position = sample.Position;
+                group.Airbase = airbase;
+                group.Place = sample.Destination ?? "";
+            }
             int before = group.Members.Count;
             AddWithFollowers(group.Members, first);
             for (int i = before; i < group.Members.Count; i++)

@@ -1,0 +1,72 @@
+using UnityEngine;
+
+namespace TaskBoard;
+
+// Where the task you have set, or joined, is right now: for the HUD's marker and for looking at it. Unlike your line on
+// the map this stays with the task while you select something else on the way. Once you are heading home it is the airbase.
+internal static class TaskAim
+{
+    private static GlobalPosition _asked, _ground;
+    private static bool _known;
+
+    internal static bool TryGet(out GlobalPosition position, out Unit unit)
+    {
+        position = default;
+        unit = null;
+        SetTask own = FlightBoard.OwnTask;
+        FlightEntry mine = FlightBoard.Entries.Find(e => e.Mine);
+        if (own == null || mine == null || mine.Aircraft == null || mine.Aircraft.disabled) return false;
+        FactionHQ hq = mine.Aircraft.NetworkHQ;
+        if (mine.Intent.Phase == FlightPhase.Rtb)
+        {
+            if (!mine.Position.HasValue || mine.Area || mine.Guessed) return false;
+            position = OnGround(mine.Position.Value);
+            return true;
+        }
+        if (own.Leader is null)
+        {
+            if (own.Target is { Gone: false } target) unit = target.Unit;
+            position = own.Position;
+        }
+        else if (own.Escort)
+        {
+            unit = mine.Leader?.Aircraft;
+            if (unit == null || unit.disabled) return false;
+            position = unit.GlobalPosition();
+            return true;
+        }
+        else
+        {
+            // Not towards a mere guess.
+            if (!mine.Position.HasValue || mine.Area || mine.Guessed) return false;
+            unit = mine.Target;
+            position = mine.Position.Value;
+        }
+        // The list is only read now and then, while the unit moves on.
+        if (unit != null && !unit.disabled && hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known)) position = known;
+        else
+        {
+            unit = null;
+            position = OnGround(position);
+            // A place in the air has no height of its own: level with you, unless the ground there is higher.
+            if (UnitRules.InAir(mine.Intent.Task)) position.y = Mathf.Max(position.y, mine.Aircraft.GlobalPosition().y);
+        }
+        return true;
+    }
+
+    // Open to a ship: the sea bed is below the water.
+    internal static bool IsWater(GlobalPosition position) =>
+        !Physics.Raycast(new GlobalPosition(position.x, 10000f, position.z).ToLocalPosition(), Vector3.down, out RaycastHit hit, 11000f, PhysicsLayers.StaticsMask)
+        || hit.point.ToGlobalPosition().y < 0f;
+
+    // A click on the map has no height. An airbase on a ship does, and is not part of the ground.
+    private static GlobalPosition OnGround(GlobalPosition position)
+    {
+        if (_known && _asked == position) return _ground;
+        _asked = _ground = position;
+        _known = true;
+        _ground.y = Physics.Raycast(new GlobalPosition(position.x, 10000f, position.z).ToLocalPosition(), Vector3.down, out RaycastHit hit, 11000f, PhysicsLayers.StaticsMask)
+            ? Mathf.Max(Mathf.Max(0f, position.y), hit.point.ToGlobalPosition().y) : Mathf.Max(0f, position.y);
+        return _ground;
+    }
+}

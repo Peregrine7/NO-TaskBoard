@@ -84,6 +84,23 @@ internal static class TransportGuess
         }
     }
 
+    // Whether something aboard is for this. A sling can bring anything, and so may cargo that is not known here.
+    internal static bool Suits(Aircraft aircraft, Delivery delivery)
+    {
+        foreach (WeaponStation station in aircraft.weaponStations)
+            if (station.WeaponInfo != null && station.WeaponInfo.sling) return true;
+        ReadCargo(aircraft);
+        Aboard.Remove(Cargo.Drones);
+        return Aboard.Count == 0 || Aboard.Contains(delivery switch
+        {
+            Delivery.Capture => Cargo.Troops,
+            Delivery.Resupply => Cargo.LandSupply,
+            Delivery.NavalResupply => Cargo.NavalSupply,
+            Delivery.Repair => Cargo.Repair,
+            _ => Cargo.Vehicle
+        });
+    }
+
     private static Cargo Kind(WeaponStation station)
     {
         WeaponInfo info = station.WeaponInfo;

@@ -25,6 +25,7 @@ Open the full-screen map and press **TASK**, under **MIS**. Each aircraft shows:
   carrying Q-4D drones shows DRONE STRIKE or DRONE CAP, depending on how the drones are armed.
   AWACS is a C-75 or Medusa with its radar fitted, whatever else it carries. While either has a laser aboard
   and is targeting a missile it shows MSL DEF, missile defence, even if its pilot has set AWACS.
+  It only shows RTB once it is landing, or heading home with the radar off.
   CSAR, combat search and rescue, is a player with a downed pilot selected, or landing within 2 km of one, in an
   aircraft that can pick them up. It covers pilots of either side.
 - **Stage:** on ground, en route, active, RTB or landed, with a time to go based on the airframe's cruise speed.
@@ -37,7 +38,8 @@ A thin line at the left of each player's row is **green** if they have Task Boar
 Players who have it are listed first, along with their group.
 
 You, and everyone in your group if you have joined or are leading one, stay at the top while the list below scrolls. The
-**PLAYERS** button shows that list, and **TASKS**, beside it, shows [what needs doing](#ask-your-team).
+screen opens on **TASK LIST**, which shows [what needs doing](#ask-your-team). The **PLAYER LIST** button, on the right, shows the list
+of aircraft.
 
 Click an aircraft in the list to centre the map on it. While you are dead or spectating, the camera follows it too. Click a
 friendly aircraft on the map and the list scrolls to it and highlights it.
@@ -76,6 +78,22 @@ each in the colour of its line. You need an aircraft for this and for joining or
 of weapons, head home or leave the area. Landing at a base or losing your aircraft ends the task,
 and **CLEAR** drops it at any time.
 
+**Click a unit** instead of an empty spot and the task goes with it. The menu names the unit and offers only what makes
+sense for it, such as INTERCEPT for a missile or ANTI-SHIP for a ship. A downed pilot offers CSAR, and a friendly aircraft
+JOIN MISSION and ESCORT. **THIS PLACE** gives the usual menu for the spot under it.
+Select a similar enemy nearby instead, and the task moves to that one. When the unit is destroyed, the task moves on to a similar one nearby: another nuclear missile within 30 km, say, or a ship
+within 20 km. The same type comes first. With none in the next 30 seconds, the task is over.
+
+On your HUD, the task's icon from the map, in green, marks the place, or sits just above the target's marker. Places for
+CAP, intercepts, AWACS and missile defence are level with you, and all others are on the ground. Once you are heading home it
+marks the airbase. The one over a place fades out while you look straight at it, so that it does not cover what is there. The
+**SHOW OBJECTIVE ON HUD** button at the top of the TASK screen turns it on and off. It is on by default and remembers your
+choice.
+
+To **look at your task**, bind **Task Board Look At Task** in the game's flight controls. It has no key until you give it
+one. The view stays on the place, target or aircraft you escort until you press it again or press Center. It works in the
+cockpit, chase and orbit views.
+
 <!-- IMAGE 4: docs/images/set-task.gif -->
 
 ### Join or escort another aircraft
@@ -83,20 +101,27 @@ and **CLEAR** drops it at any time.
 Right-click a player or an AI aircraft in the list and choose **JOIN MISSION** to take on their task, or **ESCORT** to follow
 them. Groups are listed together under their leader. Your own row is the dark one.
 
+**The first player on a mission leads it.** Join a request that somebody has already taken on, or a player who has joined
+someone, and you go under that mission's leader, with a pink line to them on the map. Players who only happen to be on the same
+task are left alone. The leader can right-click somebody who joined and choose **MAKE LEADER**. When
+the leader dies, lands, leaves the game or clears the task, the next player who joined leads it. This needs Task Board 0.1.8 or
+later on both sides: older versions still join and share, but cannot be given the lead.
+
 <img src="docs/images/join-and-escort.png" width="532" alt="Left: right-clicking a player on the TASK screen to join their mission or escort them. Right: an escort listed under the transport it is following">
 
 <img src="docs/images/escort.webp" width="419" alt="Selecting a transport on the map, then right-clicking it in the list to escort it">
 
-On your HUD, the aircraft you have joined or are escorting has a small bar under its marker, in the escort colour.
+On your HUD, the aircraft you have joined or are escorting has a second triangle just outside its marker, in the escort colour.
+Others who joined the same mission have only the tip of it.
 With the `CompassMarker` [setting](#settings) on, a triangle on the compass shows the way to your task.
 It also works on the heading tape of UI Plus's Tactical style.
 
 ### Ask your team
 
-The **TASKS** page lists what your team needs and what players are doing. Its button counts the requests nobody has taken,
+The **TASK LIST** page lists what your team needs and what players are doing. Its button counts the requests nobody has taken,
 and turns red when somebody calls for help.
 
-<img src="docs/images/tasks-page.jpg" width="262" alt="The TASKS page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">
+<img src="docs/images/tasks-page.jpg" width="262" alt="The TASK LIST page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">
 
 - **HELP!** calls teammates to your aircraft. It follows you, and ends after 3 minutes, when you land at a base or lose the
   aircraft, or when you press it again. To call without opening the map, bind **Task Board Request Help** in the game's
@@ -104,23 +129,31 @@ and turns red when somebody calls for help.
 
   <img src="docs/images/help-key.png" width="520" alt="Task Board Request Help in the game's controls, set to Ctrl + Shift + Z">
 
-- **CREATE REQUEST** offers three kinds. You can have one at a time; right-click it to remove it, or to join it yourself
-  if it is a task on the map. It goes after 15 minutes with
+- **CREATE REQUEST** offers three kinds. You can have three at a time, beside HELP!, though only one
+  each of JOIN ME and REQUEST ESCORT. Right-click one to remove it, or to join it yourself
+  if it is a task on the map. It goes after 5 minutes with
   nobody on it.
   - **JOIN ME** asks for wingmen on whatever you are doing, and **REQUEST ESCORT** for an escort. Your own mission is
     listed underneath. Both follow your aircraft, and end when you land at a base or lose it.
-  - **CLICK MAP:** click the map and choose what you want done there. It also ends once the enemies you had selected there are
+  - **CLICK MAP:** click the map, or a unit on it, and choose what you want done. A request about a unit follows it, as
+    [your own task](#set-your-own-task) does. It also ends once the enemies you had selected there are
     destroyed, or for CSAR once the pilots there are picked up.
+
+    The arrow beside **TRANSPORT** opens what to bring: **BASE CAPTURE**, **RESUPPLY**, **REPAIR** (a repair vehicle) or
+    **AIR DEFENCE** on land, and **NAVAL RESUPPLY** at sea or on one of your ships. TRANSPORT itself asks for any of them.
+    **SET TASK** has the same arrow, with only what you have aboard.
 
   <img src="docs/images/create-request.png" width="122" alt="The CREATE REQUEST menu: JOIN ME, REQUEST ESCORT, CLICK MAP and CANCEL">
 
   <img src="docs/images/click-map.jpg" width="222" alt="After CLICK MAP: the list of tasks to ask for, each in the colour of its line, over the map">
 
 - **Requests** nobody has taken come first, then those with players on them, who are listed underneath.
-  Players already flying the same task near there are moved under the request and counted as on it. The line in team chat
+  Players already flying the same task near there are moved under the request and counted as on it, and so is anyone
+  on an intercept in an area you asked for CAP in. The line in team chat
   says how many, such as `Requesting CAP north of Maris Airport Fd42 (2 already on it)`.
 - **Player tasks** come after: what players have set for themselves, then, fainter, what Task Board works out they are doing.
-  The same task near the same place is listed once, with everybody on it underneath.
+  The same task near the same place is listed once, with everybody on it underneath. CAP and intercepts in the same area
+  are listed together.
 
 Click a task to see where it is. Right-click it and choose **JOIN TASK** to make it yours, or **JOIN MISSION** or **ESCORT** for
 somebody who asks for wingmen, an escort or help. JOIN TASK is dim when your aircraft and its load are not fit for it, but still works.
@@ -181,6 +214,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
 | `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request or call for help. Same as the TEAM CHAT button. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
+| `TaskMarker` | `true` | Marks the task you have set or joined on the HUD with the task's icon. Same as the SHOW OBJECTIVE ON HUD button. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
 | `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |
 

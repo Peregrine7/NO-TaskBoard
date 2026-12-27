@@ -36,7 +36,7 @@ internal sealed class FlightLines : MonoBehaviour
     // Kept for the whole session: they are the same in every mission.
     private static readonly Dictionary<FlightTask, Sprite> Icons = new();
 
-    private static Sprite Icon(FlightTask task)
+    internal static Sprite Icon(FlightTask task)
     {
         if (task == FlightTask.Escort) return null;     // the leader's own icon is already there
         if (Icons.TryGetValue(task, out Sprite icon) && icon != null) return icon;
@@ -119,7 +119,13 @@ internal sealed class FlightLines : MonoBehaviour
             else if (request.Kind != RequestKind.Task)
                 PlaceSpot(Next(ref used), map, position, TaskColours.Of(FlightTask.Escort), null,
                     request.Kind == RequestKind.Join ? "JOIN REQUEST" : "ESCORT REQUEST", 30f);
-            else PlaceSpot(Next(ref used), map, position, TaskColours.Of(request.Task), Icon(request.Task), FlightRules.Name(request.Task) + " REQUEST", 0f);
+            else
+            {
+                Unit unit = request.Target is { Gone: false } target && target.Unit != null && !target.Unit.disabled ? target.Unit : null;
+                if (unit != null && map.HQ != null && map.HQ.TryGetKnownPosition(unit, out GlobalPosition known)) position = known;
+                PlaceSpot(Next(ref used), map, position, TaskColours.Of(request.Task), unit != null ? null : Icon(request.Task),
+                    request.Name + " REQUEST", unit != null ? BoxSize(unit) : 0f);
+            }
         }
         if (Time.unscaledTime - _pointedAt < PointSeconds) PlaceSpot(Next(ref used), map, _pointed, _pointColour, null, "", lit ? 44f : 0f);
     }
@@ -200,7 +206,7 @@ internal sealed class FlightLines : MonoBehaviour
             mark.Box[i].color = mark.LineImage.color;
             mark.Box[i].rectTransform.sizeDelta = i < 2 ? new Vector2(thick, 0f) : new Vector2(0f, thick);
         }
-        mark.Label.text = !named || !full || area && task == FlightTask.None ? "" : FlightRules.Name(task);
+        mark.Label.text = !named || !full || area && task == FlightTask.None ? "" : task == entry.Intent.Task ? entry.TaskName : FlightRules.Name(task);
         mark.Label.color = new Color(colour.r, colour.g, colour.b, area ? 0.4f : Mathf.Max(0.6f, strength));
     }
 

@@ -47,78 +47,81 @@ internal static class HelpKey
         }
     }
 
-    private static void Say(string text)
+    internal static void Say(string text)
     {
         AircraftActionsReport report = SceneSingleton<AircraftActionsReport>.i;
         if (report != null) report.ReportText(text, 4f);
     }
 }
 
-// Adds the action before the game's input manager reads its list, so that it is on the Controls page.
+// Adds the actions before the game's input manager reads its list, so that they are on the Controls page.
 // Adapted from UI Plus (RewiredActions.cs and StableActionId.cs) by deworadityapanji-ai, MIT licence:
 // https://github.com/deworadityapanji-ai/UIPlus. See THIRD-PARTY-NOTICES.md.
 [HarmonyPatch(typeof(InputManager_Base), "Awake")]
-internal static class HelpKeyAction
+internal static class KeyActions
 {
-    private const string Name = "TaskBoardRequestHelp", Label = "Task Board Request Help";
-
     [HarmonyPrefix]
     private static void Prefix(InputManager_Base __instance)
     {
+        HelpKey.Action = Add(__instance, "TaskBoardRequestHelp", "Task Board Request Help") ?? HelpKey.Action;
+        LookAtTask.Action = Add(__instance, "TaskBoardLookAtTask", "Task Board Look At Task") ?? LookAtTask.Action;
+    }
+
+    private static int? Add(InputManager_Base manager, string name, string label)
+    {
         try
         {
-            object data = __instance.userData;
-            if (data == null) return;
+            object data = manager.userData;
+            if (data == null) return null;
             var categories = GetField<IList>(data, "actionCategories");
             var actions = GetField<IList>(data, "actions");
-            if (categories == null || actions == null) return;
+            if (categories == null || actions == null) return null;
 
             object flight = null;
             foreach (object category in categories)
                 if (string.Equals(GetProperty<string>(category, "name"), "flight", StringComparison.OrdinalIgnoreCase)) flight = category;
             if (flight == null)
             {
-                Plugin.Logger.LogWarning("Help key: no flight controls to add it to.");
-                return;
+                Plugin.Logger.LogWarning(label + ": no flight controls to add it to.");
+                return null;
             }
 
             var used = new HashSet<int>();
-            int id = StableId(Name), highest = 0;
+            int id = StableId(name), highest = 0;
             foreach (object known in actions)
             {
                 int other = GetProperty<int>(known, "id");
                 used.Add(other);
                 highest = Math.Max(highest, other);
                 // The input manager can wake up twice.
-                if (GetProperty<string>(known, "name") != Name) continue;
-                HelpKey.Action = other;
-                return;
+                if (GetProperty<string>(known, "name") == name) return other;
             }
             if (used.Contains(id))
             {
                 id = highest + 1;
-                Plugin.Logger.LogWarning($"Help key: its number is taken, so it is {id} for now. Its binding may be lost when other mods change.");
+                Plugin.Logger.LogWarning($"{label}: its number is taken, so it is {id} for now. Its binding may be lost when other mods change.");
             }
 
             int categoryId = GetProperty<int>(flight, "id");
             var action = (InputAction)Activator.CreateInstance(typeof(InputAction), true);
             SetProperty(action, "id", id);
-            SetProperty(action, "name", Name);
+            SetProperty(action, "name", name);
             SetProperty(action, "type", InputActionType.Button);
-            SetProperty(action, "descriptiveName", Label);
+            SetProperty(action, "descriptiveName", label);
             SetProperty(action, "categoryId", categoryId);
             AccessTools.Field(typeof(InputAction), "_userAssignable")?.SetValue(action, true);
             actions.Add(action);
             object map = GetField<object>(data, "actionCategoryMap");
             if (map != null)
                 AccessTools.Method(map.GetType(), "AddAction", new[] { typeof(int), typeof(int) })?.Invoke(map, new object[] { categoryId, id });
-            HelpKey.Action = id;
-            Plugin.Logger.LogInfo($"\"{Label}\" is in the flight controls.");
+            Plugin.Logger.LogInfo($"\"{label}\" is in the flight controls.");
+            return id;
         }
         catch (Exception e)
         {
             // The game's controls must work whatever happens here.
-            Plugin.Logger.LogError("Help key: " + e);
+            Plugin.Logger.LogError(label + ": " + e);
+            return null;
         }
     }
 

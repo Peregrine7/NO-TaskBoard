@@ -17,7 +17,7 @@ namespace TaskBoard;
 internal sealed class TaskScreen : MonoBehaviour
 {
     // The height is only until the map opens; from then on it is the map's. The game's own screens are 650 tall.
-    private const float Width = 450f, Height = 900f, Margin = 10f, Header = 84f, TabHeight = 28f, Gap = 6f, Spacing = 3f;
+    private const float Width = 450f, Height = 900f, Margin = 10f, Tools = 82f, Header = 116f, TabHeight = 28f, Gap = 6f, Spacing = 3f;
     private const float RowHeight = 44f, LineHeight = 18f;
     private const string EvenLines = "<line-height=17>";
     private static string _arrow;
@@ -34,10 +34,12 @@ internal sealed class TaskScreen : MonoBehaviour
     private TextMeshProUGUI _helpLabel, _askLabel;
     private Button _playersTab, _tasksTab;
     private TextMeshProUGUI _playersLabel, _tasksLabel;
-    private bool _onTasks;
+    private bool _onTasks = true;
+    // Until when the lists are held at the top.
+    private float _topUntil;
     private Aircraft _selected;     // last picked on the map or in the list
-    private TextMeshProUGUI _sample, _linesLabel, _setLabel, _clearLabel, _shareLabel;
-    private Button _lines, _share;
+    private TextMeshProUGUI _sample, _linesLabel, _setLabel, _clearLabel, _shareLabel, _markerLabel;
+    private Button _lines, _share, _marker;
     private bool _shown;
 
     private sealed class Section
@@ -123,13 +125,36 @@ internal sealed class TaskScreen : MonoBehaviour
     private void Update()
     {
         if (_panel.activeInHierarchy) MatchMap();
+        if (Input.mouseScrollDelta.y != 0f || Input.GetMouseButtonDown(0)) _topUntil = 0f;
+        if (_panel.activeInHierarchy && Time.unscaledTime < _topUntil) ToTop();
         if (_panel.activeInHierarchy == _shown) return;
         _shown = !_shown;
-        if (_shown) Refresh();
+        if (_shown)
+        {
+            Refresh();
+            HoldAtTop();
+        }
         else
         {
             TaskPicker.Close();
             FollowMenu.Close();
+        }
+    }
+
+    // Past the next time the list is read, as rows that change height or are new would move it.
+    private void HoldAtTop()
+    {
+        _topUntil = Time.unscaledTime + 1.5f;
+        ToTop();
+    }
+
+    private void ToTop()
+    {
+        foreach (Section section in new[] { _own, _tasks, _others })
+        {
+            if (!section.Root.gameObject.activeInHierarchy) continue;
+            section.Scroll.velocity = Vector2.zero;
+            section.Scroll.verticalNormalizedPosition = 1f;
         }
     }
 
@@ -162,11 +187,13 @@ internal sealed class TaskScreen : MonoBehaviour
         Tool(template, 1, "SET TASK", ToggleSet, out _setLabel);
         Tool(template, 2, "CLEAR", FlightBoard.ClearOwnTask, out _clearLabel);
         _share = Toggle(Tool(template, 3, "TEAM CHAT", ToggleShare, out _shareLabel));
+        _marker = Toggle(Copy(template, _panel.transform, "SHOW OBJECTIVE ON HUD", ToggleMarker, out _markerLabel));
+        Top((RectTransform)_marker.transform, 0f, Tools, Width - 2f * Margin, TabHeight);
 
         _own = NewSection(list, "Own Group");
         _others = NewSection(list, "Aircraft");
-        _playersTab = Toggle(Copy(template, _panel.transform, "PLAYERS", () => ShowTab(false), out _playersLabel));
-        _tasksTab = Toggle(Copy(template, _panel.transform, "TASKS", () => ShowTab(true), out _tasksLabel));
+        _playersTab = Toggle(Copy(template, _panel.transform, "PLAYER LIST", () => ShowTab(false), out _playersLabel));
+        _tasksTab = Toggle(Copy(template, _panel.transform, "TASK LIST", () => ShowTab(true), out _tasksLabel));
         _tasks = NewSection(list, "Tasks");
         _helpButton = Toggle(Copy(template, _panel.transform, "HELP!", CallHelp, out _helpLabel));
         _askButton = Toggle(Copy(template, _panel.transform, "CREATE REQUEST", ToggleAsk, out _askLabel));
@@ -179,6 +206,8 @@ internal sealed class TaskScreen : MonoBehaviour
         scroll.name = name;
         var section = new Section { Root = (RectTransform)scroll.transform, Scroll = scroll.GetComponent<ScrollRect>() };
         section.Content = section.Scroll.content;
+        // Grows downwards.
+        section.Content.pivot = new Vector2(section.Content.pivot.x, 1f);
         for (int i = section.Content.childCount - 1; i >= 0; i--) Destroy(section.Content.GetChild(i).gameObject);
         var layout = section.Content.GetComponent<VerticalLayoutGroup>();
         layout.childControlWidth = layout.childControlHeight = true;
@@ -196,6 +225,7 @@ internal sealed class TaskScreen : MonoBehaviour
     {
         _onTasks = tasks;
         Refresh();
+        HoldAtTop();
     }
 
     // From the top: your group, as tall as it is but never most of the panel; the two buttons; the list.
@@ -217,8 +247,8 @@ internal sealed class TaskScreen : MonoBehaviour
             down += height + Gap;
         }
         float half = (Width - 2f * Margin - Gap) / 2f;
-        Top((RectTransform)_playersTab.transform, -(half + Gap) / 2f, down, half, TabHeight);
-        Top((RectTransform)_tasksTab.transform, (half + Gap) / 2f, down, half, TabHeight);
+        Top((RectTransform)_tasksTab.transform, -(half + Gap) / 2f, down, half, TabHeight);
+        Top((RectTransform)_playersTab.transform, (half + Gap) / 2f, down, half, TabHeight);
         down += TabHeight + Gap;
         _others.Root.gameObject.SetActive(!_onTasks);
         Ui.Stretch(_others.Root, Margin, Margin, Margin, down);
@@ -290,6 +320,12 @@ internal sealed class TaskScreen : MonoBehaviour
         Refresh();
     }
 
+    private void ToggleMarker()
+    {
+        Plugin.TaskMarker.Value = !Plugin.TaskMarker.Value;
+        Refresh();
+    }
+
     private void ToggleSet()
     {
         bool open = TaskPicker.IsOpen && !TaskPicker.ForRequest;
@@ -302,7 +338,7 @@ internal sealed class TaskScreen : MonoBehaviour
     {
         bool open = TaskPicker.ForRequest;
         TaskPicker.Close();
-        if (!open)
+        if (!open && !TaskRequests.Full)
         {
             Button template = _setLabel.GetComponentInParent<Button>(true);
             FollowMenu.OpenRequests(_panel, (RectTransform)_askButton.transform, template, () => TaskPicker.Open(template, true));
@@ -322,6 +358,7 @@ internal sealed class TaskScreen : MonoBehaviour
         if (!_panel.activeInHierarchy) return;
         Light(_lines, _linesLabel, Plugin.ShowLines.Value);
         Light(_share, _shareLabel, Plugin.ShareTask.Value);
+        Light(_marker, _markerLabel, Plugin.TaskMarker.Value);
         // You may have lost your aircraft while choosing.
         if (TaskPicker.IsOpen && !TaskPicker.ForRequest && !FlightBoard.CanSetOwn) TaskPicker.Close();
         _setLabel.alpha = FlightBoard.CanSetOwn ? 1f : 0.35f;
@@ -338,11 +375,12 @@ internal sealed class TaskScreen : MonoBehaviour
             waiting++;
             if (request.Help) _tasksTab.image.color = _tasksLabel.color = TaskColours.Help;
         }
-        _tasksLabel.text = waiting > 0 ? $"TASKS ({waiting})" : "TASKS";
+        _tasksLabel.text = waiting > 0 ? $"TASK LIST ({waiting})" : "TASK LIST";
         _helpLabel.text = TaskRequests.Calling ? "CANCEL HELP" : "HELP!";
         _helpButton.image.color = _helpLabel.color = TaskRequests.Calling || TaskRequests.CanCall ? TaskColours.Help : Color.grey;
-        _askLabel.text = TaskPicker.ForRequest ? "CLICK MAP" : "CREATE REQUEST";
-        Light(_askButton, _askLabel, true);
+        // Right-clicking one of yours removes it and makes room.
+        _askLabel.text = TaskPicker.ForRequest ? "CLICK MAP" : TaskRequests.Full ? $"{RequestRules.Most} REQUESTS ACTIVE" : "CREATE REQUEST";
+        Light(_askButton, _askLabel, !TaskRequests.Full);
 
         List<FlightEntry> entries = FlightBoard.Entries;
         int own = Mathf.Min(FlightBoard.OwnGroup, entries.Count);
@@ -410,7 +448,7 @@ internal sealed class TaskScreen : MonoBehaviour
             FillTask(row, request.Kind == RequestKind.Join ? "JOIN" : "ESCORT", TaskColours.Of(FlightTask.Escort), from,
                 status, where, away);
         else if (request.Help) FillTask(row, "HELP!", TaskColours.Help, from, joined > 0 ? $"{joined} helping" : "UNASSIGNED", where, away);
-        else FillTask(row, FlightRules.Name(request.Task), TaskColours.Of(request.Task), where, status, request.Mine ? "your request" : "for " + from, away);
+        else FillTask(row, request.Name, TaskColours.Of(request.Task), where, status, (request.Target is { Gone: false } target ? Plain(UnitTarget.Name(target.Unit)) + ", " : "") + (request.Mine ? "your request" : "for " + from), away);
     }
 
     private static void FillGroup(Row row, TaskGroup group) => FillTask(row, FlightRules.Name(group.Task), TaskColours.Of(group.Task), Plain(group.Place),
@@ -443,7 +481,8 @@ internal sealed class TaskScreen : MonoBehaviour
         _selected = unit is Aircraft aircraft && map.HQ != null && aircraft.NetworkHQ == map.HQ ? aircraft : null;
         Refresh();
         if (_selected == null) return;
-        // On the TASKS page too, if they are on any of them.
+        _topUntil = 0f;
+        // On the TASK LIST page too, if they are on any of them.
         if (_onTasks && Find(_tasks) == null && Find(_own) == null)
         {
             _onTasks = false;
@@ -560,18 +599,18 @@ internal sealed class TaskScreen : MonoBehaviour
             float distance = FastMath.Distance(entry.Aircraft.GlobalPosition(), entry.Position.Value);
             away = UnitConverter.DistanceReading(distance) + (entry.EtaMinutes.HasValue ? $"  ~{entry.EtaMinutes} min" : "");
             // Beside the stage and, if it needs a second line, the distance.
-            string before = FlightRules.Name(intent.Task) + note + arrow;
+            string before = entry.TaskName + note + arrow;
             where = arrow + FlightRules.Wrap(Plain(entry.Destination), (text, line) =>
                 Fits(row, line == 0 ? before + text : text, line == 0 ? stage : away));
         }
         string pilot = Fit(row, entry.Mine ? " (you)" : "", Plain(entry.Pilot), entry.Airframe);
         string left = $"{pilot}{(entry.Mine ? " (you)" : "")}\n"
-            + $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(intent.Task))}>{FlightRules.Name(intent.Task)}</color>"
+            + $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(intent.Task))}>{entry.TaskName}</color>"
             + $"{dim}{note}</color>{where}";
         string right = $"{dim}{Plain(entry.Airframe)}</color>\n{stage}";
         if (entry.Position.HasValue)
         {
-            string target = Plain(TargetName(entry.Target));
+            string target = Plain(UnitTarget.Name(entry.Target));
             bool below = where.Contains("\n");
             if (target.Length > 0)
                 left += $"\n{dim}{Fit(row, "", target, below ? "" : away)}</color>";
@@ -588,10 +627,6 @@ internal sealed class TaskScreen : MonoBehaviour
     // of the capitals beside it.
     private static string Arrow(TMP_Text label) => _arrow ??=
         label.font != null && label.font.HasCharacter('\u2192', true, true) ? "<voffset=0.25em>\u2192</voffset>" : ">";
-
-    private static string TargetName(Unit target) =>
-        target == null || target.definition == null ? ""
-        : target is Aircraft && !string.IsNullOrEmpty(target.definition.bogeyName) ? target.definition.bogeyName : target.definition.unitName;
 
     // `text` cut down until its line, with `beside` on it too, stops short of what is at the other end.
     private static string Fit(Row row, string beside, string text, string end)

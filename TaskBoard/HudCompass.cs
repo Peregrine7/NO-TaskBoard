@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace TaskBoard;
 
 // A small triangle on the HUD's compass, over the bearing of wherever your own line on the map goes, in the colour of
-// that line. Beyond the end of the compass it points the way to turn. For both HUDs, like HudBar, and for UI Plus's tape.
+// that line. Beyond the end of the compass it points the way to turn. For both HUDs, like HudOutline, and for UI Plus's tape.
 [DefaultExecutionOrder(100)]
 internal sealed class HudCompass : MonoBehaviour
 {

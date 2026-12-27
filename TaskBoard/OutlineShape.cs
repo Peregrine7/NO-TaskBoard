@@ -1,0 +1,34 @@
+using System;
+
+namespace TaskBoard;
+
+// The outline around the HUD marker of the aircraft you are with, measured from the middle to its sides.
+internal static class OutlineShape
+{
+    // From the game's own pictures, as shares of their width. An aircraft is an even-sided triangle around the middle
+    // of its picture, and one you have selected a box that fills it. Both are drawn with a thin line.
+    private const float Triangle = 28.9f / 128f, Box = 0.5f, Line = 5f / 128f;
+
+    // All in pixels: where the line begins and ends, `gap` outside a marker `size` wide.
+    internal static (float inner, float outer) Of(float size, bool selected, float gap)
+    {
+        float inner = size * (selected ? Box : Triangle) + gap;
+        return (inner, inner + Math.Max(1f, size * Line));
+    }
+
+    // How much of its height is left of the outline around others on the same mission, and at least how many times the gap.
+    private const float Tip = 0.1f, LeastTip = 2f;
+
+    // Where its line is cut off, above the middle. Its height is three times what its sides are from the middle, or two for a box.
+    internal static float Cut(float outer, bool selected, float gap)
+    {
+        float top = selected ? outer : 2f * outer, height = selected ? 2f * outer : 3f * outer;
+        return top - Math.Max(height * Tip, LeastTip * gap);
+    }
+
+    // How far above the middle of any marker something clear of it begins.
+    internal static float Above(float size, float gap) => size * Box + gap;
+
+    // Two pixels, which only grow where pixels are much smaller.
+    internal static float Gap(float screenHeight) => Math.Max(2f, (float)Math.Round(1.5f * screenHeight / 1080f));
+}

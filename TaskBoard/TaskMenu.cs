@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
@@ -7,23 +8,23 @@ using Object = UnityEngine.Object;
 
 namespace TaskBoard;
 
-// A small list of choices at the cursor, made of the game's own buttons.
+// A small list of choices at the cursor, made of the game's own buttons. `more` gives a choice a triangle at its end,
+// which opens further choices beside it.
 internal static class TaskMenu
 {
-    private const float Width = 130f, RowHeight = 28f;
+    private const float Width = 130f, RowHeight = 28f, MoreWidth = 26f;
 
     internal static GameObject Show(RectTransform sheet, PointerEventData click, Button template,
-        List<(string text, UnityAction choose)> choices)
+        List<(string text, UnityAction choose)> choices, float width = Width, Func<int, List<(string, UnityAction)>> more = null)
     {
         return RectTransformUtility.ScreenPointToLocalPointInRectangle(sheet, click.position, click.pressEventCamera, out Vector2 at)
-            ? Show(sheet, at, Width, template, choices) : null;
+            ? Show(sheet, at, width, template, choices, more) : null;
     }
 
-    internal static GameObject Show(RectTransform sheet, Vector2 at, float width, Button template, List<(string text, UnityAction choose)> choices)
+    internal static GameObject Show(RectTransform sheet, Vector2 at, float width, Button template, List<(string text, UnityAction choose)> choices,
+        Func<int, List<(string, UnityAction)>> more = null)
     {
-        RectTransform menu = Ui.Rect("Choices", sheet);
-        menu.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.05f, 0.04f, 0.95f);
-        menu.sizeDelta = new Vector2(width + 8f, choices.Count * RowHeight + 8f);
+        RectTransform menu = NewMenu("Choices", sheet, width, choices.Count);
         // Open towards the middle, so the menu never runs off the edge.
         menu.pivot = new Vector2(at.x > sheet.rect.center.x ? 1f : 0f, at.y > sheet.rect.center.y ? 1f : 0f);
         // Nor off the top or bottom, should it be longer than half the map.
@@ -31,6 +32,59 @@ internal static class TaskMenu
         at.y = menu.pivot.y > 0f ? Mathf.Max(at.y, Mathf.Min(sheet.rect.yMax, sheet.rect.yMin + height))
             : Mathf.Min(at.y, Mathf.Max(sheet.rect.yMin, sheet.rect.yMax - height));
         menu.localPosition = at;
+        Fill(menu, width, template, choices);
+        if (more == null) return menu.gameObject;
+        GameObject beside = null;
+        int shown = -1;
+        for (int i = 0; i < choices.Count; i++)
+        {
+            List<(string, UnityAction)> further = more(i);
+            if (further == null || further.Count == 0) continue;
+            int row = i;
+            // Over the end of the row, so that the names stay in line.
+            var open = (RectTransform)TaskScreen.Copy(template, menu, "", () =>
+            {
+                if (beside != null) Object.Destroy(beside);
+                beside = null;
+                shown = shown == row ? -1 : row;
+                if (shown == row) beside = Beside(sheet, menu, row, template, further);
+            }, out _).transform;
+            open.anchorMin = open.anchorMax = open.pivot = Vector2.one;
+            open.sizeDelta = new Vector2(MoreWidth, RowHeight - 2f);
+            open.anchoredPosition = new Vector2(-4f, -4f - i * RowHeight);
+            RectTransform mark = Ui.Rect("Triangle", open);
+            mark.sizeDelta = new Vector2(12f, 12f);
+            var image = mark.gameObject.AddComponent<Image>();
+            image.sprite = FlightLines.Triangle;
+            image.raycastTarget = false;
+        }
+        return menu.gameObject;
+    }
+
+    // On the side with room for it, level with its row, and part of the menu so that it goes with it.
+    private static GameObject Beside(RectTransform sheet, RectTransform menu, int row, Button template, List<(string text, UnityAction choose)> choices)
+    {
+        RectTransform beside = NewMenu("More Choices", menu, Width, choices.Count);
+        Rect all = menu.rect;
+        float left = menu.localPosition.x + all.xMin - sheet.rect.xMin, right = sheet.rect.xMax - menu.localPosition.x - all.xMax;
+        bool toRight = right >= beside.sizeDelta.x || right >= left;
+        beside.pivot = new Vector2(toRight ? 0f : 1f, 1f);
+        float top = all.yMax - row * RowHeight, lowest = sheet.rect.yMin - menu.localPosition.y + beside.sizeDelta.y;
+        beside.localPosition = new Vector3(toRight ? all.xMax : all.xMin, Mathf.Max(top, lowest), 0f);
+        Fill(beside, Width, template, choices);
+        return beside.gameObject;
+    }
+
+    private static RectTransform NewMenu(string name, Transform parent, float width, int rows)
+    {
+        RectTransform menu = Ui.Rect(name, parent);
+        menu.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.05f, 0.04f, 0.95f);
+        menu.sizeDelta = new Vector2(width + 8f, rows * RowHeight + 8f);
+        return menu;
+    }
+
+    private static void Fill(RectTransform menu, float width, Button template, List<(string text, UnityAction choose)> choices)
+    {
         for (int i = 0; i < choices.Count; i++)
         {
             var rect = (RectTransform)TaskScreen.Copy(template, menu, choices[i].text, choices[i].choose, out _).transform;
@@ -38,7 +92,6 @@ internal static class TaskMenu
             rect.sizeDelta = new Vector2(width, RowHeight - 2f);
             rect.anchoredPosition = new Vector2(0f, -4f - i * RowHeight);
         }
-        return menu.gameObject;
     }
 }
 
@@ -61,6 +114,12 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     internal static void Open(GameObject panel, PointerEventData click, Button template, FlightEntry entry)
     {
         Close();
+        if (entry != null && Leadership.CanGive(entry))
+        {
+            NuclearOption.Networking.Player next = entry.Player;
+            Show(panel, click, template, new List<(string, UnityAction)> { ("MAKE LEADER", () => Choose(() => Leadership.Give(next))) });
+            return;
+        }
         if (entry == null || entry.Mine || entry.Followed == null || !FlightBoard.CanFollow(entry.Followed)) return;
         if (!FlightBoard.CanSetOwn)
         {

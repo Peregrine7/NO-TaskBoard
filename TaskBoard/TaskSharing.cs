@@ -29,7 +29,7 @@ internal static class TaskSharing
     private static string _announced;
 
     // Requests waiting for their line of team chat, a while apart.
-    private const float AskEvery = 30f, AskWithin = 60f;
+    private const float AskEvery = 30f, AskWithin = 120f;
     private static readonly List<(TaskRequest request, float from)> Asking = new();
     private static float _asked = -AskEvery;
 
@@ -62,7 +62,8 @@ internal static class TaskSharing
         string Line(in Where place) => request.Kind switch
         {
             RequestKind.Help => RequestRules.HelpLine(place),
-            RequestKind.Task => RequestRules.AskLine(task, place, request.Players),
+            RequestKind.Task => (EnemyName(request.Target) is { } unit ? UnitRules.AskLine(task, unit, place, request.Players) : null)
+                ?? Deliveries.AskLine(request.Delivery, place, request.Players) ?? RequestRules.AskLine(task, place, request.Players),
             _ => RequestRules.WithLine(request.Kind == RequestKind.Escort, task, place, request.Players)
         };
     }
@@ -88,7 +89,7 @@ internal static class TaskSharing
         if (own.Leader is null)
         {
             Where where = PlaceNames.Describe(own.Position, own.Task);
-            if (where.Grid.Length > 0) text = FlightRules.Announcement(own.Task, where);
+            if (where.Grid.Length > 0) text = Announcement(own, where);
         }
         // The game shows [@id] as the player's name.
         else if (Mention(own.Leader) is { } leader)
@@ -99,7 +100,7 @@ internal static class TaskSharing
             text = FlightRules.WithAirframe(airframe, plain);
             // Too long for one chat message with the name of the place: the grid reference alone, then.
             if (text.Length > TaskMessage.MaxLength && own.Leader is null)
-                text = FlightRules.WithAirframe(airframe, FlightRules.Announcement(own.Task, PlaceNames.Describe(own.Position, own.Task).Grid));
+                text = FlightRules.WithAirframe(airframe, Announcement(own, new Where(PlaceNames.Describe(own.Position, own.Task).Grid)));
         }
         if (text == null || text == _announced && now - _announcedAt < RepeatAfter)
         {
@@ -112,6 +113,13 @@ internal static class TaskSharing
         _announcedAt = now;
         ChatManager.SendChatMessage(text, false);
     }
+
+    private static string Announcement(SetTask own, in Where where) =>
+        (EnemyName(own.Target) is { } unit ? UnitRules.Announcement(own.Task, unit, where) : null) ?? Deliveries.Announcement(own.Delivery, where) ?? FlightRules.Announcement(own.Task, where);
+
+    // Without anything the game would take for a mention or formatting.
+    private static string EnemyName(UnitTarget target) =>
+        target is { Gone: false } && target.Sort != UnitSort.OwnShip && FlightRules.PlaceName(UnitTarget.Name(target.Unit)) is { Length: > 0 } name ? name : null;
 
     private static string Mention(UnityEngine.Object leader) => leader switch
     {
@@ -182,7 +190,11 @@ internal static class TaskSharing
         // Down again after the mission. What the mission was no longer matters.
         if (own == null || phase == FlightPhase.Ground && own.Station.Flown) return TaskMessage.Clear;
         // By reference: once the leader has left there is no place to name instead.
-        if (own.Leader is null) return TaskMessage.Set(own.Task, own.Position.x, own.Position.z, phase);
+        if (own.Leader is null)
+        {
+            GlobalPosition at = own.Target?.Said ?? own.Position;
+            return TaskMessage.Set(own.Task, at.x, at.z, phase);
+        }
         ulong id = own.Leader switch
         {
             Player player when player != null => player.SteamID,
@@ -192,7 +204,7 @@ internal static class TaskSharing
         return id != 0 ? TaskMessage.Follow(own.Escort, id, phase) : TaskMessage.Clear;
     }
 
-    private static Player Find(ulong id) =>
+    internal static Player Find(ulong id) =>
         UnitRegistry.playerLookupSteamId.TryGetValue(new CSteamID(id), out Player player) && player != null ? player : null;
 
     // Another player on your side whom you have not blocked or muted.

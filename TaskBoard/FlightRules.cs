@@ -15,6 +15,7 @@ internal struct FlightFacts
     public bool CargoLoaded;
     public FlightTask Drones;       // what the drones aboard are for, or none
     public bool RadarFitted;        // brought a surveillance radar
+    public bool RadarOn;            // and has it switched on
     public bool Lasing;             // has an anti-missile laser, and a missile it is on or has selected
     public bool Armed;              // carries any weapon, spent or not
     public bool AnyAmmo;            // any weapon left, guns included
@@ -191,9 +192,10 @@ internal static class FlightRules
         // The game's AI always delivers its cargo first; a player may do either.
         if (f.CargoLoaded && (!f.Human || f.Target == TargetKind.None))
             return new FlightIntent(FlightTask.Transport, FlightPhase.EnRoute);
-        // The radar keeps working whatever it shoots at on the way.
+        // The radar keeps working whatever it shoots at on the way. Its circuits point at the base for minutes at a time,
+        // so that only means going home once the radar is off.
         if (LikelyTask(f) == FlightTask.Awacs)
-            return f.HeadingHome ? new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb)
+            return f.HeadingHome && !f.RadarOn ? new FlightIntent(FlightTask.Rtb, FlightPhase.Rtb)
                 : new FlightIntent(FlightTask.Awacs, FlightPhase.EnRoute, true);
         bool committed = Committed(f);
         // The main weapons are gone. A fight on the way home with what is left is still on the way home.
@@ -484,6 +486,7 @@ internal static class FlightRules
 // One moment of a task somebody set.
 internal struct StationFacts
 {
+    public bool Working;        // its surveillance radar is on, so it has not left, wherever it is
     public float Distance;          // from the point that was clicked, or the last target there if that is nearer
     public float Radius;            // on station within this: FlightRules.StationRadius
     public bool Attack;             // ends with its targets rather than by leaving an area
@@ -537,8 +540,8 @@ internal sealed class StationTracker
         else if (_reached)
         {
             float leave = f.Radius * (f.Engaged ? 2f : 1.5f);
-            if (near) _returning = false;
-            if (near || f.Distance <= leave) _outsideSince = -1f;
+            if (near || f.Working) _returning = false;
+            if (near || f.Working || f.Distance <= leave) _outsideSince = -1f;
             else if (_outsideSince < 0f) _outsideSince = time;
             else if (time - _outsideSince >= LeaveSeconds) _returning = true;
         }

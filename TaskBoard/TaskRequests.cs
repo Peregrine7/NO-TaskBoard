@@ -16,6 +16,12 @@ internal sealed class TaskRequest
     internal FlightTask Task;
     internal bool MakerOn;      // whoever made it has joined it too
     internal GlobalPosition Position;
+    internal Delivery Delivery;     // what a transport should bring
+    // What came with a teammate's own request of these two, and not in a message apart.
+    internal uint ToldUnit;
+    internal Delivery ToldDelivery;
+    internal string Name => Deliveries.Name(Delivery) ?? FlightRules.Name(Task);
+    internal UnitTarget Target;     // what it is about, if that is a unit rather than a place
     internal float Since;       // when it was made, or somebody was last on it
     // What its maker had selected there, or the pilots down there. With all of it destroyed or picked up there is nothing left to ask for.
     internal readonly HashSet<Unit> Targets = new();
@@ -36,42 +42,60 @@ internal static class TaskRequests
     internal static bool CanLead { get; private set; }
 
     private const float TargetRadius = 5000f;
-    private static TaskRequest _ask, _help;
+    // The oldest first.
+    private static readonly List<TaskRequest> Own = new();
+    private static TaskRequest _help;
     private static int _number;
-    private static readonly Dictionary<Player, TaskRequest> Asks = new(), Helps = new(), Withs = new();
-    private static readonly Dictionary<Player, (ulong Owner, int Number)> On = new();
+    private static readonly Dictionary<Player, TaskRequest> Asks = new(), Helps = new(), Withs = new(), Seconds = new(), Thirds = new();
+    private static readonly Dictionary<Player, (ulong Owner, int Number, int Order)> On = new();
+    // Counts up as teammates join requests, to tell who was first.
+    private static int _order;
+    // Which unit a teammate's request is about. Comes on its own, before or after the request.
+    private static readonly Dictionary<Player, (int Number, uint Unit)> Marks = new();
+    // The same for what it is to bring.
+    private static readonly Dictionary<Player, (int Number, Delivery Delivery)> Loads = new();
     private static readonly List<Player> Left = new();
 
     internal static bool Calling => _help != null;
 
-    internal static bool IsCurrent(TaskRequest request) => request == _ask || request == _help;
+    // No room for another one of yours.
+    internal static bool Full => Own.Count >= RequestRules.Most;
 
-    internal static void Create(FlightTask task, GlobalPosition position)
+    internal static bool IsCurrent(TaskRequest request) => request == _help || Own.Contains(request);
+
+    internal static void Create(FlightTask task, GlobalPosition position, Unit unit = null, Delivery delivery = Delivery.None)
     {
+        if (Full) return;
         GameManager.GetLocalPlayer<Player>(out var me);
         position = DownedPilots.Snap(task, position);
-        _ask = new TaskRequest { From = me, Mine = true, Number = ++_number, Task = task,
+        var ask = new TaskRequest { From = me, Mine = true, Number = ++_number, Task = task, Delivery = delivery,
             Position = position, Since = Time.unscaledTime };
         FactionHQ hq = SceneSingleton<DynamicMap>.i.HQ;
-        if (FlightRules.IsAttack(task) && task != FlightTask.Intercept && hq != null
+        ask.Target = unit != null ? UnitTarget.For(unit, task, hq) : null;
+        if (ask.Target == null && FlightRules.IsAttack(task) && task != FlightTask.Intercept && hq != null
             && me != null && me.Aircraft is { } aircraft && aircraft != null && aircraft.weaponManager != null)
-            foreach (Unit unit in aircraft.weaponManager.GetTargetList())
-                if (unit != null && !unit.disabled && unit is not (Aircraft or Missile) && unit.NetworkHQ != null && unit.NetworkHQ != hq
-                    && hq.TryGetKnownPosition(unit, out GlobalPosition known) && Flat(known - position) <= TargetRadius) _ask.Targets.Add(unit);
-        if (task == FlightTask.Csar) DownedPilots.AddNear(position, _ask.Targets);
-        TaskSharing.Announce(_ask);
+            foreach (Unit target in aircraft.weaponManager.GetTargetList())
+                if (target != null && !target.disabled && target is not (Aircraft or Missile) && target.NetworkHQ != null && target.NetworkHQ != hq
+                    && hq.TryGetKnownPosition(target, out GlobalPosition known) && Flat(known - position) <= TargetRadius) ask.Targets.Add(target);
+        if (task == FlightTask.Csar) DownedPilots.AddNear(position, ask.Targets);
+        Own.Add(ask);
+        TaskSharing.Announce(ask);
         FlightBoard.Hurry();
     }
 
     internal static void CreateWithMe(bool escort)
     {
         if (!CanLead || !GameManager.GetLocalPlayer<Player>(out var me) || me.Aircraft == null) return;
-        _ask = new TaskRequest
+        // Once is enough for each of these. The new one is posted again.
+        Own.RemoveAll(r => r.Kind == (escort ? RequestKind.Escort : RequestKind.Join));
+        if (Full) return;
+        var ask = new TaskRequest
         {
             From = me, Kind = escort ? RequestKind.Escort : RequestKind.Join, Mine = true, Number = ++_number,
             Position = me.Aircraft.GlobalPosition(), Since = Time.unscaledTime
         };
-        TaskSharing.Announce(_ask);
+        Own.Add(ask);
+        TaskSharing.Announce(ask);
         FlightBoard.Hurry();
     }
 
@@ -89,7 +113,7 @@ internal static class TaskRequests
 
     internal static void Remove(TaskRequest request)
     {
-        if (request == _ask) _ask = null;
+        Own.Remove(request);
         if (request == _help) _help = null;
         FlightBoard.Hurry();
     }
@@ -98,42 +122,134 @@ internal static class TaskRequests
     internal static void Join(TaskRequest request)
     {
         if (request.From == null) return;
-        if (request.Kind == RequestKind.Task) FlightBoard.SetOwnTask(request.Task, request.Position, (request.From.SteamID, request.Number));
+        // Whoever took it on first leads it.
+        if (request.Kind == RequestKind.Task && FirstOn((request.From.SteamID, request.Number)) is { } first && FlightBoard.CanFollow(Leadership.Root(first)))
+            FlightBoard.Follow(first, false, (request.From.SteamID, request.Number));
+        else if (request.Kind == RequestKind.Task) FlightBoard.SetOwnTask(request.Task, request.Position, (request.From.SteamID, request.Number),
+            request.Target is { Gone: false } target ? target.Unit : null, request.Delivery);
         else if (FlightBoard.CanFollow(request.From)) FlightBoard.Follow(request.From, request.Kind != RequestKind.Join);
     }
+
+    internal static Player FirstOn((ulong Owner, int Number) request)
+    {
+        Player first = null;
+        int order = int.MaxValue;
+        foreach (var on in On)
+        {
+            if (on.Value.Owner != request.Owner || on.Value.Number != request.Number || on.Value.Order >= order
+                || on.Key == null || on.Key.Aircraft == null || on.Key.Aircraft.disabled) continue;
+            first = on.Key;
+            order = on.Value.Order;
+        }
+        return first;
+    }
+
+    internal static (ulong Owner, int Number)? RequestOf(Player player) => On.TryGetValue(player, out var on) ? (on.Owner, on.Number) : null;
+
+    // Has asked for wingmen of their own.
+    internal static bool WantsCompany(Player player) => All.Exists(r => r.Kind == RequestKind.Join && r.From == player);
+
+    internal static void StopAskingForCompany() => Own.RemoveAll(r => r.Kind == RequestKind.Join);
 
     internal static bool IsOn(TaskRequest request) =>
         request.Kind == RequestKind.Join ? FlightBoard.IsFollowing(request.From) && !FlightBoard.IsEscorting(request.From)
         : request.Kind != RequestKind.Task ? FlightBoard.IsEscorting(request.From) : request.From != null && FlightBoard.OwnRequest == (request.From.SteamID, request.Number);
 
-    internal static string State(RequestTopic topic) => topic switch
+    // One task and one request for company go in the messages every version knows, and what is left in the newer ones.
+    private static TaskRequest In(RequestTopic topic)
     {
-        RequestTopic.Ask when _ask is { Kind: RequestKind.Task } => RequestMessage.Ask(_ask.Number, _ask.Task, _ask.Position.x, _ask.Position.z),
-        RequestTopic.With when _ask != null && _ask.Kind != RequestKind.Task => RequestMessage.With(_ask.Number, _ask.Kind == RequestKind.Escort),
-        RequestTopic.Help when _help != null => RequestMessage.Help(_help.Number),
-        RequestTopic.On when FlightBoard.OwnRequest is { } own => RequestMessage.On(own.Owner, own.Number),
-        _ => RequestMessage.Nothing(topic)
-    };
+        TaskRequest ask = Own.Find(r => r.Kind == RequestKind.Task), with = Own.Find(r => r.Kind != RequestKind.Task);
+        if (topic is RequestTopic.Ask or RequestTopic.Mark or RequestTopic.Load) return ask;
+        if (topic == RequestTopic.With) return with;
+        int skip = topic == RequestTopic.Second ? 0 : 1;
+        return Own.Find(r => r != ask && r != with && skip-- == 0);
+    }
+
+    internal static string State(RequestTopic topic)
+    {
+        if (topic == RequestTopic.Help) return _help != null ? RequestMessage.Help(_help.Number) : RequestMessage.Nothing(topic);
+        if (topic == RequestTopic.On) return FlightBoard.OwnRequest is { } own ? RequestMessage.On(own.Owner, own.Number) : RequestMessage.Nothing(topic);
+        if (topic == RequestTopic.Unit) return FlightBoard.OwnTarget is { } mine ? RequestMessage.Unit(mine.Unit.persistentID.Id) : RequestMessage.Nothing(topic);
+        if (topic is RequestTopic.Heirs or RequestTopic.Lead) return Leadership.State(topic);
+        if (topic == RequestTopic.Bring)
+            return FlightBoard.OwnTask is { Leader: null, Task: FlightTask.Transport, Delivery: not Delivery.None } bring ? RequestMessage.Bring(bring.Delivery) : RequestMessage.Nothing(topic);
+        if (In(topic) is not { } request) return RequestMessage.Nothing(topic);
+        GlobalPosition at = request.Target?.Said ?? request.Position;
+        uint unit = request.Target is { Gone: false } target ? target.Unit.persistentID.Id : 0;
+        bool escort = request.Kind == RequestKind.Escort;
+        return topic switch
+        {
+            RequestTopic.Ask => RequestMessage.Ask(request.Number, request.Task, at.x, at.z),
+            RequestTopic.With => RequestMessage.With(request.Number, escort),
+            RequestTopic.Mark when unit != 0 => RequestMessage.Mark(request.Number, unit),
+            RequestTopic.Load when request.Delivery != Delivery.None => RequestMessage.Load(request.Number, request.Delivery),
+            RequestTopic.Second or RequestTopic.Third => request.Kind == RequestKind.Task
+                ? RequestMessage.More(topic, request.Number, request.Task, at.x, at.z, unit, request.Delivery) : RequestMessage.More(topic, request.Number, escort),
+            _ => RequestMessage.Nothing(topic)
+        };
+    }
 
     internal static void Receive(Player from, in RequestMessage message)
     {
         if (message.Topic == RequestTopic.On)
         {
             if (message.Number == 0) On.Remove(from);
-            else On[from] = (message.Owner, message.Number);
+            else if (!On.TryGetValue(from, out var on) || on.Owner != message.Owner || on.Number != message.Number)
+                On[from] = (message.Owner, message.Number, ++_order);
             return;
         }
-        bool with = message.Topic == RequestTopic.With;
-        RequestKind kind = message.Topic == RequestTopic.Help ? RequestKind.Help
-            : !with ? RequestKind.Task : message.Escort ? RequestKind.Escort : RequestKind.Join;
-        Dictionary<Player, TaskRequest> requests = kind == RequestKind.Help ? Helps : with ? Withs : Asks;
+        if (message.Topic is RequestTopic.Heirs or RequestTopic.Lead)
+        {
+            Leadership.Receive(from, message);
+            return;
+        }
+        if (message.Topic == RequestTopic.Bring)
+        {
+            FlightBoard.SetSharedDelivery(from, message.Delivery);
+            return;
+        }
+        if (message.Topic == RequestTopic.Unit)
+        {
+            FlightBoard.SetSharedUnit(from, message.UnitId);
+            return;
+        }
+        if (message.Topic == RequestTopic.Mark)
+        {
+            if (message.Number == 0) Marks.Remove(from);
+            else Marks[from] = (message.Number, message.UnitId);
+            return;
+        }
+        if (message.Topic == RequestTopic.Load)
+        {
+            if (message.Number == 0) Loads.Remove(from);
+            else Loads[from] = (message.Number, message.Delivery);
+            return;
+        }
+        Dictionary<Player, TaskRequest> requests = message.Topic switch
+        {
+            RequestTopic.Help => Helps,
+            RequestTopic.With => Withs,
+            RequestTopic.Second => Seconds,
+            RequestTopic.Third => Thirds,
+            _ => Asks
+        };
         if (message.Number == 0) requests.Remove(from);
         else
             requests[from] = new TaskRequest
             {
-                From = from, Kind = kind, Number = message.Number, Task = message.Task,
+                From = from, Number = message.Number, Task = message.Task,
+                Kind = message.Topic == RequestTopic.Help ? RequestKind.Help : message.Task != FlightTask.None ? RequestKind.Task
+                    : message.Escort ? RequestKind.Escort : RequestKind.Join,
+                ToldUnit = message.UnitId, ToldDelivery = message.Delivery,
                 Position = new GlobalPosition(message.X, 0f, message.Z), Since = Time.unscaledTime
             };
+    }
+
+    // One that has just moved from one message to another can be in both for a moment.
+    private static void AddTheirs(Dictionary<Player, TaskRequest> requests)
+    {
+        foreach (TaskRequest request in requests.Values)
+            if (!All.Exists(r => r.From == request.From && r.Number == request.Number)) All.Add(request);
     }
 
     // After the list of aircraft is made: who is on what, what is over, and in which order it goes.
@@ -142,23 +258,39 @@ internal static class TaskRequests
         Forget(Asks, hq);
         Forget(Helps, hq);
         Forget(Withs, hq);
+        Forget(Seconds, hq);
+        Forget(Thirds, hq);
         Forget(On, hq);
+        Forget(Marks, hq);
+        Forget(Loads, hq);
         CanCall = mine != null && !mine.AtBase;
         if (!CanCall) _help = null;
         CanLead = mine != null && !(mine.AtBase && mine.Landed);
-        if (!CanLead && _ask != null && _ask.Kind != RequestKind.Task) _ask = null;
+        if (!CanLead) Own.RemoveAll(r => r.Kind != RequestKind.Task);
 
         All.Clear();
         if (_help != null) All.Add(_help);
-        if (_ask != null) All.Add(_ask);
-        All.AddRange(Helps.Values);
-        All.AddRange(Withs.Values);
-        All.AddRange(Asks.Values);
+        All.AddRange(Own);
+        AddTheirs(Helps);
+        AddTheirs(Withs);
+        AddTheirs(Asks);
+        AddTheirs(Seconds);
+        AddTheirs(Thirds);
         for (int i = All.Count - 1; i >= 0; i--)
         {
             TaskRequest request = All[i];
             request.Joined.Clear();
             request.MakerOn = false;
+            if (!request.Mine && request.Task == FlightTask.Transport)
+                request.Delivery = request.From != null && Loads.TryGetValue(request.From, out var load) && load.Number == request.Number ? load.Delivery : request.ToldDelivery;
+            if (!request.Mine)
+                request.Target = FlightBoard.Resolve(request.Target,
+                    request.From != null && Marks.TryGetValue(request.From, out var mark) && mark.Number == request.Number ? mark.Unit : request.ToldUnit, request.Task, hq);
+            if (request.Target != null)
+            {
+                request.Target.Update(hq, request.Mine);
+                request.Position = request.Target.Position;
+            }
             request.Maker = FlightBoard.Entries.Find(e => e.Player != null && e.Player == request.From);
             if (request.Kind != RequestKind.Task)
             {
@@ -184,7 +316,8 @@ internal static class TaskRequests
                     request.MakerOn |= entry == request.Maker;
                     on = true;
                 }
-            if (!on) All.Find(r => Matches(entry, r))?.Joined.Add(entry);
+            // The very task that was asked for comes before one that is as good.
+            if (!on) (All.Find(r => r.Task == entry.Intent.Task && Matches(entry, r)) ?? All.Find(r => Matches(entry, r)))?.Joined.Add(entry);
         }
         for (int i = All.Count - 1; i >= 0; i--)
         {
@@ -193,9 +326,10 @@ internal static class TaskRequests
             // Only its maker decides when it is over, so that everybody sees the same.
             float now = Time.unscaledTime;
             if (!request.Help && request.Players > 0) request.Since = now;
-            if (!RequestRules.Expired(request.Help, request.Players > 0, now - request.Since) && !AllDestroyed(request.Targets)) continue;
+            if (!RequestRules.Expired(request.Help, request.Players > 0, now - request.Since) && !AllDestroyed(request.Targets)
+                && !(request.Target is { Gone: true } && FlightRules.IsAttack(request.Task))) continue;
             if (request.Help) _help = null;
-            else _ask = null;
+            else Own.Remove(request);
             All.RemoveAt(i);
         }
         // Always the same way round among equals, so that the list holds still.
@@ -217,7 +351,9 @@ internal static class TaskRequests
     private static bool Matches(FlightEntry entry, TaskRequest request)
     {
         FlightTask task = entry.Intent.Task;
-        if (request.Kind != RequestKind.Task || task != request.Task || !TaskList.IsShown(entry) || !entry.Position.HasValue
+        if (request.Kind != RequestKind.Task || !RequestRules.SameJob(task, request.Task)
+            // Flying CAP nearby is not going after the one thing that was pointed out.
+            || task != request.Task && request.Target != null || !TaskList.IsShown(entry) || !entry.Position.HasValue
             || entry.Area || entry.Guessed && !FlightRules.IsAttack(task)) return false;
         return RequestRules.Similar(task, PlaceNames.Describe(entry.Position.Value, task).Name,
             request.Task, PlaceNames.Describe(request.Position, request.Task).Name, Flat(entry.Position.Value - request.Position));
@@ -241,7 +377,7 @@ internal static class TaskRequests
         return targets.Count > 0;
     }
 
-    private static void Forget<T>(Dictionary<Player, T> from, FactionHQ hq)
+    internal static void Forget<T>(Dictionary<Player, T> from, FactionHQ hq)
     {
         Left.Clear();
         foreach (Player player in from.Keys)
@@ -253,12 +389,18 @@ internal static class TaskRequests
 
     internal static void Reset()
     {
-        _ask = _help = null;
+        _help = null;
+        Own.Clear();
         CanCall = CanLead = false;
         All.Clear();
         Asks.Clear();
         Helps.Clear();
         Withs.Clear();
+        Seconds.Clear();
+        Thirds.Clear();
         On.Clear();
+        Leadership.Reset();
+        Marks.Clear();
+        Loads.Clear();
     }
 }

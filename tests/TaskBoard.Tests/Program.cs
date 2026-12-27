@@ -118,6 +118,15 @@ foreach (var (set, lasing, parked, shown) in new[] { (FlightTask.Awacs, true, fa
         Expect(got.Task == shown && got.Phase == (shown == set ? phase : FlightPhase.Active), true, $"Set to {set}, lasing {lasing}, parked {parked}, {phase}");
     }
 Task(radarPlane with { HeadingHome = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "AWACS flying home");
+Task(radarPlane with { HeadingHome = true, RadarOn = true }, FlightTask.Awacs, FlightPhase.EnRoute, true, "Pointed at its base with the radar on");
+Task(radarPlane with { Landing = true, RadarOn = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "Landing, radar or not");
+foreach (bool working in new[] { true, false })
+{
+    var orbit = new StationTracker();
+    orbit.Update(new StationFacts { Distance = 0f, Radius = 10000f, Working = working }, 0f);
+    orbit.Update(new StationFacts { Distance = 50000f, Radius = 10000f, Working = working, Homeward = true }, 1f);
+    Expect(orbit.Update(new StationFacts { Distance = 50000f, Radius = 10000f, Working = working, Homeward = true }, 60f) == (working ? FlightPhase.Active : FlightPhase.Rtb), true, $"Set to AWACS and off station, radar on {working}");
+}
 Task(radarPlane with { Human = false, HasObjective = true, ObjectiveDistance = 1000f }, FlightTask.Awacs, FlightPhase.EnRoute, true, "The AI's AWACS");
 
 // The compass: 45 degrees to each side, the shorter way round.
@@ -475,13 +484,16 @@ asks.Sent(RequestMessage.Nothing(RequestTopic.Ask));
 Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 2f), false, "Also once");
 
 Expect(RequestRules.Expired(true, false, 179f) || !RequestRules.Expired(true, true, 180f), false, "Help lasts three minutes, joined or not");
-Expect(RequestRules.Expired(false, false, 899f) || !RequestRules.Expired(false, false, 900f) || RequestRules.Expired(false, true, 9000f), false, "A request lasts until 15 minutes with nobody on it");
+Expect(RequestRules.Expired(false, false, 299f) || !RequestRules.Expired(false, false, 300f) || RequestRules.Expired(false, true, 9000f), false, "A request lasts until 5 minutes with nobody on it");
 Expect(RequestRules.Rank(true, false) < RequestRules.Rank(false, false) && RequestRules.Rank(false, false) < RequestRules.Rank(true, true)
     && RequestRules.Rank(true, true) < RequestRules.Rank(false, true), true, "Unassigned first, help before the rest");
 Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Cap, null, 10000f), true, "The same task close by");
 Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Cap, null, 10001f), false, "Further off");
 Expect(RequestRules.Similar(FlightTask.Cap, "Maris", FlightTask.Cap, "Maris", 18000f), true, "Either side of an airbase");
 Expect(RequestRules.Similar(FlightTask.Cap, "Maris", FlightTask.Strike, "Maris", 0f), false, "Another task");
+Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Intercept, null, 10000f) && RequestRules.Similar(FlightTask.Intercept, null, FlightTask.Cap, null, 10000f), true, "CAP and an intercept in the same area");
+Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Intercept, null, 10001f), false, "An intercept elsewhere");
+Expect(RequestRules.SameJob(FlightTask.Cap, FlightTask.DroneCap) || RequestRules.SameJob(FlightTask.Strike, FlightTask.Intercept), false, "Only those two");
 Same(RequestRules.HelpLine(new Where("Fd42", "Maris Airport", "north")), "I need help north of Maris Airport Fd42!");
 Same(RequestRules.HelpLine(new Where("Fd42", "Maris Airport")), "I need help near Maris Airport Fd42!");
 Same(RequestRules.HelpLine(new Where("Fd42")), "I need help near Fd42!");
@@ -499,6 +511,18 @@ Same(RequestRules.WithLine(false, FlightTask.None, new Where("Fd42"), 0), "Looki
 Same(RequestRules.AskLine(FlightTask.Strike, new Where("Fd42"), 1), "Requesting a strike near Fd42 (1 already on it)");
 foreach (FlightTask task in FlightRules.Settable)
     Expect(RequestRules.AskLine(task, new Where("Fd42")).Contains("support"), false, $"{task} has a line of its own");
+
+// The outline is two pixels outside the marker at any size, with a line as thick as the marker's own.
+foreach (float size in new[] { 13.5f, 30f, 60f, 128f })
+{
+    (float inner, float outer) = OutlineShape.Of(size, false, 2f);
+    Near(inner, size * 28.9f / 128f + 2f, $"Triangle {size}, two pixels out");
+    Near(outer - inner, Math.Max(1f, size * 5f / 128f), $"Triangle {size}, as thick as the marker's");
+    Near(OutlineShape.Of(size, true, 2f).inner, size / 2f + 2f, $"Box {size}, two pixels out");
+}
+Near(OutlineShape.Gap(1080f), 2f, "Two pixels at 1080p");
+Near(OutlineShape.Gap(1440f), 2f, "And at 1440p");
+Near(OutlineShape.Gap(2160f), 3f, "Three at 4K");
 
 var link = new ShareLink();
 Expect(link.Due(TaskMessage.Clear, 0f), false, "Nothing to share at first");
@@ -547,6 +571,118 @@ for (float now = 0f; now < 20f; now++)
     foreach (var (from, to) in new[] { (one, two), (two, one) })
         if (from.Due(TaskMessage.Clear, now, true)) { from.Sent(TaskMessage.Clear); to.Heard(); said2++; }
 Expect(said2 is >= 2 and <= 4, true, $"Two hellos end: {said2}");
+
+// Tasks about a unit.
+foreach (UnitSort sort in Enum.GetValues<UnitSort>())
+{
+    Expect(UnitRules.Tasks(sort).Length > 0, sort != UnitSort.None, $"Something to do about {sort}");
+    foreach (FlightTask task in UnitRules.Tasks(sort))
+    {
+        Expect(UnitRules.Fits(task, sort), true, $"{task} fits {sort}");
+        Expect(FlightRules.Settable.Contains(task), true, $"{task} can be set");
+        if (sort is UnitSort.OwnShip or UnitSort.Pilot) continue;
+        string line = UnitRules.Announcement(task, "Piledriver", new Where("Fd42"));
+        Expect(line != null && line.EndsWith(" enemy Piledriver near Fd42") && line.Length <= TaskMessage.MaxLength, true, $"Chat for {task}: {line}");
+        string asked = UnitRules.AskLine(task, "Piledriver", new Where("Fd42"), 2);
+        Expect(asked != null && asked.StartsWith("Requesting ") && asked.EndsWith(" enemy Piledriver near Fd42 (2 already on it)"), true, $"Request for {task}: {asked}");
+    }
+}
+Expect(UnitRules.Fits(FlightTask.Intercept, UnitSort.Nuke), true, "A nuclear missile can be intercepted");
+Expect(UnitRules.Fits(FlightTask.Strike, UnitSort.Nuke), false, "But not struck");
+Expect(UnitRules.Fits(FlightTask.Intercept, UnitSort.Ship), false, "No intercept of a ship");
+Expect(UnitRules.Announcement(FlightTask.Cap, "Piledriver", new Where("Fd42")) == null, true, "CAP is around a place");
+Expect(UnitRules.Score(UnitSort.Nuke, UnitSort.Nuke, true, 20000f) < UnitRules.Score(UnitSort.Nuke, UnitSort.Nuke, false, 100f), true, "The same type first");
+Expect(UnitRules.Score(UnitSort.Nuke, UnitSort.Nuke, true, 100f) < UnitRules.Score(UnitSort.Nuke, UnitSort.Nuke, true, 200f), true, "Then the closest");
+Expect(UnitRules.Score(UnitSort.Nuke, UnitSort.Nuke, false, 100f).HasValue, true, "Any other nuclear missile will do");
+Expect(UnitRules.Score(UnitSort.Missile, UnitSort.Missile, false, 100f).HasValue, false, "Not any other missile");
+Expect(UnitRules.Score(UnitSort.Nuke, UnitSort.Missile, false, 100f).HasValue, false, "Not from a nuclear missile to another kind");
+Expect(UnitRules.Score(UnitSort.Nuke, UnitSort.Nuke, true, 30001f).HasValue, false, "Not too far off");
+Expect(RequestMessage.TryParse(RequestMessage.Unit(uint.MaxValue), out RequestMessage unitOf) && unitOf.Topic == RequestTopic.Unit && unitOf.UnitId == uint.MaxValue, true, "The unit of a task");
+Expect(RequestMessage.TryParse(RequestMessage.Mark(3, 4182), out RequestMessage mark) && mark.Topic == RequestTopic.Mark && mark.Number == 3 && mark.UnitId == 4182, true, "The unit of a request");
+Expect(TaskMessage.TryParse(RequestMessage.Unit(4182), out _), false, "Which is not a task");
+foreach (string wrong in new[] { "TB1 UNIT 0", "TB1 UNIT -1", "TB1 UNIT 4294967296", "TB1 UNIT", "TB1 MARK 3", "TB1 MARK 0 5", "TB1 MARK 3 0", "TB1 UNIT 5 5" })
+    Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+// What a transport is asked to bring.
+foreach (Delivery delivery in Deliveries.All)
+{
+    Expect(Deliveries.For(false).Contains(delivery) != Deliveries.For(true).Contains(delivery), true, $"{delivery} on land or at sea");
+    Expect(Deliveries.Name(delivery) is { Length: > 0 and <= 14 }, true, $"{delivery} has a short name");
+    Expect(RequestMessage.TryParse(RequestMessage.Load(3, delivery), out RequestMessage load) && load.Topic == RequestTopic.Load && load.Number == 3 && load.Delivery == delivery, true, $"Told of {delivery}");
+}
+foreach (Delivery delivery in Deliveries.All)
+    Expect(RequestMessage.TryParse(RequestMessage.Bring(delivery), out RequestMessage bring) && bring.Topic == RequestTopic.Bring && bring.Delivery == delivery, true, $"Own transport is for {delivery}");
+foreach (string wrong in new[] { "TB1 BRING", "TB1 BRING None", "TB1 BRING 1", "TB1 BRING Capture 2" })
+    Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+Expect(FlightRules.WithAirframe("UH-90 Ibis", Deliveries.Announcement(Delivery.NavalResupply, new Where("Fd42"))) == "Ibis flying naval supplies to Fd42", true, "Own delivery in chat");
+Expect(Deliveries.Announcement(Delivery.None, new Where("Fd42")) == null, true, "A plain transport has its own line");
+Expect(string.Join(" ", Deliveries.For(true)) == "NavalResupply", true, "Only ships at sea");
+Expect(Deliveries.Name(Delivery.None) == null && Deliveries.AskLine(Delivery.None, new Where("Fd42"), 0) == null, true, "None is a plain transport");
+Expect(Deliveries.AskLine(Delivery.Capture, new Where("Fd42"), 0) == "Requesting troops to capture the base near Fd42", true, "Capture by grid");
+Expect(Deliveries.AskLine(Delivery.Repair, new Where("Fd42"), 1) == "Requesting a repair vehicle to Fd42 (1 already on it)", true, "Repair by grid");
+foreach (string wrong in new[] { "TB1 LOAD 3", "TB1 LOAD 3 None", "TB1 LOAD 3 1", "TB1 LOAD 0 Capture", "TB1 LOAD 3 capture" })
+    Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+// Requests beyond the first.
+foreach (RequestTopic topic in new[] { RequestTopic.Second, RequestTopic.Third })
+{
+    foreach (FlightTask task in FlightRules.Settable)
+        foreach (uint about in new uint[] { 0, uint.MaxValue })
+        {
+            Delivery bring = task == FlightTask.Transport ? Delivery.NavalResupply : Delivery.None;
+            string text = RequestMessage.More(topic, int.MaxValue, task, -37504f, 26496f, about, bring);
+            Expect(RequestMessage.TryParse(text, out RequestMessage more) && more.Topic == topic && more.Number == int.MaxValue && more.Task == task
+                && more.X == -37500f && more.Z == 26500f && more.UnitId == about && more.Delivery == bring && text.Length <= TaskMessage.MaxLength, true, text);
+            Expect(TaskMessage.TryParse(text, out _), false, "Not taken for a task: " + text);
+        }
+    foreach (bool escorted in new[] { true, false })
+        Expect(RequestMessage.TryParse(RequestMessage.More(topic, 6, escorted), out RequestMessage more) && more.Topic == topic && more.Number == 6
+            && more.Escort == escorted && more.Task == FlightTask.None, true, $"{topic} with me, escort {escorted}");
+}
+foreach (string wrong in new[] { "TB1 SECOND", "TB1 SECOND 0 Join", "TB1 SECOND 1 Cap", "TB1 THIRD 1 Strike 0 0", "TB1 THIRD 1 Strike 0 0 0 -", "TB1 THIRD 1 Strike 0 0 - Capture",
+    "TB1 THIRD 1 Transport 0 0 - None", "TB1 THIRD 1 Rtb 0 0 - -", "TB1 SECOND 1 Strike 0 0 - - -", "TB1 FOURTH 1 Join" })
+    Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+// Looking at the task: right, up and ahead of the pilot.
+foreach (var (right, up, ahead, pan, tilt) in new[] { (0f, 0f, 1f, 0f, 0f), (1f, 0f, 0f, 90f, 0f), (-1f, 0f, 1f, -45f, 0f), (0f, -1f, 1f, 0f, 45f),
+    (0f, 1f, 1f, 0f, -45f), (0f, 1f, 0f, 0f, -65f), (0f, -1f, 0f, 0f, 45f), (0.01f, 0f, -1f, 165f, 0f), (-0.01f, 0f, -1f, -165f, 0f), (0f, 0f, 0f, 0f, 0f) })
+{
+    var look = UnitRules.Look(right, up, ahead);
+    Near(look.pan, pan, $"Pan to {right} {up} {ahead}");
+    Near(look.tilt, tilt, $"Tilt to {right} {up} {ahead}");
+}
+foreach (FlightTask task in FlightRules.Settable)
+    Expect(UnitRules.InAir(task), task is FlightTask.Intercept or FlightTask.Cap or FlightTask.DroneCap or FlightTask.Awacs or FlightTask.MissileDefence, $"{task} in the air or on the ground");
+Expect(UnitRules.InAir(FlightTask.Rtb), false, "Home is on the ground");
+Near(UnitRules.MarkerStrength(0f), 0f, "Gone when looked straight at");
+Near(UnitRules.MarkerStrength(0.05f), 0f, "And close to it");
+Near(UnitRules.MarkerStrength(0.085f), 0.5f, "Fades");
+Near(UnitRules.MarkerStrength(0.5f), 1f, "There otherwise");
+Near(OutlineShape.Cut(100f, false, 2f), 170f, "The top tenth of a triangle");
+Near(OutlineShape.Cut(100f, true, 2f), 80f, "The top tenth of a box");
+Near(OutlineShape.Cut(10f, false, 2f), 16f, "Four pixels at least");
+// Leaders and those after them.
+ulong[] six = { 76561197960265729, 76561197960265730, 76561197960265731, 76561197960265732, 76561197960265733, 76561197960265734 };
+Expect(RequestMessage.TryParse(RequestMessage.Heirs(six), out RequestMessage after) && after.Topic == RequestTopic.Heirs && after.Players.SequenceEqual(six), true, "Six in line");
+Expect(RequestMessage.Heirs(new ulong[0]) == RequestMessage.Nothing(RequestTopic.Heirs), true, "Nobody in line");
+Expect(RequestMessage.TryParse(RequestMessage.Lead(six[0]), out RequestMessage handed) && handed.Topic == RequestTopic.Lead && handed.Owner == six[0], true, "Handed over");
+foreach (string wrong in new[] { "TB1 HEIRS", "TB1 HEIRS 0", "TB1 HEIRS 5 x", "TB1 HEIRS 1 2 3 4 5 6 7", "TB1 LEAD", "TB1 LEAD 0", "TB1 LEAD 1 2", "TB1 LEAD -1" })
+    Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+var joiners = new JoinOrder();
+void InLine(string expected, string name) => Expect(string.Join(" ", joiners.Present()) == expected, true, name);
+joiners.Update(new ulong[] { 5 });
+joiners.Update(new ulong[] { 3, 5 });
+joiners.Update(new ulong[] { 9, 3, 5 });
+InLine("5 3 9", "In the order they joined");
+joiners.Update(new ulong[] { 9, 3 });
+joiners.Update(new ulong[] { 5, 9, 3 });
+InLine("3 9 5", "Coming back is joining last");
+joiners.Seed(new ulong[] { 3, 9, 5 }, 3);
+InLine("", "Nobody follows the new leader yet");
+joiners.Update(new ulong[] { 5 });
+InLine("5", "One of them does");
+joiners.Update(new ulong[] { 5, 9, 7 });
+InLine("9 5 7", "Places are kept under the new leader");
+joiners.Update(new ulong[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+Expect(joiners.Present().Count == JoinOrder.Most, true, "As many as one message holds");
+Near(OutlineShape.Above(100f, 2f), 52f, "The task's icon starts just above a marker");
 
 if (failures > 0)
 {
