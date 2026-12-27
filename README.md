@@ -180,8 +180,8 @@ Teammates with Task Board see a ping as one of the game's **own objective marker
 mission's own markers stay as they are: the HUD points at up to three pings **besides** them, the nearest first.
 Press the button again to close the menu. **CANCEL PING**, **CANCEL TASK** and **CANCEL HELP** in it take back what you have open.
 You have one ping at a time, and can make a new one every five seconds, up to six a minute. To change the keys, or use joystick buttons, bind
-**Task Board Ping Target** and **Task Board Map Menu** in the game's flight controls. The map menu shows no key there, but is on
-the middle mouse button until you bind one.
+**Task Board Ping Target** and **Task Board Map Menu** in the game's flight controls. With nothing bound, the map menu stays on
+the middle mouse button.
 
 With **TEAM CHAT** on, everyone else on your team gets a line of team chat, such as `Enemy at Fd42`, at most one every ten seconds.
 

@@ -41,7 +41,7 @@ internal static class Pings
         if (TargetAction is { } action && GameManager.playerInput != null && GameManager.playerInput.GetButtonDown(action)) Target(aircraft);
     }
 
-    // The game does not take a default for a button it uses itself, so the middle one is it for as long as nothing is bound.
+    // The middle button for as long as nothing is bound.
     private static bool MenuPressed() =>
         MenuAction is { } action && GameManager.playerInput?.controllers.maps.GetFirstElementMapWithAction(action, false) != null
             ? GameManager.playerInput.GetButtonDown(action) : Input.GetMouseButtonDown(2);

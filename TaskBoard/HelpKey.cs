@@ -68,20 +68,39 @@ internal static class KeyActions
         LookAtTask.Action = Add(__instance, "TaskBoardLookAtTask", "Task Board Look At Task") ?? LookAtTask.Action;
         Pings.MenuAction = Add(__instance, "TaskBoardMapMenu", "Task Board Map Menu") ?? Pings.MenuAction;
         Pings.TargetAction = Add(__instance, "TaskBoardPingTarget", "Task Board Ping Target") ?? Pings.TargetAction;
-        if (Pings.TargetAction is { } ping) AddKey(__instance, ping, KeyboardKeyCode.P);
-    }
-
-    // Among the game's own default keys, which it also gives to players who saved theirs before this action was there.
-    private static void AddKey(InputManager_Base manager, int action, KeyboardKeyCode key)
-    {
         try
         {
-            var maps = manager.userData.GetKeyboardMap(0, 0)?.actionElementMaps;
-            if (maps == null || maps.Exists(m => m.actionId == action)) return;
-            if (maps.Exists(m => m.keyboardKeyCode == key)) Plugin.Logger.LogWarning($"{key} is taken by the game, so pinging has no key until you give it one.");
-            else maps.Add(new ActionElementMap(action, ControllerElementType.Button, Pole.Positive, key, ModifierKey.None, ModifierKey.None, ModifierKey.None));
+            if (Pings.TargetAction is { } ping)
+                AddDefault(__instance.userData?.GetKeyboardMap(0, 0), new ActionElementMap(ping, ControllerElementType.Button, KeyP) { keyboardKeyCode = KeyboardKeyCode.P });
+            if (Pings.MenuAction is { } menu) AddDefault(__instance.userData?.GetMouseMap(0, 0), new ActionElementMap(menu, ControllerElementType.Button, MiddleButton));
         }
-        catch (Exception e) { Plugin.Logger.LogError("Default ping key: " + e); }
+        catch (Exception e) { Plugin.Logger.LogError("Default keys: " + e); }
+    }
+
+    // The input library's own numbers. It cannot look them up before it is ready.
+    private const int KeyP = 16, MiddleButton = 5;
+
+    // Among the game's own defaults, which it also gives to players who saved their controls before this action was there.
+    private static void AddDefault(Rewired.Data.Mapping.ControllerMap_Editor map, ActionElementMap key)
+    {
+        if (map?.actionElementMaps is { } keys && !keys.Exists(k => k.actionId == key.actionId)) keys.Add(key);
+    }
+
+    // It leaves out a default whose button is in use, as the middle one is by the game itself. On the map the two get along.
+    [HarmonyPatch(typeof(Rewired.Data.UserDataStore_PlayerPrefs), "AddDefaultMappingsForNewActions")]
+    private static class SavedMousePatch
+    {
+        private static void Postfix(ControllerMap controllerMap, List<int> knownActionIds)
+        {
+            if (controllerMap is not MouseMap { categoryId: 0, layoutId: 0 } || knownActionIds == null || knownActionIds.Count == 0
+                || Pings.MenuAction is not { } menu || knownActionIds.Contains(menu) || controllerMap.ContainsAction(menu)) return;
+            try
+            {
+                controllerMap.CreateElementMap(ElementAssignment.ButtonAssignment(MiddleButton, menu, Pole.Positive));
+                controllerMap.isModified = false;
+            }
+            catch (Exception e) { Plugin.Logger.LogError("Default map menu button: " + e); }
+        }
     }
 
     private static int? Add(InputManager_Base manager, string name, string label)
