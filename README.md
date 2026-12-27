@@ -42,7 +42,7 @@ You, and everyone in your group if you have joined or are leading one, stay at t
 Click an aircraft in the list to centre the map on it. While you are dead or spectating, the camera follows it too. Click a
 friendly aircraft on the map and the list scrolls to it and highlights it.
 
-![The TASK screen, listing each aircraft with its task, stage, destination and time to go](docs/images/task-list.png)
+<img src="docs/images/task-list.png" width="262" alt="The TASK screen, listing each aircraft with its task, stage, destination and time to go">
 
 ### Lines on the map and minimap
 
@@ -65,7 +65,7 @@ A line to a selected enemy or downed pilot ends in a box around it. A line to an
 Guesses are drawn fainter than known destinations. The faintest are only a guess at a likely
 area or, for attackers, the nearest known enemy group on the ground or objective.
 
-![Task lines on the minimap in flight, with an escort line to the helicopter being escorted](docs/images/lines-minimap.webp)
+<img src="docs/images/lines-minimap.webp" width="419" alt="Task lines on the minimap in flight, with an escort line to the helicopter being escorted">
 
 <!-- IMAGE 3: docs/images/lines.gif -->
 
@@ -83,11 +83,9 @@ and **CLEAR** drops it at any time. Players who have not set a task show **NO TA
 Right-click a player or an AI aircraft in the list and choose **JOIN MISSION** to take on their task, or **ESCORT** to follow
 them. Groups are listed together under their leader. Your own row is the dark one.
 
-![Right-clicking a player on the TASK screen to join their mission or escort them](docs/images/join-escort.png)
+<img src="docs/images/join-and-escort.png" width="532" alt="Left: right-clicking a player on the TASK screen to join their mission or escort them. Right: an escort listed under the transport it is following">
 
-![An escort listed under the transport it is following](docs/images/escort-group.png)
-
-![Selecting a transport on the map, then right-clicking it in the list to escort it](docs/images/escort.webp)
+<img src="docs/images/escort.webp" width="419" alt="Selecting a transport on the map, then right-clicking it in the list to escort it">
 
 On your HUD, the aircraft you have joined or are escorting has a small bar under its marker, in the escort colour.
 With the `CompassMarker` [setting](#settings) on, a triangle on the compass shows the way to your task.
@@ -98,12 +96,15 @@ It also works on the heading tape of UI Plus's Tactical style.
 The **TASKS** page lists what your team needs and what players are doing. Its button counts the requests nobody has taken,
 and turns red when somebody calls for help.
 
-![The TASKS page beside the map: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR](docs/images/tasks-page.jpg)
+<img src="docs/images/tasks-page.jpg" width="262" alt="The TASKS page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">
 
 - **HELP!** calls teammates to your aircraft. It follows you, and ends after 3 minutes, when you land at a base or lose the
   aircraft, or when you press it again.
   Whoever you follow can answer too: you then stop following them. That takes this version on both sides. To call without opening the map, bind **Task Board Request Help** in the game's
   flight controls, to a key or a joystick button. It has no key until you give it one.
+
+  <img src="docs/images/help-key.png" width="520" alt="Task Board Request Help in the game's controls, set to Ctrl + Shift + Z">
+
 - **CREATE REQUEST** offers three kinds. You can have one at a time; right-click it to remove it, or to join it yourself
   if it is a task on the map. It goes after 15 minutes with
   nobody on it.
@@ -112,9 +113,9 @@ and turns red when somebody calls for help.
   - **CLICK MAP:** click the map and choose what you want done there. It also ends once the enemies you had selected there are
     destroyed, or for CSAR once the pilots there are picked up.
 
-  ![The CREATE REQUEST menu: JOIN ME, REQUEST ESCORT, CLICK MAP and CANCEL](docs/images/create-request.png)
+  <img src="docs/images/create-request.png" width="122" alt="The CREATE REQUEST menu: JOIN ME, REQUEST ESCORT, CLICK MAP and CANCEL">
 
-  ![After CLICK MAP: the list of tasks to ask for, each in the colour of its line, over the map](docs/images/click-map.jpg)
+  <img src="docs/images/click-map.jpg" width="222" alt="After CLICK MAP: the list of tasks to ask for, each in the colour of its line, over the map">
 
 - **Requests** nobody has taken come first, then those with players on them, who are listed underneath.
   Players already flying the same task near there are moved under the request and shown as nearby until somebody joins it. The line in team chat
