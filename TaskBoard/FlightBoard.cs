@@ -54,6 +54,8 @@ internal sealed class SetTask
     // What it is about, if that is a unit rather than a place. The place is then wherever that is.
     internal UnitTarget Target;
     internal Delivery Delivery;
+    // A strike at a place that has turned out to be on ships. Everybody works this out for themselves.
+    internal bool OnShips;
 
     internal SetTask(FlightTask task, GlobalPosition position)
     {
@@ -695,7 +697,9 @@ internal static class FlightBoard
             finished = true;
             HelpKey.Say($"{FlightRules.Name(set.Task)} complete");
         }
-        return new FlightIntent(set.Task, set.Declared ?? phase);
+        bool strike = set is { Task: FlightTask.Strike, Leader: null, Target: null };
+        set.OnShips = strike && FlightRules.IsOnShips(facts.Target, set.OnShips);
+        return new FlightIntent(set.OnShips ? FlightTask.AntiShip : set.Task, set.Declared ?? phase);
     }
 
     // Whether a live enemy belonging to this task is selected; every one that is gets remembered.

@@ -153,13 +153,20 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
         Load? load = request ? null : FlightBoard.OwnLoad();
         foreach (FlightTask task in place ? FlightRules.Settable : UnitRules.Tasks(sort))
         {
-            if (load.HasValue && !load.Value.Suits(task)) continue;
-            // A unit to bring something to is a ship.
-            choices.Add(new Choice(Coloured(task), () => Choose(task), task != FlightTask.Transport ? null
-                : Loads(request, !place || TaskAim.IsWater(position), delivery => Choose(FlightTask.Transport, delivery))));
+            // At a place this is beside STRIKE. On a ship every strike is one, so there it goes by that name.
+            if (!Can(task) || place && task == FlightTask.AntiShip) continue;
+            choices.Add(new Choice(Coloured(task == FlightTask.AntiShip ? FlightTask.Strike : task), () => Choose(task), task switch
+            {
+                // A unit to bring something to is a ship.
+                FlightTask.Transport => Loads(request, !place || TaskAim.IsWater(position), delivery => Choose(FlightTask.Transport, delivery)),
+                FlightTask.Strike when place && Can(FlightTask.AntiShip) => new List<Choice> { new(Coloured(FlightTask.AntiShip), () => Choose(FlightTask.AntiShip)) },
+                _ => null
+            }));
         }
         if (choices.Count == 0) choices.Add(new Choice("<alpha=#66>NOT WITH THIS LOAD"));
         return choices;
+
+        bool Can(FlightTask task) => !load.HasValue || load.Value.Suits(task);
 
         void Choose(FlightTask task, Delivery delivery = Delivery.None)
         {

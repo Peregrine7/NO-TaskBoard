@@ -262,6 +262,10 @@ internal static class FlightRules
         _ => FlightTask.None
     };
 
+    // A strike at a place is on ships once one is selected, and until something on the ground is.
+    internal static bool IsOnShips(TargetKind target, bool before) =>
+        target == TargetKind.Ship || before && target is TargetKind.None or TargetKind.Air;
+
     internal static FlightTask LikelyTask(in FlightFacts f)
     {
         if (f.Lasing) return FlightTask.MissileDefence;

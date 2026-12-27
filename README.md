@@ -92,8 +92,11 @@ of weapons, head home or leave the area. Landing at a base or losing your aircra
 and **CLEAR** drops it at any time. Until you set one, Task Board works out what you are doing and
 marks it **(auto)**. To show **NO TASK** for players who have not set one, turn `GuessTasks` off in the [settings](#settings).
 
+**ANTI-SHIP** is behind the arrow beside **STRIKE**. A plain STRIKE becomes ANTI-SHIP by itself once you select a ship, and
+goes back once you select something on the ground.
+
 **Click a unit** instead of an empty spot and the task goes with it. The menu names the unit and offers only what makes
-sense for it, such as INTERCEPT for a missile or ANTI-SHIP for a ship. A downed pilot offers CSAR, and a friendly aircraft
+sense for it, such as INTERCEPT for a missile. STRIKE on a ship is always ANTI-SHIP. A downed pilot offers CSAR, and a friendly aircraft
 JOIN MISSION and ESCORT. **THIS PLACE** gives the usual menu for the spot under it.
 Select a similar enemy nearby instead, and the task moves to that one. When the unit is destroyed, the task moves on to a
 similar one nearby: another nuclear missile within 30 km, say, a ship within 20 km, or for SEAD another air defence within 3 km
@@ -174,7 +177,7 @@ and turns red when somebody calls for help.
 - **Tasks from the server** are listed with the requests, on servers that have them. Any number of players can join one.
 - **Player tasks** come after: what players have set for themselves, then, fainter, what Task Board works out they are doing.
   The same task near the same place is listed once, with everybody on it underneath. CAP and intercepts in the same area
-  are listed together, and so are SEAD and strikes.
+  are listed together, and so are SEAD and strikes, on ships as well.
 
 Click a task to see where it is. Right-click it and choose **JOIN TASK** to make it yours, or **JOIN MISSION**, **ESCORT** or **ASSIST** for
 somebody who asks for wingmen, an escort or help. JOIN TASK is dim when your aircraft and its load are not fit for it, but still works.

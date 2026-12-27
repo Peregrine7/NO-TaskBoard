@@ -520,6 +520,9 @@ Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Intercept, null, 10
 Expect(RequestRules.SameJob(FlightTask.Cap, FlightTask.DroneCap) || RequestRules.SameJob(FlightTask.Strike, FlightTask.Intercept)
     || RequestRules.SameJob(FlightTask.Sead, FlightTask.DroneStrike) || RequestRules.SameJob(FlightTask.Sead, FlightTask.Cap), false, "Only those pairs");
 Expect(RequestRules.Similar(FlightTask.Strike, null, FlightTask.Sead, null, 10000f) && RequestRules.Similar(FlightTask.Sead, null, FlightTask.Strike, null, 10000f), true, "A strike and SEAD in the same area");
+Expect(RequestRules.SameJob(FlightTask.Strike, FlightTask.AntiShip) && RequestRules.SameJob(FlightTask.AntiShip, FlightTask.Strike), true, "A strike that turns out to be on a ship is still one");
+Expect(FlightRules.IsOnShips(TargetKind.Ship, false) && FlightRules.IsOnShips(TargetKind.None, true) && FlightRules.IsOnShips(TargetKind.Air, true), true, "On ships from the first one selected");
+Expect(FlightRules.IsOnShips(TargetKind.None, false) || FlightRules.IsOnShips(TargetKind.Air, false) || FlightRules.IsOnShips(TargetKind.Surface, true) || FlightRules.IsOnShips(TargetKind.Radar, true), false, "An ordinary strike");
 Expect(RequestRules.Similar(FlightTask.Strike, null, FlightTask.Sead, null, 10001f), false, "A strike elsewhere");
 foreach (FlightTask task in FlightRules.Settable)
     Expect(RequestRules.CountsAsJoined(task), task is FlightTask.Cap or FlightTask.Intercept or FlightTask.Transport, $"{task} near a request");
