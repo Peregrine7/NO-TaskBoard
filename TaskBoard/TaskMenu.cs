@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace TaskBoard;
 
 // A small list of choices at the cursor, made of the game's own buttons. `more` gives a choice a triangle at its end,
-// which opens further choices beside it. `second` is another list, always there to its right.
+// which opens further choices beside it. `second` is another list, always there to its left, out of the way of those.
 internal static class TaskMenu
 {
     private const float Width = 130f, RowHeight = 28f, MoreWidth = 26f;
@@ -34,8 +34,9 @@ internal static class TaskMenu
         at.y = menu.pivot.y > 0f ? Mathf.Max(at.y, Mathf.Min(sheet.rect.yMax, sheet.rect.yMin + height))
             : Mathf.Min(at.y, Mathf.Max(sheet.rect.yMin, sheet.rect.yMax - height));
         menu.localPosition = at;
-        Fill(menu, 4f, width, template, choices);
-        if (second != null) Fill(menu, width + 12f, Width, template, second);
+        float left = second != null ? Width + 12f : 4f;
+        Fill(menu, left, width, template, choices);
+        if (second != null) Fill(menu, 4f, Width, template, second);
         if (more == null) return menu.gameObject;
         GameObject beside = null;
         int shown = -1;
@@ -50,12 +51,11 @@ internal static class TaskMenu
                 if (beside != null) Object.Destroy(beside);
                 beside = null;
                 shown = shown == row ? -1 : row;
-                if (shown == row) beside = Beside(sheet, menu, width, row, template, further);
+                if (shown == row) beside = Beside(sheet, menu, row, template, further);
             }, out _).transform;
-            open.anchorMin = open.anchorMax = new Vector2(0f, 1f);
-            open.pivot = Vector2.one;
+            open.anchorMin = open.anchorMax = open.pivot = Vector2.one;
             open.sizeDelta = new Vector2(MoreWidth, RowHeight - 2f);
-            open.anchoredPosition = new Vector2(width + 4f, -4f - i * RowHeight);
+            open.anchoredPosition = new Vector2(-4f, -4f - i * RowHeight);
             RectTransform mark = Ui.Rect("Triangle", open);
             mark.sizeDelta = new Vector2(12f, 12f);
             var image = mark.gameObject.AddComponent<Image>();
@@ -65,12 +65,11 @@ internal static class TaskMenu
         return menu.gameObject;
     }
 
-    // On the side with room for it, level with its row, and part of the menu so that it goes with it. Over the second list, if there is one.
-    private static GameObject Beside(RectTransform sheet, RectTransform menu, float width, int row, Button template, List<(string text, UnityAction choose)> choices)
+    // On the side with room for it, level with its row, and part of the menu so that it goes with it.
+    private static GameObject Beside(RectTransform sheet, RectTransform menu, int row, Button template, List<(string text, UnityAction choose)> choices)
     {
         RectTransform beside = NewMenu("More Choices", menu, Width, choices.Count);
         Rect all = menu.rect;
-        all.width = width + 8f;
         float left = menu.localPosition.x + all.xMin - sheet.rect.xMin, right = sheet.rect.xMax - menu.localPosition.x - all.xMax;
         bool toRight = right >= beside.sizeDelta.x || right >= left;
         beside.pivot = new Vector2(toRight ? 0f : 1f, 1f);
