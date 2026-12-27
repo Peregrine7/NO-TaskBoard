@@ -157,11 +157,15 @@ internal static class TaskRequests
         {
             // Told again after a break in the connection.
             if (requests.TryGetValue(from, out TaskRequest known) && known.Kind == kind && known.Number == message.Number) return;
-            requests[from] = new TaskRequest
+            var request = requests[from] = new TaskRequest
             {
                 From = from, Kind = kind, Number = message.Number, Task = message.Task,
                 Position = new GlobalPosition(message.X, 0f, message.Z), Since = Time.unscaledTime
             };
+            if (kind != RequestKind.Task && from.Aircraft != null) request.Position = from.Aircraft.GlobalPosition();
+            Where where = PlaceNames.Describe(request.Position, request.Task);
+            TaskSharing.Notice(from, kind == RequestKind.Help ? RequestRules.HelpLine(where)
+                : kind == RequestKind.Task ? RequestRules.AskLine(request.Task, where) : RequestRules.WithLine(kind == RequestKind.Escort, FlightTask.None, where, 0));
         }
     }
 

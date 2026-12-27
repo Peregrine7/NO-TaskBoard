@@ -22,7 +22,7 @@ server is told nothing of what they do. Every player with Task Board sends a `TB
 | `TB1 HELP <n>` | They call for help, wherever their aircraft is |
 | `TB1 WITH <n> <Join or Escort>` | They ask others to join or escort them |
 | `TB1 ASK <n> <Task> <x> <z>` | They ask for this task to be done at this place |
-| `TB1 HELP -`, `TB1 WITH -`, `TB1 ASK -` | That is over |
+| `TB1 PING -`, `TB1 HELP -`, `TB1 WITH -`, `TB1 ASK -` | That is over |
 
 Tasks: `Strike` `Sead` `AntiShip` `DroneStrike` `Intercept` `Cap` `DroneCap` `Awacs` `MissileDefence` `Recon` `Transport` `Csar`. `<n>` tells one request from the next by the same player. The last word of a task
 line may also be a stage. Later versions may add words, so ignore what you do not know.

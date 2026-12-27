@@ -39,6 +39,12 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
 
     internal static void OpenAtCursor()
     {
+        // Pressed again, it closes the menu.
+        if (_open != null && _open._menu != null)
+        {
+            Finish();
+            return;
+        }
         DynamicMap map = SceneSingleton<DynamicMap>.i;
         if (TaskScreen.Instance == null || map == null || map.HQ == null || !DynamicMap.mapMaximized || !map.IsCursorInMapRectangle()) return;
         // Until you have an aircraft the game itself uses the middle button, to move the camera there.
@@ -92,7 +98,8 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
             if (load.HasValue && !load.Value.Suits(task)) continue;
             choices.Add(($"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(task))}>{FlightRules.Name(task)}</color>", () => Choose(task)));
         }
-        choices.Add(("CANCEL", Finish));
+        if (_atCursor) AddOver(choices);
+        else choices.Add(("CANCEL", Finish));
         if (_request || !Pings.Possible)
         {
             _menu = TaskMenu.Show((RectTransform)transform, cursor, camera, _template, choices);
@@ -111,6 +118,21 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
         {
             if (_request) TaskRequests.Create(task, position);
             else FlightBoard.SetOwnTask(task, position);
+            Finish();
+        }
+    }
+
+    // Opened at the cursor the menu has not been asked for a task, so it says what there is to cancel.
+    private static void AddOver(List<(string, UnityAction)> choices)
+    {
+        if (Pings.HasOwn) choices.Add(("CANCEL PING", () => Then(Pings.Cancel)));
+        if (FlightBoard.HasOwnTask) choices.Add(("CANCEL TASK", () => Then(FlightBoard.ClearOwnTask)));
+        if (TaskRequests.Calling) choices.Add(("CANCEL HELP", () => Then(TaskRequests.ToggleHelp)));
+        choices.Add(("CLOSE", Finish));
+
+        static void Then(UnityAction cancel)
+        {
+            cancel();
             Finish();
         }
     }

@@ -147,6 +147,9 @@ internal static class FlightBoard
         _next = 0f;
     }
 
+    internal static bool IsShared(Player player, SetTask task) => Shared.TryGetValue(player, out SetTask known) && known.Leader == task.Leader
+        && known.Escort == task.Escort && (task.Leader is not null || known.Task == task.Task && Flat(known.Position - task.Position).magnitude < 15f);
+
     internal static void SetShared(Player player, SetTask task)
     {
         if (task == null) Shared.Remove(player);

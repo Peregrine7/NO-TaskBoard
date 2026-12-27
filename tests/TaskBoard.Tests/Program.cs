@@ -576,6 +576,7 @@ foreach (string bad in new[] { "TB1 PING", "TB1 PING Enemy 0 0", "TB1 PING Enemy
     "TB1 PING Enemy NaN 0 -", "TB1 PING Enemy 0 2000000000 -", "TB1 PING Enemy 0 0 - -", "TB2 PING Enemy 0 0 -" })
     Expect(TaskMessage.TryParse(bad, out _), false, $"Refused: {bad}");
 Expect(TaskMessage.TryParse("TB1 PING Fuel 0 0 -", out var later) && later.Ping == PingType.Ping, true, "An unknown kind of ping is a plain one");
+Expect(TaskMessage.TryParse(TaskMessage.NoPing, out _) || RequestMessage.TryParse(TaskMessage.NoPing, out _), false, "No ping any more is neither a task nor a request");
 Expect(PingRules.Label("ENEMY", null, "FF0000") == "<color=#FF0000>ENEMY</color>", true, "Your own marker needs no name");
 Expect(PingRules.Label("DEFEND", "<b>{1}", "FF0000") == "<color=#FF0000>DEFEND</color> (b)(1)", true, "A pilot's name can't format a marker");
 Same(PingRules.Announcement(PingType.Enemy, new Where("Fd42")), "Enemy at Fd42");

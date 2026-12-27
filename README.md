@@ -141,6 +141,7 @@ Point something out to your team, without typing:
 
 Teammates with Task Board see a ping as one of the game's **own objective markers**, with your name, on both maps and the HUD. The
 mission's own markers stay as they are: the HUD points at up to three pings **besides** them, the nearest first.
+Press the button again to close the menu. **CANCEL PING**, **CANCEL TASK** and **CANCEL HELP** in it take back what you have open.
 You have one ping at a time, and can make a new one every five seconds, up to six a minute. Both keys can be changed, and can be
 joystick buttons.
 
@@ -203,6 +204,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
 | `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request, call for help or ping. Same as the TEAM CHAT button. |
 | `ShareWithTaskBoard` | `true` | Shows the task you set to teammates with Task Board. Requests, calls for help and answers to them reach them either way. |
+| `HudMessages` | `true` | On servers that take the place of team chat: says on the HUD what teammates with Task Board set, ask for and ping. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
 | `ShowMarkers` | `true` | Shows pings as the game's own objective markers. |

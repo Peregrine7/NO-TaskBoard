@@ -88,6 +88,16 @@ internal static class Pings
         else if (Plugin.ShareTask.Value) ServerLink.Send(line);
     }
 
+    internal static bool HasOwn => GameManager.GetLocalPlayer<Player>(out var me) && Active.ContainsKey(me);
+
+    // Takes your ping back, for everybody.
+    internal static void Cancel()
+    {
+        if (!GameManager.GetLocalPlayer<Player>(out var me) || !Active.Remove(me) || me.HQ == null) return;
+        TaskSharing.Broadcast(me.HQ, TaskMessage.NoPing);
+        if (ServerLink.PassesOn && Plugin.ShareTask.Value) ServerLink.Send(TaskMessage.NoPing);
+    }
+
     private static void Post(PingType type, GlobalPosition position, float now)
     {
         if (now < _nextLine || !Plugin.ShareTask.Value || !PlayerSettings.chatEnabled || NetworkSceneSingleton<ChatManager>.i == null) return;

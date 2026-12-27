@@ -7,11 +7,11 @@ namespace TaskBoard;
 //   TB1 SET CAP -37500 26500 EnRoute     TB1 JOIN 7656119... Active     TB1 ESCORT 7656119... -     TB1 CLEAR
 // An aircraft flown by the AI is followed by the number the game gives it, which is far below any Steam ID.
 // And about a ping, with the number of the unit it follows, if any. Some servers are told the same:
-//   TB1 PING Enemy -37500 26500 1234     TB1 PING Ping -37500 26500 -
+//   TB1 PING Enemy -37500 26500 1234     TB1 PING Ping -37500 26500 -     TB1 PING - for none any more
 internal readonly struct TaskMessage
 {
     private const string Version = "TB1", NoPhase = "-", NoUnit = "-";
-    internal const string Clear = Version + " CLEAR";
+    internal const string Clear = Version + " CLEAR", NoPing = Version + " PING -";
     internal const int MaxLength = 128;
     private const float MapLimit = 1000000f;
 
