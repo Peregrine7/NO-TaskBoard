@@ -104,6 +104,7 @@ internal static class FlightBoard
     private static readonly Dictionary<Aircraft, Memory> Seen = new();
     private static readonly List<Aircraft> Gone = new();
     private static MissionManager _mission;
+    private static bool _emptied;       // messages left over from the last mission have been dropped
     private static FactionHQ _side;
     private static float _next;
     private static bool _warned;
@@ -127,6 +128,12 @@ internal static class FlightBoard
         _own = new SetTask(task, DownedPilots.Snap(task, position)) { Request = request, Delivery = delivery, Joined = request.HasValue ? Time.unscaledTime : 0f, Target = unit != null ? UnitTarget.For(unit, task, SceneSingleton<DynamicMap>.i.HQ) : null };
         TaskSharing.Announce(_own);
         _next = 0f;
+    }
+
+    // What you joined has moved on. No news for the team's chat. A task about a unit follows that by itself.
+    internal static void MoveOwn((ulong Owner, int Number) request, GlobalPosition position, float beyond)
+    {
+        if (OwnRequest == request && _own.Target == null && TaskRequests.Flat(_own.Position - position) > beyond) _own.Position = position;
     }
 
     // Joining somebody who has joined a mission themself is joining its leader. `quiet` for no line of team chat.
@@ -228,6 +235,12 @@ internal static class FlightBoard
         if (Time.unscaledTime < _next) return;
         _next = Time.unscaledTime + 1f;
         MissionManager mission = NetworkSceneSingleton<MissionManager>.i;
+        // As soon as a mission is over, so that what comes in while the next one loads is kept.
+        if (mission == null || mission != _mission)
+        {
+            if (!_emptied) TaskSharing.DropUnread();
+            _emptied = mission == null;
+        }
         if (mission != _mission)
         {
             _mission = mission;
@@ -269,6 +282,8 @@ internal static class FlightBoard
             // Ejecting counts too, even while the empty aircraft flies on.
             if (!CanSetOwn || _own?.Aircraft is { } flown && (flown == null || flown.disabled
                 || GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != flown)) _own = null;
+            // Whom you followed has answered your call for help: from now on they follow you.
+            if (TaskRequests.Calling && _own?.Leader is Player lead && !CanFollow(lead)) _own = null;
             Leadership.Tick(map.HQ);
             Rebuild(map.HQ);
             TaskRequests.Tick(map.HQ, Entries.Find(e => e.Mine));
@@ -350,10 +365,13 @@ internal static class FlightBoard
                 progress = true;
             }
             if (progress) continue;
-            // Following each other in a circle: nobody leads, so let one of them go.
-            Aircraft last = Followers[Followers.Count - 1];
+            // Following each other in a circle: nobody leads, so let one of them go. First whoever calls for help, as
+            // the one they followed is on the way to them.
+            int loose = Followers.FindIndex(a => TaskRequests.IsCalling(a.Player) && Followers.Exists(b =>
+                SetFor(b, me != null && me.Aircraft == b) is { Escort: true } set && set.Leader == a.Player));
+            Aircraft last = Followers[loose < 0 ? Followers.Count - 1 : loose];
             bool own = me != null && me.Aircraft == last;
-            Followers.RemoveAt(Followers.Count - 1);
+            Followers.Remove(last);
             Drop(last, own);
             Entries.Add(Read(last, hq, own, null));
         }
@@ -534,6 +552,13 @@ internal static class FlightBoard
             Aim(entry, area, PlaceNames.InList(area, task));
         }
         entry.EtaMinutes = Eta(entry, here);
+        if (set != null || !entry.Human || Plugin.GuessTasks.Value) return entry;
+        // A player who has set nothing has nothing: no task, and nowhere to point at.
+        entry.Intent = new FlightIntent(FlightTask.None, entry.Intent.Phase == FlightPhase.Ground ? FlightPhase.Ground : FlightPhase.EnRoute);
+        entry.Position = null;
+        entry.Target = null;
+        entry.EtaMinutes = null;
+        entry.Guessed = entry.Area = false;
         return entry;
     }
 

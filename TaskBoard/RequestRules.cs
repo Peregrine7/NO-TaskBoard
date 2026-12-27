@@ -334,3 +334,71 @@ internal static class RequestRules
         : where.Name == null ? (alone ?? (at == " to " ? at : " near ")) + where.Grid
         : where.Side != null ? $" {where.Side} of {where.Name} {where.Grid}" : $"{at}{where.Name} {where.Grid}";
 }
+
+// A task the server suggests, and how a server with such tasks is asked for them and answers (docs/SERVER.md):
+//   TB1 LIST 12     and then     TB1 SAME, or TB1 LIST 13 with a line for each:     3|Sead|12000|-4500|-|Radar +3
+internal readonly struct ServerTask
+{
+    // In place of the Steam ID of whoever made a request.
+    internal const ulong Owner = 1;
+    private const int MaxListed = 20, MaxText = 40, MaxAnswer = 1300;
+    private const string Start = "TB1 LIST ";
+
+    internal readonly int Number;
+    internal readonly FlightTask Task;
+    internal readonly float X, Z;
+    internal readonly uint Unit;            // what it is about, if that moves; 0 for a place
+    internal readonly string Text;
+
+    private ServerTask(int number, FlightTask task, float x, float z, uint unit, string text)
+    {
+        Number = number;
+        Task = task;
+        X = x;
+        Z = z;
+        Unit = unit;
+        Text = text;
+    }
+
+    internal static string List(int revision) => Start + revision.ToString(CultureInfo.InvariantCulture);
+
+    // False for anything but a list, such as that it is still the same. The revision is 0 while the server has none.
+    internal static bool TryParse(string answer, List<ServerTask> tasks, out int revision)
+    {
+        tasks.Clear();
+        revision = 0;
+        if (answer == null || answer.Length > MaxAnswer) return false;
+        string[] lines = answer.Split('\n');
+        if (!lines[0].StartsWith(Start, StringComparison.Ordinal)
+            || !int.TryParse(lines[0].Substring(Start.Length), NumberStyles.None, CultureInfo.InvariantCulture, out revision)) return false;
+        for (int i = 1; i < lines.Length && tasks.Count < MaxListed; i++)
+            // One this version cannot read, such as a newer kind of task, does not take the others with it.
+            if (TryParse(lines[i], out ServerTask task) && !tasks.Exists(t => t.Number == task.Number)) tasks.Add(task);
+        return true;
+    }
+
+    private static bool TryParse(string line, out ServerTask task)
+    {
+        task = default;
+        string[] parts = line.Split('|');
+        if (parts.Length != 6 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int number) || number == 0) return false;
+        FlightTask kind = Array.Find(FlightRules.Settable, t => t.ToString() == parts[1]);
+        uint unit = 0;
+        if (kind == FlightTask.None || !TaskMessage.TryMetres(parts[2], out float x) || !TaskMessage.TryMetres(parts[3], out float z)
+            || parts[4] != "-" && !uint.TryParse(parts[4], NumberStyles.None, CultureInfo.InvariantCulture, out unit)) return false;
+        task = new ServerTask(number, kind, x, z, unit, Clean(parts[5]));
+        return true;
+    }
+
+    // A server's text cannot add its own formatting, nor run over the list.
+    private static string Clean(string text)
+    {
+        var clean = new System.Text.StringBuilder();
+        foreach (char c in text)
+        {
+            if (clean.Length == MaxText) break;
+            clean.Append(c switch { '<' => '(', '>' => ')', _ => char.IsControl(c) ? ' ' : c });
+        }
+        return clean.ToString().Trim();
+    }
+}

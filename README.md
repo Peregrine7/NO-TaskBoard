@@ -76,7 +76,8 @@ area or, for attackers, the nearest known enemy group on the ground or objective
 Press **SET TASK**, click the map and choose. The menu offers what your aircraft and its load are fit for,
 each in the colour of its line. You need an aircraft for this and for joining or escorting, though it may still be parked. Your stage then updates by itself: en route, active, and RTB once you run out
 of weapons, head home or leave the area. Landing at a base or losing your aircraft ends the task,
-and **CLEAR** drops it at any time.
+and **CLEAR** drops it at any time. Until you set one, Task Board works out what you are doing and
+marks it **(auto)**. To show **NO TASK** for players who have not set one, turn `GuessTasks` off in the [settings](#settings).
 
 **Click a unit** instead of an empty spot and the task goes with it. The menu names the unit and offers only what makes
 sense for it, such as INTERCEPT for a missile or ANTI-SHIP for a ship. A downed pilot offers CSAR, and a friendly aircraft
@@ -124,7 +125,8 @@ and turns red when somebody calls for help.
 <img src="docs/images/tasks-page.jpg" width="262" alt="The TASK LIST page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">
 
 - **HELP!** calls teammates to your aircraft. It follows you, and ends after 3 minutes, when you land at a base or lose the
-  aircraft, or when you press it again. To call without opening the map, bind **Task Board Request Help** in the game's
+  aircraft, or when you press it again.
+  Whoever you follow can answer too: you then stop following them. That takes 0.1.7 or later on both sides. To call without opening the map, bind **Task Board Request Help** in the game's
   flight controls, to a key or a joystick button. It has no key until you give it one.
 
   <img src="docs/images/help-key.png" width="520" alt="Task Board Request Help in the game's controls, set to Ctrl + Shift + Z">
@@ -148,9 +150,10 @@ and turns red when somebody calls for help.
   <img src="docs/images/click-map.jpg" width="222" alt="After CLICK MAP: the list of tasks to ask for, each in the colour of its line, over the map">
 
 - **Requests** nobody has taken come first, then those with players on them, who are listed underneath.
-  Players already flying the same task near there are moved under the request and counted as on it, and so is anyone
-  on an intercept in an area you asked for CAP in. The line in team chat
+  Players already flying the same task near there are moved under the request and shown as nearby until somebody joins it,
+  and so is anyone on an intercept in an area you asked for CAP in. The line in team chat
   says how many, such as `Requesting CAP north of Maris Airport Fd42 (2 already on it)`.
+- **Tasks from the server** are listed with the requests, on servers that have them. Any number of players can join one.
 - **Player tasks** come after: what players have set for themselves, then, fainter, what Task Board works out they are doing.
   The same task near the same place is listed once, with everybody on it underneath. CAP and intercepts in the same area
   are listed together.
@@ -161,6 +164,25 @@ somebody who asks for wingmen, an escort or help. JOIN TASK is dim when your air
 Teammates with this version of Task Board see requests in their list and on their map. With **TEAM CHAT** on, everybody
 else gets a line of team chat, such as `Requesting a strike on Maris Airport Fd42`.
 
+### Ping
+
+Point something out to your team, without typing:
+
+- **On the map,** for a minute: press the **middle mouse button** on the full-screen map, or **SET TASK** and a click, and
+  choose **PING**, **ENEMY** or **DEFEND** beside the tasks. On a unit, the ping goes with it, as for a selected target. Until you have an aircraft the game uses the middle
+  button to move the camera.
+- **Your selected target:** press **P** in flight. The marker sits on the target for as long as your side sees it, up to
+  five minutes. Once it is out of sight the marker stays where the target was **last seen**, says so, and goes after another
+  minute and a half, unless your side finds it again.
+
+Teammates with Task Board see a ping as one of the game's **own objective markers**, with your name, on both maps and the HUD. The
+mission's own markers stay as they are: the HUD points at up to three pings **besides** them, the nearest first.
+Press the button again to close the menu. **CANCEL PING**, **CANCEL TASK** and **CANCEL HELP** in it take back what you have open.
+You have one ping at a time, and can make a new one every five seconds, up to six a minute. Both keys can be changed, and can be
+joystick buttons.
+
+With **TEAM CHAT** on, everyone else on your team gets a line of team chat, such as `Enemy at Fd42`, at most one every ten seconds.
+
 ### Share with your team
 
 **Teammates with Task Board** see the task you set, its exact place and its stage on their TASK screen and map, without you
@@ -169,13 +191,17 @@ date by itself.
 
 **Everyone else on your team** gets **one line of team chat under your name** when you set a task, such as
 `Ifrit flying CAP around Fd42`. Nothing more is posted as you fly, land or clear the task. The **TEAM CHAT** button turns
-these lines on and off, and nothing else. It is on by default and remembers your choice.
+these lines on and off, and on servers that pass things on, what the server is told. It is on by default and remembers your choice.
 
 Your game also tells teammates' games that you have Task Board, for the green line in their list. Players with an older
 version and no task to share look the same as those without the mod.
 
 Task Board only accepts tasks from players on your own side whom you have not muted or blocked, and asks Steam to use its
 relays, so that players do not see each other's IP address.
+
+Some servers know Task Board. Those that write to the team themselves do so in place of your line of team chat; on the others the
+**TEAM CHAT** button works as anywhere. Such a server's own lines are not team chat, so muting a player does not hide theirs.
+[docs/SERVER.md](docs/SERVER.md) says what such a server does.
 
 <!-- IMAGE 6: docs/images/shared-task.png -->
 
@@ -212,10 +238,15 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 |---|---|---|
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
-| `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request or call for help. Same as the TEAM CHAT button. |
+| `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request, call for help or ping. Same as the TEAM CHAT button. |
+| `GuessTasks` | `true` | Works out a task for players who have not set one. AI aircraft always show one. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `TaskMarker` | `true` | Marks the task you have set or joined on the HUD with the task's icon. Same as the SHOW OBJECTIVE ON HUD button. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
+| `ShowMarkers` | `true` | Shows pings as the game's own objective markers. |
+| `HudMarkers` | `3` | How many of them the HUD points at, besides the mission's own. `0` keeps them to the maps. |
+| `MapMenu` | `Mouse2` | Opens the menu of tasks and pings at the cursor on the full-screen map. `Mouse2` is the middle button. |
+| `PingTarget` | `P` | Pings your selected target. |
 | `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |
 
 ## Build and test
@@ -254,3 +285,28 @@ still uses its small interface helpers and build setup. UI Plus itself descends 
 ## License
 
 MIT. See [LICENSE](LICENSE). This is an unofficial fan mod, not affiliated with the game's developers.
+
+## With and without NukeStats on the server
+
+Task Board needs nothing on the server. A server that also runs the NukeStats plugin, with `Enabled` on in the settings below, adds this for players who do **not** have the mod:
+
+| | Any server | A server with NukeStats |
+|---|---|---|
+| Tasks, calls for help, requests and pings between players with the mod | Yes | Yes |
+| What players without the mod get | A line of team chat, from pilots who have TEAM CHAT on | The same, and server messages or markers if the owner turns them on |
+| Can they switch it off? | Only by muting that player or turning chat off | Server messages and markers: yes, with `/menu pings\|off` and `/menu markers\|off` |
+| Pinging a target without the mod | No | Yes: lock it, unlock it and lock it again within 3 seconds |
+
+The owner has a switch for each part, in the `[Pings]` section of the NukeStats settings:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `Enabled` | `false` | The whole link with Task Board. Off, the mod posts its lines of team chat as on any other server. |
+| `Messages` | `false` | Server messages, in place of the team chat lines of pilots with the mod. |
+| `TaskMessages`, `RequestMessages`, `HelpMessages`, `PingMessages` | `true` | Which of them are told. |
+| `Markers` | `false` | The game's own markers for players without the mod. |
+| `EnemyMarkers`, `HelpMarkers` | `true` | Which markers: on a pinged enemy, and on a pilot who calls for help. |
+| `MessagesDefault`, `MarkersDefault` | `true` | What players get who have not chosen for themselves. |
+| `DoubleLock` | `true` | Pinging a target by locking it twice. |
+
+This part of NukeStats is not released yet. Other servers can do the same: see [docs/SERVER.md](docs/SERVER.md).

@@ -10,6 +10,7 @@
     <Compile Include="../../TaskBoard/TaskMessage.cs" Link="TaskMessage.cs" />
     <Compile Include="../../TaskBoard/OutlineShape.cs" Link="OutlineShape.cs" />
     <Compile Include="../../TaskBoard/UnitRules.cs" Link="UnitRules.cs" />
+    <Compile Include="../../TaskBoard/PingRules.cs" Link="PingRules.cs" />
     <Compile Include="../../TaskBoard/RequestRules.cs" Link="RequestRules.cs" />
   </ItemGroup>
 </Project>

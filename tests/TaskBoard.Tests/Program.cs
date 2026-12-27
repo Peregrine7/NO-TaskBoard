@@ -474,6 +474,13 @@ foreach (RequestTopic topic in RequestMessage.Topics)
 foreach (string wrong in new[] { null, "", "TB1", "TB1 ASK", "TB1 ASK 0 Strike 0 0", "TB1 ASK -1 Strike 0 0", "TB1 ASK 1 Rtb 0 0", "TB1 ASK 1 0 0 0", "TB1 ASK 1 Strike 0",
     "TB1 ASK 1 Strike 9999999 0", "TB1 ASK 1 Strike 0 0 ", "TB1 HELP 0", "TB1 HELP 1 2", "TB1 HELP 99999999999", "TB1 ON 0 1", "TB1 ON 5", "TB1 ON 5 0", "TB2 HELP 1", "TB1 WITH 1", "TB1 WITH 0 Join", "TB1 WITH 1 Cap", "TB1 MORE 3 Vehicles 2", "TB1 MORE -", "TB1 OWN Cap Km40", "TB1 OWN -", TaskMessage.Clear })
     Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+var suggested = new List<ServerTask>();
+Expect(ServerTask.TryParse("TB1 LIST 7\n3|Sead|12000|-4500|-|<b>Radar +3\n4|Later|1|2|-|x\n5|Intercept|10|20|88|Jet\n3|Cap|1|2|-|again\n6|Cap|1|2|-", suggested, out int revision)
+    && revision == 7 && suggested.Count == 2 && suggested[0].Number == 3 && suggested[0].Task == FlightTask.Sead && suggested[0].X == 12000f && suggested[0].Unit == 0
+    && suggested[0].Text == "(b)Radar +3" && suggested[1].Unit == 88, true, "A server's tasks, without what cannot be read");
+Expect(ServerTask.TryParse("TB1 LIST 0", suggested, out revision) && revision == 0 && suggested.Count == 0, true, "A server with none");
+foreach (string other in new[] { "TB1 SAME", "TB1 LIST", "TB1 LIST -1", "", null, new string('x', 1301) })
+    Expect(ServerTask.TryParse(other, suggested, out _), false, "No list");
 var asks = new ShareLink(RequestMessage.Nothing(RequestTopic.Ask));
 Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 0f), false, "Nothing asked, nothing to say");
 Expect(asks.Due(RequestMessage.Help(1), 0f), true, "Something to say");
@@ -482,6 +489,16 @@ Expect(asks.Due(RequestMessage.Help(1), 1f), false, "Said once");
 Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 1f), true, "Then that it is over");
 asks.Sent(RequestMessage.Nothing(RequestTopic.Ask));
 Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 2f), false, "Also once");
+asks = new ShareLink(RequestMessage.Nothing(RequestTopic.Help));
+asks.Heard();
+asks.Sent(RequestMessage.Help(2));
+asks.Failed(10f);
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Help), 11f), false, "The connection breaks: wait");
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Help), 10f + ShareLink.FirstRetry), true, "Whoever has Task Board hears that a call is over even so");
+asks = new ShareLink(RequestMessage.Nothing(RequestTopic.Help));
+asks.Sent(RequestMessage.Help(2));
+asks.Failed(10f);
+Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Help), 100f), false, "Never got through: nothing to end");
 
 Expect(RequestRules.Expired(true, false, 179f) || !RequestRules.Expired(true, true, 180f), false, "Help lasts three minutes, joined or not");
 Expect(RequestRules.Expired(false, false, 299f) || !RequestRules.Expired(false, false, 300f) || RequestRules.Expired(false, true, 9000f), false, "A request lasts until 5 minutes with nobody on it");
@@ -683,6 +700,37 @@ InLine("9 5 7", "Places are kept under the new leader");
 joiners.Update(new ulong[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
 Expect(joiners.Present().Count == JoinOrder.Most, true, "As many as one message holds");
 Near(OutlineShape.Above(100f, 2f), 52f, "The task's icon starts just above a marker");
+
+// Pings
+foreach (PingType type in Enum.GetValues<PingType>())
+{
+    foreach (uint unit in new[] { 0u, 1234u, uint.MaxValue })
+    {
+        string line = TaskMessage.SetPing(type, -37504f, 26496f, unit);
+        Expect(TaskMessage.TryParse(line, out var ping) && ping.Ping == type && ping.X == -37500f && ping.Z == 26500f && ping.Unit == unit
+            && !ping.Ends && ping.Task == FlightTask.None && ping.Leader == 0, true, $"Round trip: {line}");
+        Expect(RequestMessage.TryParse(line, out _), false, $"Not a request: {line}");
+    }
+    Expect(PingRules.Announcement(type, new Where("Fd42")).EndsWith(" Fd42"), true, $"Names the place: {type}");
+}
+Expect(TaskMessage.SetPing(PingType.Enemy, -37500f, 26500f, 0) == "TB1 PING Enemy -37500 26500 -", true, "As the server expects a ping");
+Expect(TaskMessage.TryParse(TaskMessage.Set(FlightTask.Cap, 0f, 0f, null), out var noPing) && noPing.Ping == null, true, "A task is not a ping");
+foreach (string bad in new[] { "TB1 PING", "TB1 PING Enemy 0 0", "TB1 PING Enemy 0 0 0", "TB1 PING Enemy 0 0 -1", "TB1 PING Enemy 0 0 4294967296", "TB1 PING Enemy 0 0 EnRoute",
+    "TB1 PING Enemy NaN 0 -", "TB1 PING Enemy 0 2000000000 -", "TB1 PING Enemy 0 0 - -", "TB2 PING Enemy 0 0 -" })
+    Expect(TaskMessage.TryParse(bad, out _), false, $"Refused: {bad}");
+Expect(TaskMessage.TryParse("TB1 PING Fuel 0 0 -", out var later) && later.Ping == PingType.Ping, true, "An unknown kind of ping is a plain one");
+Expect(TaskMessage.TryParse(TaskMessage.NoPing, out _) || RequestMessage.TryParse(TaskMessage.NoPing, out _), false, "No ping any more is neither a task nor a request");
+Expect(PingRules.Label("ENEMY", null, "FF0000") == "<color=#FF0000>ENEMY</color>", true, "Your own marker needs no name");
+Expect(PingRules.Label("DEFEND", "<b>{1}", "FF0000") == "<color=#FF0000>DEFEND</color> (b)(1)", true, "A pilot's name can't format a marker");
+Same(PingRules.Announcement(PingType.Enemy, new Where("Fd42")), "Enemy at Fd42");
+Same(PingRules.Announcement(PingType.Enemy, new Where("Fd42", "Maris Airport")), "Enemy at Maris Airport Fd42");
+Same(PingRules.Announcement(PingType.Enemy, new Where("Fd42", "Maris Airport", "north-west")), "Enemy north-west of Maris Airport Fd42");
+Same(PingRules.Announcement(PingType.Defend, new Where("Fd42", "Maris Airport")), "Defend Maris Airport Fd42");
+Expect(PingRules.Until(true, 100f, 300f, 300f) == 190f, true, "Lost early: a minute and a half more");
+Expect(PingRules.Until(false, 120f, 300f, 190f) == 300f, true, "Found again: the full time");
+Expect(PingRules.Until(true, 280f, 300f, 300f) == 370f, true, "Lost late");
+Expect(PingRules.Until(false, 330f, 300f, 370f) == 370f, true, "Found after its time: not cut short");
+Expect(PingRules.Until(true, 350f, 300f, 370f) == 390f, true, "Coming and going does not keep it alive");
 
 if (failures > 0)
 {
