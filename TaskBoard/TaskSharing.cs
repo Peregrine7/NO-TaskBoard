@@ -153,7 +153,7 @@ internal static class TaskSharing
     }
 
     // What a server that passes things on was told last, of each of these. A call for help goes first.
-    private static readonly RequestTopic[] ServerTopics = { RequestTopic.Help, RequestTopic.With, RequestTopic.Ask };
+    private static readonly RequestTopic[] ServerTopics = { RequestTopic.Help, RequestTopic.With, RequestTopic.Ask, RequestTopic.On };
     private static readonly ShareLink[] Server = new ShareLink[ServerTopics.Length + 1];
     private static float _serverNext;
 
@@ -166,7 +166,10 @@ internal static class TaskSharing
         for (int i = 0; i < Server.Length; i++)
         {
             bool task = i == ServerTopics.Length;
-            string state = !ServerLink.Wanted ? task ? TaskMessage.Clear : RequestMessage.Nothing(ServerTopics[i])
+            // Of what you have joined, a server is told only if it is one of its own, whatever TEAM CHAT is.
+            bool on = !task && ServerTopics[i] == RequestTopic.On;
+            string state = on ? ServerLink.HasTasks && FlightBoard.OwnRequest is { Owner: ServerTask.Owner } ? TaskRequests.State(RequestTopic.On) : RequestMessage.Nothing(RequestTopic.On)
+                : !ServerLink.Wanted ? task ? TaskMessage.Clear : RequestMessage.Nothing(ServerTopics[i])
                 : task ? State(own, mine, true) : TaskRequests.State(ServerTopics[i]);
             // Said once in any case, so that the server knows who has Task Board.
             Server[i] ??= task ? new ShareLink() : new ShareLink(RequestMessage.Nothing(ServerTopics[i]));

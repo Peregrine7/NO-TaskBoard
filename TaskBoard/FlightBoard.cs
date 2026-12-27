@@ -118,6 +118,12 @@ internal static class FlightBoard
         _next = 0f;
     }
 
+    // What you joined has moved on. No news for the team's chat.
+    internal static void MoveOwn((ulong Owner, int Number) request, GlobalPosition position, float beyond)
+    {
+        if (OwnRequest == request && TaskRequests.Flat(_own.Position - position) > beyond) _own.Position = position;
+    }
+
     internal static void Follow(UnityEngine.Object leader, bool escort, (ulong Owner, int Number)? request = null)
     {
         if (!CanSetOwn) return;

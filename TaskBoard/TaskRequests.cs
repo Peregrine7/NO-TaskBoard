@@ -11,6 +11,11 @@ internal sealed class TaskRequest
     internal RequestKind Kind;
     internal bool Help => Kind == RequestKind.Help;
     internal bool Mine;
+    internal bool Server;           // suggested by the server: nobody's own, with a few words on what is there
+    internal string Text;
+    internal uint Unit;             // what it is about, if that moves
+    // Whose it is, as others are told of it.
+    internal ulong Owner => Server ? ServerTask.Owner : From != null ? From.SteamID : 0;
     internal FlightEntry Maker;     // their aircraft in the list, if they have one
     internal int Number;
     internal FlightTask Task;
@@ -100,8 +105,8 @@ internal static class TaskRequests
     // A call for help is answered by escorting whoever made it. A task at a place becomes your own.
     internal static void Join(TaskRequest request)
     {
-        if (request.From == null) return;
-        if (request.Kind == RequestKind.Task) FlightBoard.SetOwnTask(request.Task, request.Position, (request.From.SteamID, request.Number));
+        if (request.Owner == 0) return;
+        if (request.Kind == RequestKind.Task) FlightBoard.SetOwnTask(request.Task, request.Position, (request.Owner, request.Number));
         else if (CanJoin(request))
         {
             // Your own wingman calls: they stop following you, and you go to them.
@@ -129,7 +134,7 @@ internal static class TaskRequests
 
     internal static bool IsOn(TaskRequest request) =>
         request.Kind == RequestKind.Join ? FlightBoard.IsFollowing(request.From) && !FlightBoard.IsEscorting(request.From)
-        : request.Kind != RequestKind.Task ? FlightBoard.IsEscorting(request.From) : request.From != null && FlightBoard.OwnRequest == (request.From.SteamID, request.Number);
+        : request.Kind != RequestKind.Task ? FlightBoard.IsEscorting(request.From) : request.Owner != 0 && FlightBoard.OwnRequest == (request.Owner, request.Number);
 
     internal static string State(RequestTopic topic) => topic switch
     {
@@ -190,6 +195,15 @@ internal static class TaskRequests
         All.AddRange(Helps.Values);
         All.AddRange(Withs.Values);
         All.AddRange(Asks.Values);
+        ServerTasks.Tick(hq);
+        int asked = All.Count;
+        foreach (TaskRequest request in ServerTasks.All)
+        {
+            // What a player asks for as well shows once, as theirs, unless somebody is on the server's already.
+            bool twice = false;
+            for (int i = 0; i < asked && !twice; i++) twice = All[i].Kind == RequestKind.Task && Same(All[i], request);
+            if (!twice || IsOn(request) || On.ContainsValue((request.Owner, request.Number))) All.Add(request);
+        }
         for (int i = All.Count - 1; i >= 0; i--)
         {
             TaskRequest request = All[i];
@@ -263,6 +277,9 @@ internal static class TaskRequests
         return name != 0 ? name : a.Number.CompareTo(b.Number);
     }
 
+    private static bool Same(TaskRequest a, TaskRequest b) =>
+        RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
+
     // Flying what is asked for, there, without having joined. Not on a mere guess at where they are going,
     // which would have a request look taken when nobody is coming.
     private static bool Matches(FlightEntry entry, TaskRequest request)
@@ -274,15 +291,16 @@ internal static class TaskRequests
             request.Task, PlaceNames.Describe(request.Position, request.Task).Name, Flat(entry.Position.Value - request.Position));
     }
 
-    private static string Name(TaskRequest request) => request.From != null ? request.From.SteamID.ToString() : "";
+    // The server's come after what players ask for.
+    private static string Name(TaskRequest request) => request.Server ? "S" : request.From != null ? request.From.SteamID.ToString() : "";
 
     private static bool IsOn(FlightEntry entry, TaskRequest request)
     {
         if (request.Kind != RequestKind.Task)
             return entry.Escort != (request.Kind == RequestKind.Join) && entry.Leader != null && entry.Leader.Player == request.From && request.From != null;
         if (entry.Mine) return IsOn(request);
-        return entry.Player != null && request.From != null && On.TryGetValue(entry.Player, out var on)
-            && on.Number == request.Number && on.Owner == request.From.SteamID;
+        return entry.Player != null && request.Owner != 0 && On.TryGetValue(entry.Player, out var on)
+            && on.Number == request.Number && on.Owner == request.Owner;
     }
 
     private static bool AllDestroyed(HashSet<Unit> targets)
@@ -311,5 +329,6 @@ internal static class TaskRequests
         Helps.Clear();
         Withs.Clear();
         On.Clear();
+        ServerTasks.Reset();
     }
 }

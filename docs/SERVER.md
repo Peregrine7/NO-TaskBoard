@@ -32,4 +32,20 @@ line may also be a stage. Later versions may add words, so ignore what you do no
 
 Check that a unit is known to the player's side before saying anything about it.
 
+## Tasks of its own
+
+A server can suggest tasks to each side. They appear among the requests on the TASKS page, and any number of players can join one. If it does, the
+command's description also has the words `has tasks to join`, and the mod asks for the list every five seconds.
+
+| Line | Answer |
+|---|---|
+| `TB1 LIST <revision>` | `TB1 SAME` if that is still the latest, else `TB1 LIST <revision>` and a line for each task: `<n>\|<Task>\|<x>\|<z>\|<unit or ->\|<text>` |
+| `TB1 ON 1 <n>`, `TB1 ON -` | Nothing. The player has joined the server's task `<n>`, or is on none of them any more |
+
+The whole answer has to stay under 1300 bytes. `<n>` is never used again in the same mission. With a unit, the task follows it for as long as the
+player's side knows where it is. The text is a few words on what is there, 40 characters at most. A task that is no longer listed is over, for
+those on it too. Never list what the player's side does not know.
+
+Task Boards tell each other who has joined what, so the server's answer does not have to say.
+
 A server that shows pings as mission objectives begins their unique names with `TB_PING_`. Task Board then does not take them for part of the mission.

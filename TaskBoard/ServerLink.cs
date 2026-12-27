@@ -19,6 +19,9 @@ internal static class ServerLink
     // It says so in the command's description when it writes to the team itself. Otherwise that is up to each player.
     internal static bool TellsTeam => Description is { } said && said.Contains("tells your team");
 
+    // And so when it has tasks of its own to suggest.
+    internal static bool HasTasks => Description is { } said && said.Contains("has tasks to join");
+
     // Not what a player with TEAM CHAT off does, if the server would write it to the team.
     internal static bool Wanted => PassesOn && (Plugin.ShareTask.Value || !TellsTeam);
 
@@ -44,6 +47,9 @@ internal static class ServerLink
         if (answer is { } refused && (link == null || refused.Message != _refused)) Tell(_refused = refused.Message);
         link?.Failed(Time.unscaledTime);
     }
+
+    // What the server has to say to this line, or null.
+    internal static async UniTask<string> Ask(string line) => await Run(line) is { Success: true } answer ? answer.Message : null;
 
     private static async UniTask<ChatCommandResult?> Run(string line)
     {

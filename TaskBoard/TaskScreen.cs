@@ -414,7 +414,7 @@ internal sealed class TaskScreen : MonoBehaviour
             FillTask(row, request.Kind == RequestKind.Join ? "JOIN" : "ESCORT", TaskColours.Of(FlightTask.Escort), from,
                 status, where, away);
         else if (request.Help) FillTask(row, "HELP!", TaskColours.Help, from, joined > 0 ? $"{joined} helping" : "UNASSIGNED", where, away);
-        else FillTask(row, FlightRules.Name(request.Task), TaskColours.Of(request.Task), where, status, request.Mine ? "your request" : "for " + from, away);
+        else FillTask(row, FlightRules.Name(request.Task), TaskColours.Of(request.Task), where, status, request.Server ? request.Text : request.Mine ? "your request" : "for " + from, away);
     }
 
     private static void FillGroup(Row row, TaskGroup group) => FillTask(row, FlightRules.Name(group.Task), TaskColours.Of(group.Task), Plain(group.Place),

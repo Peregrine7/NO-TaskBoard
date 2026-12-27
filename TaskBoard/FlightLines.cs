@@ -120,7 +120,7 @@ internal sealed class FlightLines : MonoBehaviour
             else if (request.Kind != RequestKind.Task)
                 PlaceSpot(Next(ref used), map, position, TaskColours.Of(FlightTask.Escort), null,
                     request.Kind == RequestKind.Join ? "JOIN REQUEST" : "ESCORT REQUEST", 30f);
-            else PlaceSpot(Next(ref used), map, position, TaskColours.Of(request.Task), Icon(request.Task), FlightRules.Name(request.Task) + " REQUEST", 0f);
+            else PlaceSpot(Next(ref used), map, position, TaskColours.Of(request.Task), Icon(request.Task), FlightRules.Name(request.Task) + (request.Server ? "" : " REQUEST"), 0f);
         }
         if (Time.unscaledTime - _pointedAt < PointSeconds) PlaceSpot(Next(ref used), map, _pointed, _pointColour, null, "", lit ? 44f : 0f);
     }
