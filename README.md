@@ -157,7 +157,7 @@ and turns red when somebody calls for help.
 - **Tasks from the server** are listed with the requests, on servers that have them. Any number of players can join one.
 - **Player tasks** come after: what players have set for themselves, then, fainter, what Task Board works out they are doing.
   The same task near the same place is listed once, with everybody on it underneath. CAP and intercepts in the same area
-  are listed together.
+  are listed together, and so are SEAD and strikes.
 
 Click a task to see where it is. Right-click it and choose **JOIN TASK** to make it yours, or **JOIN MISSION** or **ESCORT** for
 somebody who asks for wingmen, an escort or help. JOIN TASK is dim when your aircraft and its load are not fit for it, but still works.

@@ -411,8 +411,9 @@ internal static class TaskRequests
         return name != 0 ? name : a.Number.CompareTo(b.Number);
     }
 
+    // The very same task: SEAD nearby is no reason to leave out a strike.
     private static bool Same(TaskRequest a, TaskRequest b) =>
-        RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
+        a.Task == b.Task && RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
 
     // Flying what is asked for, there, without having joined. Not on a mere guess at where they are going,
     // which would have a request look taken when nobody is coming.

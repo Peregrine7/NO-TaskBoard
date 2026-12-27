@@ -287,9 +287,11 @@ internal static class RequestRules
     internal static bool Expired(bool help, bool joined, float quiet) =>
         help ? quiet >= HelpSeconds : !joined && quiet >= UnassignedSeconds;
 
-    // CAP is over an area and an intercept is of something in it, but both are fighters there.
+    // CAP is over an area and an intercept is of something in it, but both are fighters there. Strikes and SEAD in one
+    // area are one attack.
     internal static bool SameJob(FlightTask task, FlightTask other) =>
-        task == other || task is FlightTask.Cap or FlightTask.Intercept && other is FlightTask.Cap or FlightTask.Intercept;
+        task == other || task is FlightTask.Cap or FlightTask.Intercept && other is FlightTask.Cap or FlightTask.Intercept
+        || task is FlightTask.Strike or FlightTask.Sead && other is FlightTask.Strike or FlightTask.Sead;
 
     // Flying one of these near a request is as good as having joined it. Anything else there is only nearby.
     internal static bool CountsAsJoined(FlightTask task) => task is FlightTask.Cap or FlightTask.Intercept or FlightTask.Transport;

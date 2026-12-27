@@ -89,10 +89,10 @@ internal static class TaskList
                 && RequestRules.Similar(g.Task, g.Airbase, sample.Intent.Task, airbase, TaskRequests.Flat(g.Position.Value - sample.Position.Value)));
             if (group == null)
                 Groups.Add(group = new TaskGroup { Task = sample.Intent.Task, Position = sample.Position, Airbase = airbase, Place = sample.Destination ?? "" });
-            else if (group.Task != sample.Intent.Task && sample.Intent.Task == FlightTask.Cap)
+            else if (group.Task != sample.Intent.Task && sample.Intent.Task is FlightTask.Cap or FlightTask.Sead)
             {
-                // Intercepts in the same area go under the CAP.
-                group.Task = FlightTask.Cap;
+                // Intercepts in the same area go under the CAP, and strikes under the SEAD.
+                group.Task = sample.Intent.Task;
                 group.Position = sample.Position;
                 group.Airbase = airbase;
                 group.Place = sample.Destination ?? "";
