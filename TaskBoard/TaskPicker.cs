@@ -7,9 +7,9 @@ using UnityEngine.UI;
 
 namespace TaskBoard;
 
-// SET TASK: a clear sheet over the full-screen map that takes the next click, then a menu of tasks and pings at
-// that spot, or for the unit there. Its own key opens the menu at the cursor straight away. Dragging still pans the map,
-// because the game reads that from the mouse directly.
+// SET TASK: a clear sheet over the full-screen map that takes the next click, then a menu of tasks at that spot, or for the
+// unit there. Its own key opens a menu at the cursor straight away, to ping, set a task or request one. Dragging still pans
+// the map, because the game reads that from the mouse directly.
 internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
 {
     private static TaskPicker _open;
@@ -20,7 +20,7 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
     internal static bool IsOpen => _open != null;
     // For a request to the team, rather than a task of your own.
     internal static bool ForTask => _open != null && !_open._request && !_open._atCursor;
-    internal static bool ForRequest => _open != null && _open._request && !_open._atCursor;
+    internal static bool ForRequest => _open != null && _open._request;
 
     internal static void Open(Button template, bool request = false)
     {
@@ -88,50 +88,93 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
         ShowMenuAt(click.position, click.pressEventCamera);
     }
 
-    private void ShowMenuAt(Vector2 cursor, Camera camera)
-    {
-        GlobalPosition position = SceneSingleton<DynamicMap>.i.GetCursorCoordinates();
-        if ((_request || FlightBoard.CanSetOwn) && UnitAt(cursor) is { } unit) ShowUnitMenu(cursor, camera, position, unit);
-        else ShowMenu(cursor, camera, position);
-    }
+    private void ShowMenuAt(Vector2 cursor, Camera camera) =>
+        ShowMenu(cursor, camera, SceneSingleton<DynamicMap>.i.GetCursorCoordinates(), UnitAt(cursor));
 
-    private void ShowMenu(Vector2 cursor, Camera camera, GlobalPosition position)
+    private void ShowMenu(Vector2 cursor, Camera camera, GlobalPosition position, Unit unit)
     {
         if (_menu != null) Destroy(_menu);
-        var choices = new List<(string, UnityAction)>();
-        if (_request && _atCursor) choices.Add(RequestHeading);
-        // Somebody else will fly a request, in whatever suits it.
-        Load? load = _request ? null : FlightBoard.OwnLoad();
-        int transport = -1;
-        if (_request || FlightBoard.CanSetOwn) foreach (FlightTask task in FlightRules.Settable)
+        var choices = new List<Choice>();
+        if (unit != null) choices.Add(new Choice("<alpha=#99>" + NameOf(unit)));
+        if (_atCursor)
         {
-            // Only what your aircraft and its load are fit for.
-            if (load.HasValue && !load.Value.Suits(task)) continue;
-            if (task == FlightTask.Transport) transport = choices.Count;
-            choices.Add((Coloured(task), () => Choose(task)));
+            if (Pings.Possible) choices.Add(PingChoice(position, unit));
+            if (FlightBoard.CanSetOwn) choices.Add(new Choice("SET MY TASK", more: Tasks(false, position, unit)));
+            choices.Add(TaskRequests.Full ? new Choice($"<alpha=#66>{RequestRules.Most} REQUESTS")
+                : new Choice("REQUEST TASK", more: Tasks(true, position, unit)));
         }
-        AddRequest(choices, () => ShowMenu(cursor, camera, position));
-        AddEnd(choices);
-        _menu = TaskMenu.Show((RectTransform)transform, cursor, camera, _template, choices, more: i => i == transport
-            ? Loads(TaskAim.IsWater(position), delivery => Choose(FlightTask.Transport, delivery)) : null, second: PingChoices(position));
+        else
+        {
+            choices.AddRange(Tasks(_request, position, unit));
+            if (!_request && Pings.Possible) choices.Add(PingChoice(position, unit));
+        }
+        if (unit != null) choices.Add(new Choice("THIS PLACE", () => ShowMenu(cursor, camera, position, null)));
+        if (_atCursor) AddOver(choices);
+        else choices.Add(new Choice("CANCEL", Finish));
+        _menu = TaskMenu.Show((RectTransform)transform, cursor, camera, _template, choices, unit != null ? 190f : _atCursor ? 160f : 130f);
+    }
+
+    private static string NameOf(Unit unit)
+    {
+        string name = unit is Aircraft { Player: { } player } && player != null && unit.NetworkHQ == SceneSingleton<DynamicMap>.i.HQ
+            ? player.GetDisplayName(PlayerNameContext.Other) : UnitTarget.Name(unit);
+        name = name.Replace("<", "").Replace(">", "");
+        return name.Length > 18 ? name.Substring(0, 17).TrimEnd() + ".." : name;
+    }
+
+    // What to do at a place, or only what makes sense for the unit there. Yours is limited to what your aircraft and its load
+    // are fit for; somebody else will fly a request, in whatever suits it.
+    private List<Choice> Tasks(bool request, GlobalPosition position, Unit unit)
+    {
+        FactionHQ hq = SceneSingleton<DynamicMap>.i.HQ;
+        var choices = new List<Choice>();
+        if (!request && unit != null && CanFollow(unit, hq))
+        {
+            Object leader = Followed((Aircraft)unit);
+            choices.Add(new Choice("JOIN MISSION", () => Follow(false)));
+            choices.Add(new Choice("ESCORT", () => Follow(true)));
+            return choices;
+
+            void Follow(bool escort)
+            {
+                FlightBoard.Follow(leader, escort);
+                Finish();
+            }
+        }
+        // There is nothing to ask for about a teammate's aircraft, only at that place.
+        UnitSort sort = unit != null ? UnitTarget.SortOf(unit, hq) : UnitSort.None;
+        bool place = sort == UnitSort.None;
+        Load? load = request ? null : FlightBoard.OwnLoad();
+        foreach (FlightTask task in place ? FlightRules.Settable : UnitRules.Tasks(sort))
+        {
+            if (load.HasValue && !load.Value.Suits(task)) continue;
+            // A unit to bring something to is a ship.
+            choices.Add(new Choice(Coloured(task), () => Choose(task), task != FlightTask.Transport ? null
+                : Loads(request, !place || TaskAim.IsWater(position), delivery => Choose(FlightTask.Transport, delivery))));
+        }
+        if (choices.Count == 0) choices.Add(new Choice("<alpha=#66>NOT WITH THIS LOAD"));
+        return choices;
 
         void Choose(FlightTask task, Delivery delivery = Delivery.None)
         {
-            if (_request) TaskRequests.Create(task, position, delivery: delivery);
-            else FlightBoard.SetOwnTask(task, position, delivery: delivery);
+            // It may have been destroyed while you were choosing.
+            Unit still = !place && unit != null && !unit.disabled ? unit : null;
+            if (still != null && hq.TryGetKnownPosition(still, out GlobalPosition known)) position = known;
+            if (request) TaskRequests.Create(task, position, still, delivery);
+            else FlightBoard.SetOwnTask(task, position, unit: still, delivery: delivery);
             Finish();
         }
     }
 
     // What a transport could bring there, beside TRANSPORT itself. For your own task, only what you have aboard.
-    private List<(string, UnityAction)> Loads(bool water, System.Action<Delivery> choose)
+    private static List<Choice> Loads(bool request, bool water, System.Action<Delivery> choose)
     {
-        var loads = new List<(string, UnityAction)>();
+        var loads = new List<Choice>();
         GameManager.GetLocalPlayer<Player>(out var me);
         foreach (Delivery delivery in Deliveries.For(water))
         {
-            if (!_request && me != null && me.Aircraft != null && !TransportGuess.Suits(me.Aircraft, delivery)) continue;
-            loads.Add(($"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(FlightTask.Transport))}>{Deliveries.Name(delivery)}</color>", () => choose(delivery)));
+            if (!request && me != null && me.Aircraft != null && !TransportGuess.Suits(me.Aircraft, delivery)) continue;
+            loads.Add(new Choice($"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(FlightTask.Transport))}>{Deliveries.Name(delivery)}</color>", () => choose(delivery)));
         }
         return loads;
     }
@@ -164,109 +207,35 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
 
     private static Object Followed(Aircraft aircraft) => aircraft.Player != null ? aircraft.Player : aircraft;
 
-    // Only what makes sense for that unit, and to the place under it for everything else.
-    private void ShowUnitMenu(Vector2 cursor, Camera camera, GlobalPosition position, Unit unit)
+    private static string Coloured(FlightTask task) =>
+        $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(task))}>{FlightRules.Name(task)}</color>";
+
+    // A plain ping, with the other kinds beside it. On a unit it goes where that goes.
+    private static Choice PingChoice(GlobalPosition position, Unit unit)
     {
-        FactionHQ hq = SceneSingleton<DynamicMap>.i.HQ;
-        string name = unit is Aircraft { Player: { } player } && player != null && unit.NetworkHQ == hq
-            ? player.GetDisplayName(PlayerNameContext.Other) : UnitTarget.Name(unit);
-        name = name.Replace("<", "").Replace(">", "");
-        int transport = -1;
-        if (name.Length > 18) name = name.Substring(0, 17).TrimEnd() + "..";
-        var choices = new List<(string, UnityAction)>();
-        if (_request && _atCursor) choices.Add(RequestHeading);
-        choices.Add(("<alpha=#99>" + name, () => { }));
-        if (CanFollow(unit, hq))
-        {
-            Object leader = Followed((Aircraft)unit);
-            choices.Add(("JOIN MISSION", () => Follow(false)));
-            choices.Add(("ESCORT", () => Follow(true)));
+        var others = new List<Choice>();
+        foreach (PingType type in PingRules.Types)
+            if (type != PingType.Ping) others.Add(new Choice(Name(type), () => Make(type)));
+        return new Choice(Name(PingType.Ping), () => Make(PingType.Ping), others);
 
-            void Follow(bool escort)
-            {
-                FlightBoard.Follow(leader, escort);
-                Finish();
-            }
-        }
-        else
-        {
-            Load? load = _request ? null : FlightBoard.OwnLoad();
-            foreach (FlightTask task in UnitRules.Tasks(UnitTarget.SortOf(unit, hq)))
-            {
-                if (load.HasValue && !load.Value.Suits(task)) continue;
-                if (task == FlightTask.Transport) transport = choices.Count;
-                choices.Add((Coloured(task), () => Choose(task)));
-            }
-            if (choices.Count == 1) choices.Add(("<alpha=#66>NOT WITH THIS LOAD", () => { }));
-        }
-        choices.Add(("THIS PLACE", () => ShowMenu(cursor, camera, position)));
-        AddRequest(choices, () =>
-        {
-            // There is nothing to ask for about a teammate's aircraft, nor about what has just been destroyed.
-            if (UnitTarget.SortOf(unit, hq) != UnitSort.None) ShowUnitMenu(cursor, camera, position, unit);
-            else ShowMenu(cursor, camera, position);
-        });
-        AddEnd(choices);
-        if (_menu != null) Destroy(_menu);
-        _menu = TaskMenu.Show((RectTransform)transform, cursor, camera, _template, choices, 190f, i => i == transport
-            ? Loads(true, delivery => Choose(FlightTask.Transport, delivery)) : null, PingChoices(position, unit));
+        static string Name(PingType type) => $"<color=#{ColorUtility.ToHtmlStringRGB(Markers.Colour(type))}>{PingRules.Name(type)}</color>";
 
-        void Choose(FlightTask task, Delivery delivery = Delivery.None)
+        void Make(PingType type)
         {
-            // It may have been destroyed while you were choosing.
             Unit still = unit != null && !unit.disabled ? unit : null;
-            if (still != null && hq.TryGetKnownPosition(still, out GlobalPosition known)) position = known;
-            if (_request) TaskRequests.Create(task, position, still, delivery);
-            else FlightBoard.SetOwnTask(task, position, unit: still, delivery: delivery);
+            if (still != null && SceneSingleton<DynamicMap>.i.HQ.TryGetKnownPosition(still, out GlobalPosition known)) position = known;
+            Pings.Make(type, position, still);
             Finish();
         }
     }
 
-    private static string Coloured(FlightTask task) =>
-        $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(task))}>{FlightRules.Name(task)}</color>";
-
-    // Null where there is nobody to ping for. A ping on a unit goes where that goes.
-    private List<(string, UnityAction)> PingChoices(GlobalPosition position, Unit unit = null)
-    {
-        if (_request || !Pings.Possible) return null;
-        var pings = new List<(string, UnityAction)>();
-        foreach (PingType type in PingRules.Types)
-            pings.Add(($"<color=#{ColorUtility.ToHtmlStringRGB(Markers.Colour(type))}>{PingRules.Name(type)}</color>", () =>
-            {
-                Unit still = unit != null && !unit.disabled ? unit : null;
-                if (still != null && SceneSingleton<DynamicMap>.i.HQ.TryGetKnownPosition(still, out GlobalPosition known)) position = known;
-                Pings.Make(type, position, still);
-                Finish();
-            }));
-        return pings;
-    }
-
-    private static (string, UnityAction) RequestHeading => ("<alpha=#99>REQUEST", () => { });
-
-    // Opened at the cursor, the menu can ask the team instead, for the same spot or unit.
-    private void AddRequest(List<(string, UnityAction)> choices, UnityAction show)
-    {
-        if (!_atCursor || _request) return;
-        if (TaskRequests.Full) choices.Add(($"<alpha=#66>{RequestRules.Most} REQUESTS", () => { }));
-        else choices.Add(("REQUEST TASK", () =>
-        {
-            _request = true;
-            show();
-        }));
-    }
-
     // Opened at the cursor the menu has not been asked for a task, so it says what there is to cancel.
-    private void AddEnd(List<(string, UnityAction)> choices)
+    private static void AddOver(List<Choice> choices)
     {
-        if (!_atCursor || _request)
-        {
-            choices.Add(("CANCEL", Finish));
-            return;
-        }
-        if (Pings.HasOwn) choices.Add(("CANCEL PING", () => Then(Pings.Cancel)));
-        if (FlightBoard.HasOwnTask) choices.Add(("CANCEL TASK", () => Then(FlightBoard.ClearOwnTask)));
-        if (TaskRequests.Calling) choices.Add(("CANCEL HELP", () => Then(TaskRequests.ToggleHelp)));
-        choices.Add(("CLOSE", Finish));
+        if (Pings.HasOwn) choices.Add(new Choice("CANCEL PING", () => Then(Pings.Cancel)));
+        if (FlightBoard.HasOwnTask) choices.Add(new Choice("CANCEL TASK", () => Then(FlightBoard.ClearOwnTask)));
+        if (TaskRequests.Calling) choices.Add(new Choice("CANCEL HELP", () => Then(TaskRequests.ToggleHelp)));
+        choices.Add(new Choice("CLOSE", Finish));
 
         static void Then(UnityAction cancel)
         {

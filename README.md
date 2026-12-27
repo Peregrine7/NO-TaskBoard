@@ -169,8 +169,8 @@ else gets a line of team chat, such as `Requesting a strike on Maris Airport Fd4
 
 Point something out to your team, without typing:
 
-- **On the map,** for a minute: press the **middle mouse button** on the full-screen map, or **SET TASK** and a click, and
-  choose **PING**, **ENEMY** or **DEFEND** beside the tasks. On a unit, the ping goes with it, as for a selected target. Until you have an aircraft the game uses the middle
+- **On the map,** for a minute: press the **middle mouse button** on the full-screen map and choose **PING**, or **ENEMY** or
+  **DEFEND** from the arrow beside it. **SET TASK** and a click has the same at the end of its list. On a unit, the ping goes with it, as for a selected target. Until you have an aircraft the game uses the middle
   button to move the camera.
 - **Your selected target:** press **P** in flight. The marker sits on the target for as long as your side sees it, up to
   five minutes. Once it is out of sight the marker stays where the target was **last seen**, says so, and goes after another
@@ -178,7 +178,8 @@ Point something out to your team, without typing:
 
 Teammates with Task Board see a ping as one of the game's **own objective markers**, with your name, on both maps and the HUD. The
 mission's own markers stay as they are: the HUD points at up to three pings **besides** them, the nearest first.
-**REQUEST TASK** in the same menu asks your team instead, as [CREATE REQUEST](#ask-your-team) does.
+**SET MY TASK** and **REQUEST TASK** in the same menu open the tasks for that spot or unit, for you or to
+[ask your team](#ask-your-team).
 Press the button again to close the menu. **CANCEL PING**, **CANCEL TASK** and **CANCEL HELP** in it take back what you have open.
 You have one ping at a time, and can make a new one every five seconds, up to six a minute. To change the keys, or use joystick buttons, bind
 **Task Board Ping Target** and **Task Board Map Menu** in the game's flight controls. With nothing bound, the map menu stays on
