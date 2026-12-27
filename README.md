@@ -118,6 +118,7 @@ and turns red when somebody calls for help.
   <img src="docs/images/click-map.jpg" width="222" alt="After CLICK MAP: the list of tasks to ask for, each in the colour of its line, over the map">
 
 - **Requests** nobody has taken come first, then those with players on them, who are listed underneath.
+- **Tasks from the server** are listed with the requests, on servers that have them. Any number of players can join one.
   Players already flying the same task near there are moved under the request and shown as nearby until somebody joins it. The line in team chat
   says how many, such as `Requesting CAP north of Maris Airport Fd42 (2 already on it)`.
 - **Player tasks** come after: what players have set for themselves, then, fainter, what Task Board works out they are doing.
