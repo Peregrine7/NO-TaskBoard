@@ -35,26 +35,30 @@ internal static class UnitRules
 
     internal static bool Fits(FlightTask task, UnitSort sort) => Array.IndexOf(Tasks(sort), task) >= 0;
 
-    // Once the first is destroyed, the task moves on to one like it that is no further from there than this.
-    internal static float Nearby(UnitSort sort) => sort switch
+    // Once the first is destroyed, the task moves on to one like it that is no further from there than this. Air defences
+    // stay with the site they protect, unless its pilot has `selected` the next one.
+    internal static float Nearby(UnitSort sort, bool selected = false) => sort switch
     {
         UnitSort.Missile or UnitSort.Nuke => 30000f,
         UnitSort.Aircraft or UnitSort.Ship => 20000f,
-        UnitSort.Radar => 10000f,
+        UnitSort.Radar => selected ? 10000f : 3000f,
         UnitSort.Vehicle or UnitSort.Building => 5000f,
         _ => 0f
     };
 
     // How well another unit takes its place, lower is better; none if it does not. The same type comes first. One
     // nuclear missile is as bad as the next, whatever type it is, but other missiles have little in common.
-    internal static float? Score(UnitSort sort, UnitSort other, bool sameType, float distance)
+    internal static float? Score(UnitSort sort, UnitSort other, bool sameType, float distance, bool selected = false)
     {
-        if (sort != other || distance > Nearby(sort) || sort == UnitSort.Missile && !sameType) return null;
+        if (sort != other || distance > Nearby(sort, selected) || sort == UnitSort.Missile && !sameType) return null;
         return sameType ? distance : distance + Nearby(sort);
     }
 
     // Goes on looking for this long: the next missile of a salvo may only just have been seen.
     internal const float LookSeconds = 30f;
+
+    // These stay where they are, near enough: going from one to the next must not lead on to another objective.
+    internal static bool IsOnGround(UnitSort sort) => sort is UnitSort.Radar or UnitSort.Vehicle or UnitSort.Building;
 
     // How far a moving unit gets before teammates are told of its place again. Their Task Board follows the unit itself;
     // the place is for versions that cannot.

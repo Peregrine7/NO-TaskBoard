@@ -30,9 +30,11 @@ internal sealed class FlightEntry
     internal FlightEntry Leader;
     internal bool Escort;
     internal int Depth;
-    // An escort's destination is its leader; this is what it has selected on the side.
-    internal GlobalPosition? EscortTarget;
-    internal FlightTask EscortTargetTask;
+    // What it has selected on the side: an escort, whose destination is its leader, or anyone going for something that is
+    // not what their task is about.
+    internal Unit Lock;
+    internal GlobalPosition? LockAt;
+    internal FlightTask LockTask;
 }
 
 // A task somebody chose: yours, or one a teammate shared. Teammates state their own phase.
@@ -46,6 +48,7 @@ internal sealed class SetTask
     // Enemies picked for this task so far, to know when they are all gone.
     internal readonly HashSet<Unit> Targets = new();
     internal bool TargetsDestroyed;
+    internal float DestroyedAt = -1f;
     // Whose request this answers, by Steam ID, and which.
     internal (ulong Owner, int Number)? Request;
     // What it is about, if that is a unit rather than a place. The place is then wherever that is.
@@ -447,6 +450,7 @@ internal static class FlightBoard
         {
             facts.Target = Kind(target);
             facts.TargetDistance = FastMath.Distance(here, targetPosition);
+            facts.Asked = facts.Target == TargetKind.Air && TaskRequests.IsToIntercept(target);
         }
         PilotDismounted pilot = null;
         GlobalPosition pilotPosition = default;
@@ -494,6 +498,13 @@ internal static class FlightBoard
             target = pilot;
             targetPosition = pilotPosition;
         }
+        bool aside = entry.Human && FlightRules.IsAside(task, facts.Target);
+        if (target != null && entry.Intent.Phase != FlightPhase.Rtb && (entry.Escort || aside && facts.WeaponRange > 0f))
+        {
+            entry.Lock = target;
+            entry.LockAt = targetPosition;
+            entry.LockTask = FlightRules.TaskAgainst(facts.Target);
+        }
         if (entry.Intent.Phase == FlightPhase.Rtb)
         {
             if (home != null) Aim(entry, home.center.GlobalPosition(), FlightRules.PlaceName(home.SavedAirbase.DisplayName));
@@ -501,12 +512,7 @@ internal static class FlightBoard
         else if (entry.Escort)
         {
             Aim(entry, set.Position, leader.Human ? leader.Pilot : "AI " + FlightRules.Nickname(leader.Airframe));
-            if (target != null)
-            {
-                entry.Target = target;
-                entry.EscortTarget = targetPosition;
-                entry.EscortTargetTask = FlightRules.TaskAgainst(facts.Target);
-            }
+            entry.Target = target;
         }
         // A unit they set their task on comes before whatever else they select on the way. Staying with a ship does not.
         else if (set is { Leader: null, Target: { Gone: false } on } && (on.Sort != UnitSort.OwnShip || target == null))
@@ -514,8 +520,8 @@ internal static class FlightBoard
             entry.Target = on.Unit;
             Aim(entry, on.Position, PlaceNames.OfTarget(on.Unit, on.Position, task));
         }
-        // Whatever a player has selected is where their line goes, whether or not it is what they came for.
-        else if (target != null && task is not (FlightTask.Transport or FlightTask.Awacs) && (entry.Human || !entry.Intent.Likely && !FlightRules.IsDrones(task)))
+        // Whatever a player has selected is where their line goes, as long as their task could be about it.
+        else if (target != null && !aside && task is not (FlightTask.Transport or FlightTask.Awacs) && (entry.Human || !entry.Intent.Likely && !FlightRules.IsDrones(task)))
         {
             entry.Target = target;
             Aim(entry, targetPosition, PlaceNames.OfTarget(target, targetPosition, task));
@@ -555,8 +561,8 @@ internal static class FlightBoard
         if (set != null || !entry.Human || Plugin.GuessTasks.Value) return entry;
         // A player who has set nothing has nothing: no task, and nowhere to point at.
         entry.Intent = new FlightIntent(FlightTask.None, entry.Intent.Phase == FlightPhase.Ground ? FlightPhase.Ground : FlightPhase.EnRoute);
-        entry.Position = null;
-        entry.Target = null;
+        entry.Position = entry.LockAt = null;
+        entry.Target = entry.Lock = null;
         entry.EtaMinutes = null;
         entry.Guessed = entry.Area = false;
         return entry;
@@ -648,6 +654,8 @@ internal static class FlightBoard
         bool rescue = set.Task == FlightTask.Csar;
         // Over once everybody there has been picked up.
         if (rescue && set.Leader == null) DownedPilots.AddNear(set.Position, set.Targets);
+        bool own = set == _own && set.Leader == null, suppress = own && set.Task == FlightTask.Sead && set.Target == null;
+        if (suppress) UnitTarget.AddAirDefences(set.Position, set.Targets, hq);
         bool chasing = set.Target is { Gone: false };
         bool engaged = attack && (set.Target != null ? chasing && aircraft.weaponManager.GetTargetList().Contains(set.Target.Unit) : Engaged(set, aircraft, hq));
         set.TargetsDestroyed = set.Target != null ? attack && !chasing : set.Targets.Count > 0 && !engaged && !AnyAlive(set.Targets);
@@ -678,6 +686,15 @@ internal static class FlightBoard
         // Down beside the pilot is the job itself.
         if (rescue && phase == FlightPhase.Ground && !atBase && distance <= FlightRules.StationRadius(set.Task, facts)) phase = FlightPhase.Active;
         finished = set.Station.Finished;
+        // The unit it was about is gone, or every air defence there, and there has been time for another one to turn up.
+        // Teammates hear of it from whoever's task it is.
+        if (!set.TargetsDestroyed) set.DestroyedAt = -1f;
+        else if (set.DestroyedAt < 0f) set.DestroyedAt = Time.timeSinceLevelLoad;
+        else if (own && (suppress || set.Target != null) && Time.timeSinceLevelLoad - set.DestroyedAt > UnitRules.LookSeconds)
+        {
+            finished = true;
+            HelpKey.Say($"{FlightRules.Name(set.Task)} complete");
+        }
         return new FlightIntent(set.Task, set.Declared ?? phase);
     }
 
@@ -690,9 +707,10 @@ internal static class FlightBoard
             if (unit == null || unit.disabled || unit.definition == null || unit.NetworkHQ == null || unit.NetworkHQ == hq
                 || !hq.TryGetKnownPosition(unit, out GlobalPosition position)) continue;
             if (unit is PilotDismounted) continue;
-            bool air = Kind(unit) == TargetKind.Air;
+            TargetKind kind = Kind(unit);
+            bool air = kind == TargetKind.Air;
             if (set.Task == FlightTask.Intercept ? !air
-                : air || Flat(position - set.Position).magnitude > FlightRules.TargetArea) continue;
+                : air || set.Task == FlightTask.Sead && kind == TargetKind.Surface || Flat(position - set.Position).magnitude > FlightRules.TargetArea) continue;
             set.Targets.Add(unit);
             engaged = true;
         }

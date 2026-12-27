@@ -39,6 +39,13 @@ Task(bomber with { Target = TargetKind.Surface, TargetDistance = 30000f }, Fligh
 Task(bomber with { Target = TargetKind.Surface, TargetDistance = 8000f }, FlightTask.Strike, FlightPhase.Active, false, "Target in range");
 Task(bomber with { Target = TargetKind.Air, TargetDistance = 9000f }, FlightTask.Intercept, FlightPhase.EnRoute, false, "Real target beats loadout");
 Task(bomber with { Target = TargetKind.Ship }, FlightTask.AntiShip, FlightPhase.Active, false, "Ship target");
+var detour = bomber with { Human = true, Target = TargetKind.Air, TargetDistance = 5000f };
+Task(detour, FlightTask.Strike, FlightPhase.EnRoute, true, "A player's strike does not become an intercept by itself");
+Task(detour with { Asked = true }, FlightTask.Intercept, FlightPhase.Active, false, "Unless a teammate asked for that very one");
+Task(detour with { Asked = true, WeaponRange = 0f }, FlightTask.Strike, FlightPhase.EnRoute, true, "But not with nothing to shoot it with");
+Expect(FlightRules.IsAside(FlightTask.Sead, TargetKind.Air) && FlightRules.IsAside(FlightTask.Strike, TargetKind.Air) && FlightRules.IsAside(FlightTask.Cap, TargetKind.Surface), true, "Nothing to do with the task");
+Expect(FlightRules.IsAside(FlightTask.Sead, TargetKind.Radar) || FlightRules.IsAside(FlightTask.Sead, TargetKind.Surface) || FlightRules.IsAside(FlightTask.Intercept, TargetKind.Air)
+    || FlightRules.IsAside(FlightTask.Recon, TargetKind.Air) || FlightRules.IsAside(FlightTask.Cap, TargetKind.None), false, "What the task could be about");
 Task(bomber with { Target = TargetKind.Radar }, FlightTask.Sead, FlightPhase.Active, false, "Radar target");
 Task(bomber with { AnyAmmo = false, Target = TargetKind.Surface }, FlightTask.Rtb, FlightPhase.Rtb, false, "Winchester returns even with a target");
 Task(bomber with { OrdnanceSpent = true }, FlightTask.Rtb, FlightPhase.Rtb, false, "Only guns left and no target returns");
@@ -622,6 +629,9 @@ Expect(UnitRules.Score(UnitSort.Nuke, UnitSort.Nuke, false, 100f).HasValue, true
 Expect(UnitRules.Score(UnitSort.Missile, UnitSort.Missile, false, 100f).HasValue, false, "Not any other missile");
 Expect(UnitRules.Score(UnitSort.Nuke, UnitSort.Missile, false, 100f).HasValue, false, "Not from a nuclear missile to another kind");
 Expect(UnitRules.Score(UnitSort.Nuke, UnitSort.Nuke, true, 30001f).HasValue, false, "Not too far off");
+Expect(UnitRules.Score(UnitSort.Radar, UnitSort.Radar, true, 3000f).HasValue, true, "SEAD goes on to the next one at the site");
+Expect(UnitRules.Score(UnitSort.Radar, UnitSort.Radar, true, 3001f).HasValue, false, "But not to another site");
+Expect(UnitRules.Score(UnitSort.Radar, UnitSort.Radar, true, 10000f, true).HasValue, true, "Unless its pilot selects one there");
 Expect(RequestMessage.TryParse(RequestMessage.Unit(uint.MaxValue), out RequestMessage unitOf) && unitOf.Topic == RequestTopic.Unit && unitOf.UnitId == uint.MaxValue, true, "The unit of a task");
 Expect(RequestMessage.TryParse(RequestMessage.Mark(3, 4182), out RequestMessage mark) && mark.Topic == RequestTopic.Mark && mark.Number == 3 && mark.UnitId == 4182, true, "The unit of a request");
 Expect(TaskMessage.TryParse(RequestMessage.Unit(4182), out _), false, "Which is not a task");

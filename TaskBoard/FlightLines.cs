@@ -23,6 +23,7 @@ internal sealed class FlightLines : MonoBehaviour
         internal FlightEntry Entry;
         internal FlightTask Task;
         internal GlobalPosition Position;
+        internal Unit Target;
     }
 
     private readonly List<Mark> _marks = new();
@@ -85,14 +86,12 @@ internal sealed class FlightLines : MonoBehaviour
                 Aircraft leader = entry.Leader?.Aircraft;
                 if (leader != null && !leader.disabled)
                     Place(Next(ref used), entry, leader.GlobalPosition(), FlightTask.Escort, entry.Escort && !home, false, null, factor, inverse);
-                if (entry.Escort && !home)
-                {
-                    if (entry.EscortTarget.HasValue)
-                        Place(Next(ref used), entry, entry.EscortTarget.Value, entry.EscortTargetTask, true, false, entry.Target, factor, inverse);
-                }
+                if (entry.LockAt.HasValue)
+                    Place(Next(ref used), entry, entry.LockAt.Value, entry.LockTask, true, false, entry.Lock, factor, inverse);
+                if (entry.Escort && !home) continue;
                 // Your own RTB is drawn as RTB even though the list keeps naming the task you set.
                 // A mere guess at where you are going yourself is not drawn.
-                else if (entry.Position.HasValue && !(entry.Mine && entry.Area))
+                if (entry.Position.HasValue && !(entry.Mine && entry.Area))
                     Place(Next(ref used), entry, entry.Position.Value, home ? FlightTask.Rtb : entry.Intent.Task, true, entry.Area, entry.Target, factor, inverse);
             }
         }
@@ -109,7 +108,7 @@ internal sealed class FlightLines : MonoBehaviour
             if (mark.Request == null && mark.Entry == null || !mark.End.gameObject.activeSelf
                 || !RectTransformUtility.RectangleContainsScreenPoint(mark.End, cursor, camera)) continue;
             return mark.Request != null ? FollowMenu.For(mark.Request)
-                : FollowMenu.For(mark.Task, mark.Position, mark.Entry.Target, mark.Entry.Delivery);
+                : FollowMenu.For(mark.Task, mark.Position, mark.Target, mark.Entry.Delivery);
         }
         return new();
     }
@@ -198,12 +197,12 @@ internal sealed class FlightLines : MonoBehaviour
         bool locked = target != null && !target.disabled && target.definition != null;
         if (locked && SceneSingleton<DynamicMap>.i.HQ is { } hq && hq != null && hq.TryGetKnownPosition(target, out GlobalPosition known))
             destination = known;
-        if (!entry.Mine && System.Array.IndexOf(FlightRules.Settable, task) >= 0) (mark.Entry, mark.Task, mark.Position) = (entry, task, destination);
+        if (!entry.Mine && System.Array.IndexOf(FlightRules.Settable, task) >= 0) (mark.Entry, mark.Task, mark.Position, mark.Target) = (entry, task, destination, target);
         Vector3 from = OnMap(entry.Aircraft.GlobalPosition(), factor), to = OnMap(destination, factor);
         Vector3 along = to - from;
         Color colour = TaskColours.Of(task);
         bool full = DynamicMap.mapMaximized;
-        float strength = area ? 0.2f : entry.Mine ? 1f : task != FlightTask.Escort && (entry.Intent.Likely || entry.Guessed) ? 0.35f : 0.65f;
+        float strength = area ? 0.2f : entry.Mine ? 1f : task != FlightTask.Escort && (entry.Lock == null || target != entry.Lock) && (entry.Intent.Likely || entry.Guessed) ? 0.35f : 0.65f;
 
         mark.Line.localPosition = from;
         mark.Line.localEulerAngles = new Vector3(0f, 0f, -Mathf.Atan2(along.x, along.y) * Mathf.Rad2Deg);

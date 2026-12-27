@@ -285,6 +285,10 @@ internal static class TaskRequests
             if (!All.Exists(r => r.From == request.From && r.Number == request.Number)) All.Add(request);
     }
 
+    // Somebody asked for this very one, so whoever goes for it is on that, whatever they came for.
+    internal static bool IsToIntercept(Unit unit) =>
+        All.Exists(r => r.Kind == RequestKind.Task && r.Task == FlightTask.Intercept && r.Target is { Gone: false } target && target.Unit == unit);
+
     internal static bool IsCalling(Player player) => player != null && (Helps.ContainsKey(player) || _help != null && _help.From == player);
 
     // After the list of aircraft is made: who is on what, what is over, and in which order it goes.
@@ -388,6 +392,7 @@ internal static class TaskRequests
         {
             TaskRequest request = All[i];
             if (!request.Mine) continue;
+            if (request.Task == FlightTask.Sead && request.Target == null) UnitTarget.AddAirDefences(request.Position, request.Targets, hq);
             // Only its maker decides when it is over, so that everybody sees the same.
             float now = Time.unscaledTime;
             if (!request.Help && request.Players > 0) request.Since = now;

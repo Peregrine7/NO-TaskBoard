@@ -11,6 +11,7 @@ internal struct FlightFacts
 {
     public bool OnGround, Human;
     public TargetKind Target;
+    public bool Asked;              // that target is the very one a teammate asked to have intercepted
     public float TargetDistance, WeaponRange;
     public bool CargoLoaded;
     public FlightTask Drones;       // what the drones aboard are for, or none
@@ -227,6 +228,7 @@ internal static class FlightRules
         if (f.Target == TargetKind.None) return false;
         if (!f.Human) return true;
         if (f.WeaponRange <= 0f) return false;
+        if (f.Asked) return true;
         return LikelyTask(f) switch
         {
             FlightTask.Cap => f.Target == TargetKind.Air && !f.AirSpent,
@@ -234,6 +236,14 @@ internal static class FlightRules
             _ => f.TargetDistance <= f.WeaponRange     // no main weapons to go by, such as a transport
         };
     }
+
+    // Whatever is selected has nothing to do with the task: an aircraft on the way to a target on the ground, or the other way round.
+    internal static bool IsAside(FlightTask task, TargetKind target) => task switch
+    {
+        FlightTask.Strike or FlightTask.Sead or FlightTask.AntiShip or FlightTask.DroneStrike => target == TargetKind.Air,
+        FlightTask.Intercept or FlightTask.Cap or FlightTask.DroneCap or FlightTask.MissileDefence => target is not (TargetKind.None or TargetKind.Air),
+        _ => false
+    };
 
     // Out of the weapons this task needs, whatever else is still aboard.
     internal static bool Spent(FlightTask task, in FlightFacts f) => task switch

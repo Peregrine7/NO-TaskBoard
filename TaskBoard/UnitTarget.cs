@@ -14,12 +14,15 @@ internal sealed class UnitTarget
     // What teammates were last told of where it is.
     internal GlobalPosition Said { get; private set; }
     private UnitDefinition _type;
+    // Where the last one was that somebody picked, rather than this moving on to it by itself.
+    private GlobalPosition _picked;
     private float _lostAt;
+    private bool _moved;
 
     private UnitTarget(Unit unit, UnitSort sort, GlobalPosition known)
     {
         Sort = sort;
-        Said = known;
+        Said = _picked = known;
         Set(unit, known);
     }
 
@@ -61,7 +64,12 @@ internal sealed class UnitTarget
         if (SortOf(Unit, hq) == Sort)
         {
             // Forgotten by your side: the last place it was known at will have to do.
-            if (hq.TryGetKnownPosition(Unit, out GlobalPosition known)) Position = known;
+            if (hq.TryGetKnownPosition(Unit, out GlobalPosition known))
+            {
+                // Aircraft and ships are followed wherever they go.
+                if (!_moved || !UnitRules.IsOnGround(Sort)) _picked = known;
+                Position = known;
+            }
         }
         else
         {
@@ -80,7 +88,8 @@ internal sealed class UnitTarget
         if (SortOf(Unit, hq) == Sort && selected.Contains(Unit)) return false;
         if (!Best(selected, hq, true, out Unit best, out GlobalPosition at)) return false;
         Set(best, at);
-        Said = at;
+        Said = _picked = at;
+        _moved = false;
         return true;
     }
 
@@ -88,7 +97,16 @@ internal sealed class UnitTarget
     {
         if (!Best(UnitRegistry.allUnits, hq, false, out Unit best, out GlobalPosition at)) return false;
         Set(best, at);
+        _moved = true;
         return true;
+    }
+
+    // Every air defence your side knows of at this place: with all of them destroyed, SEAD there is done.
+    internal static void AddAirDefences(GlobalPosition place, HashSet<Unit> to, FactionHQ hq)
+    {
+        foreach (Unit unit in UnitRegistry.allUnits)
+            if (SortOf(unit, hq) == UnitSort.Radar && hq.TryGetKnownPosition(unit, out GlobalPosition known)
+                && TaskRequests.Flat(known - place) <= UnitRules.Nearby(UnitSort.Radar)) to.Add(unit);
     }
 
     private bool Best(List<Unit> among, FactionHQ hq, bool selected, out Unit best, out GlobalPosition at)
@@ -100,7 +118,7 @@ internal sealed class UnitTarget
         {
             // Not one that was last seen somewhere else long ago.
             if (SortOf(unit, hq) != Sort || !hq.TryGetKnownPosition(unit, out GlobalPosition known) || !selected && !hq.IsTargetPositionAccurate(unit, 1000f)
-                || UnitRules.Score(Sort, Sort, unit.definition == _type, TaskRequests.Flat(known - Position)) is not { } score || score >= lowest) continue;
+                || UnitRules.Score(Sort, Sort, unit.definition == _type, TaskRequests.Flat(known - (selected ? Position : _picked)), selected) is not { } score || score >= lowest) continue;
             lowest = score;
             best = unit;
             at = known;
