@@ -66,7 +66,7 @@ internal static class KeyActions
     {
         HelpKey.Action = Add(__instance, "TaskBoardRequestHelp", "Task Board Request Help") ?? HelpKey.Action;
         LookAtTask.Action = Add(__instance, "TaskBoardLookAtTask", "Task Board Look At Task") ?? LookAtTask.Action;
-        Pings.MenuAction = Add(__instance, "TaskBoardMapMenu", "Task Board Map Menu") ?? Pings.MenuAction;
+        Pings.MenuAction = Add(__instance, "TaskBoardOpenMapMenu", "Task Board Map Menu") ?? Pings.MenuAction;
         Pings.TargetAction = Add(__instance, "TaskBoardPingTarget", "Task Board Ping Target") ?? Pings.TargetAction;
         try
         {
