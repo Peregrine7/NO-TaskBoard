@@ -554,7 +554,9 @@ internal sealed class TaskScreen : MonoBehaviour
         // Players only: green with Task Board, grey without, as far as is known.
         row.Mod.enabled = entry.Human;
         row.Mod.color = entry.Mine || TaskSharing.HasMod(entry.Player) ? new Color(0.3f, 0.9f, 0.4f, 0.8f) : new Color(0.75f, 0.75f, 0.75f, 0.5f);
-        string how = entry.Leader != null && !entry.Escort ? "joined" : entry.Shared ? "shared" : "";
+        string how = entry.Leader != null && !entry.Escort ? "joined" : entry.Shared ? "shared"
+            // Worked out rather than set, so there is nothing for CLEAR to clear.
+            : entry.Mine && !FlightBoard.HasOwnTask && intent.Task is not (FlightTask.None or FlightTask.Rtb) ? "auto" : "";
         string note = how.Length == 0 ? "" : $" ({how})";
         string stage = entry.Landed ? "LANDED" : FlightRules.Name(intent.Phase);
         string arrow = $" {Arrow(row.Left)} ";

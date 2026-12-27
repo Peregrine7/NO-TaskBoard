@@ -74,7 +74,7 @@ area or, for attackers, the nearest known enemy group on the ground or objective
 Press **SET TASK**, click the map and choose. The menu offers what your aircraft and its load are fit for,
 each in the colour of its line. You need an aircraft for this and for joining or escorting, though it may still be parked. Your stage then updates by itself: en route, active, and RTB once you run out
 of weapons, head home or leave the area. Landing at a base or losing your aircraft ends the task,
-and **CLEAR** drops it at any time.
+and **CLEAR** drops it at any time. Players who have not set a task show **NO TASK**, unless `GuessTasks` in the [settings](#settings) is on. Your own is then marked **(auto)**.
 
 <!-- IMAGE 4: docs/images/set-task.gif -->
 
@@ -204,6 +204,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
 | `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request, call for help or ping. Same as the TEAM CHAT button. |
 | `ShareWithTaskBoard` | `true` | Shows the task you set to teammates with Task Board. Requests, calls for help and answers to them reach them either way. |
+| `GuessTasks` | `false` | Works out a task for players who have not set one. AI aircraft always show one. |
 | `HudMessages` | `true` | On servers that take the place of team chat: says on the HUD what teammates with Task Board set, ask for and ping. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |

@@ -459,6 +459,13 @@ internal static class FlightBoard
             Aim(entry, area, PlaceNames.InList(area, task));
         }
         entry.EtaMinutes = Eta(entry, here);
+        if (set != null || !entry.Human || Plugin.GuessTasks.Value) return entry;
+        // A player who has set nothing has nothing: no task, and nowhere to point at.
+        entry.Intent = new FlightIntent(FlightTask.None, entry.Intent.Phase == FlightPhase.Ground ? FlightPhase.Ground : FlightPhase.EnRoute);
+        entry.Position = null;
+        entry.Target = null;
+        entry.EtaMinutes = null;
+        entry.Guessed = entry.Area = false;
         return entry;
     }
 

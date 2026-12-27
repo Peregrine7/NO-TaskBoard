@@ -85,7 +85,8 @@ internal sealed class FlightLines : MonoBehaviour
                         Place(Next(ref used), entry, entry.EscortTarget.Value, entry.EscortTargetTask, true, false, entry.Target, factor, inverse);
                 }
                 // Your own RTB is drawn as RTB even though the list keeps naming the task you set.
-                else if (entry.Position.HasValue)
+                // A mere guess at where you are going yourself is not drawn.
+                else if (entry.Position.HasValue && !(entry.Mine && entry.Area))
                     Place(Next(ref used), entry, entry.Position.Value, home ? FlightTask.Rtb : entry.Intent.Task, true, entry.Area, entry.Target, factor, inverse);
             }
         }

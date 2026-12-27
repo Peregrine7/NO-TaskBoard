@@ -15,6 +15,7 @@ public class Plugin : BaseUnityPlugin
     internal static ConfigEntry<bool> ShowLines;
     // The line of team chat, and what teammates' Task Boards are told of your task.
     internal static ConfigEntry<bool> ShareTask, ShareWithTaskBoard;
+    internal static ConfigEntry<bool> GuessTasks;
     internal static ConfigEntry<bool> HudMessages;
     internal static ConfigEntry<bool> PlaceNames;
     internal static ConfigEntry<bool> CompassMarker;
@@ -34,6 +35,8 @@ public class Plugin : BaseUnityPlugin
             "Post one line to team chat under your name when you set a task, make a request, call for help or ping. On servers that tell the others themselves, it is for what the server is told. The TEAM CHAT button on the TASK screen changes this too.");
         ShareWithTaskBoard = Config.Bind("Tasks", "ShareWithTaskBoard", true,
             "Show the task you set to teammates with Task Board, on their TASK screen and map. It goes to them through Steam. Requests, calls for help and your answers to them reach them either way.");
+        GuessTasks = Config.Bind("Tasks", "GuessTasks", false,
+            "Work out a task for players who have not set one, you included, from their aircraft, weapons and targets. AI aircraft always show what they are worked out to be doing.");
         HudMessages = Config.Bind("Tasks", "HudMessages", true,
             "On servers that take the place of the lines of team chat: say on the HUD what teammates with Task Board set, ask for and ping.");
         PlaceNames = Config.Bind("Tasks", "PlaceNames", true,
