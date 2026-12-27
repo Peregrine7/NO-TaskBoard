@@ -124,7 +124,7 @@ and turns red when somebody calls for help.
 
 <img src="docs/images/tasks-page.jpg" width="262" alt="The TASK LIST page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">
 
-- **HELP!** calls teammates to your aircraft. It follows you, and ends after 3 minutes, when you land at a base or lose the
+- **HELP!** calls teammates to your aircraft. They choose **ASSIST** on it, in the list or on the map, to escort you. The call follows you, and ends after 3 minutes, when you land at a base or lose the
   aircraft, or when you press it again.
   Whoever you follow can answer too: you then stop following them. That takes 0.1.7 or later on both sides. To call without opening the map, bind **Task Board Request Help** in the game's
   flight controls, to a key or a joystick button. It has no key until you give it one.
@@ -159,7 +159,7 @@ and turns red when somebody calls for help.
   The same task near the same place is listed once, with everybody on it underneath. CAP and intercepts in the same area
   are listed together, and so are SEAD and strikes.
 
-Click a task to see where it is. Right-click it and choose **JOIN TASK** to make it yours, or **JOIN MISSION** or **ESCORT** for
+Click a task to see where it is. Right-click it and choose **JOIN TASK** to make it yours, or **JOIN MISSION**, **ESCORT** or **ASSIST** for
 somebody who asks for wingmen, an escort or help. JOIN TASK is dim when your aircraft and its load are not fit for it, but still works.
 
 Teammates with this version of Task Board see requests in their list and on their map. With **TEAM CHAT** on, everybody
