@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace TaskBoard;
 
 // SET TASK: a clear sheet over the full-screen map that takes the next click, then a menu of tasks and pings at
-// that spot, or for the unit there. The MapMenu key opens the menu at the cursor straight away. Dragging still pans the map,
+// that spot, or for the unit there. Its own key opens the menu at the cursor straight away. Dragging still pans the map,
 // because the game reads that from the mouse directly.
 internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
 {
@@ -50,7 +50,7 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
         DynamicMap map = SceneSingleton<DynamicMap>.i;
         if (TaskScreen.Instance == null || map == null || map.HQ == null || !DynamicMap.mapMaximized || !map.IsCursorInMapRectangle()) return;
         // Until you have an aircraft the game itself uses the middle button, to move the camera there.
-        if (Plugin.MapMenu.Value.MainKey == KeyCode.Mouse2 && !FlightBoard.CanSetOwn) return;
+        if (Input.GetMouseButtonDown(2) && !FlightBoard.CanSetOwn) return;
         if (IsOpen || !FlightBoard.CanSetOwn && !Pings.Possible) return;
         Open(TaskScreen.Instance.Template);
         _open._atCursor = true;

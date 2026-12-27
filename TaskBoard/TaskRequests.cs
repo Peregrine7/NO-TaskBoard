@@ -381,7 +381,8 @@ internal static class TaskRequests
             // The very task that was asked for comes before one that is as good.
             if (on || (All.Find(r => r.Task == entry.Intent.Task && Matches(entry, r)) ?? All.Find(r => Matches(entry, r))) is not { } same) continue;
             same.Joined.Add(entry);
-            same.Around.Add(entry);
+            // Whoever asked and only happens to fly it still needs others.
+            if (entry == same.Maker || !RequestRules.CountsAsJoined(entry.Intent.Task)) same.Around.Add(entry);
         }
         for (int i = All.Count - 1; i >= 0; i--)
         {

@@ -150,8 +150,9 @@ and turns red when somebody calls for help.
   <img src="docs/images/click-map.jpg" width="222" alt="After CLICK MAP: the list of tasks to ask for, each in the colour of its line, over the map">
 
 - **Requests** nobody has taken come first, then those with players on them, who are listed underneath.
-  Players already flying the same task near there are moved under the request and shown as nearby until somebody joins it,
-  and so is anyone on an intercept in an area you asked for CAP in. The line in team chat
+  Players already flying the same task near there are moved under the request and shown as nearby until somebody joins it.
+  CAP and intercepts in the same area count as joined, whichever of the two you asked for, and so does any kind of transport
+  to the same place. The line in team chat
   says how many, such as `Requesting CAP north of Maris Airport Fd42 (2 already on it)`.
 - **Tasks from the server** are listed with the requests, on servers that have them. Any number of players can join one.
 - **Player tasks** come after: what players have set for themselves, then, fainter, what Task Board works out they are doing.
@@ -178,8 +179,9 @@ Point something out to your team, without typing:
 Teammates with Task Board see a ping as one of the game's **own objective markers**, with your name, on both maps and the HUD. The
 mission's own markers stay as they are: the HUD points at up to three pings **besides** them, the nearest first.
 Press the button again to close the menu. **CANCEL PING**, **CANCEL TASK** and **CANCEL HELP** in it take back what you have open.
-You have one ping at a time, and can make a new one every five seconds, up to six a minute. Both keys can be changed, and can be
-joystick buttons.
+You have one ping at a time, and can make a new one every five seconds, up to six a minute. To change the keys, or use joystick buttons, bind
+**Task Board Ping Target** and **Task Board Map Menu** in the game's flight controls. The map menu shows no key there, but is on
+the middle mouse button until you bind one.
 
 With **TEAM CHAT** on, everyone else on your team gets a line of team chat, such as `Enemy at Fd42`, at most one every ten seconds.
 
@@ -245,8 +247,6 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
 | `ShowMarkers` | `true` | Shows pings as the game's own objective markers. |
 | `HudMarkers` | `3` | How many of them the HUD points at, besides the mission's own. `0` keeps them to the maps. |
-| `MapMenu` | `Mouse2` | Opens the menu of tasks and pings at the cursor on the full-screen map. `Mouse2` is the middle button. |
-| `PingTarget` | `P` | Pings your selected target. |
 | `Colours` section | As above | The line colours. Easier to change on the game's Accessibility settings page. |
 
 ## Build and test

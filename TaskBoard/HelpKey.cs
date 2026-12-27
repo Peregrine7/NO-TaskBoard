@@ -66,6 +66,22 @@ internal static class KeyActions
     {
         HelpKey.Action = Add(__instance, "TaskBoardRequestHelp", "Task Board Request Help") ?? HelpKey.Action;
         LookAtTask.Action = Add(__instance, "TaskBoardLookAtTask", "Task Board Look At Task") ?? LookAtTask.Action;
+        Pings.MenuAction = Add(__instance, "TaskBoardMapMenu", "Task Board Map Menu") ?? Pings.MenuAction;
+        Pings.TargetAction = Add(__instance, "TaskBoardPingTarget", "Task Board Ping Target") ?? Pings.TargetAction;
+        if (Pings.TargetAction is { } ping) AddKey(__instance, ping, KeyboardKeyCode.P);
+    }
+
+    // Among the game's own default keys, which it also gives to players who saved theirs before this action was there.
+    private static void AddKey(InputManager_Base manager, int action, KeyboardKeyCode key)
+    {
+        try
+        {
+            var maps = manager.userData.GetKeyboardMap(0, 0)?.actionElementMaps;
+            if (maps == null || maps.Exists(m => m.actionId == action)) return;
+            if (maps.Exists(m => m.keyboardKeyCode == key)) Plugin.Logger.LogWarning($"{key} is taken by the game, so pinging has no key until you give it one.");
+            else maps.Add(new ActionElementMap(action, ControllerElementType.Button, Pole.Positive, key, ModifierKey.None, ModifierKey.None, ModifierKey.None));
+        }
+        catch (Exception e) { Plugin.Logger.LogError("Default ping key: " + e); }
     }
 
     private static int? Add(InputManager_Base manager, string name, string label)

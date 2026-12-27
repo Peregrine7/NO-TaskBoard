@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using BepInEx.Configuration;
 using NuclearOption.Chat;
 using NuclearOption.MissionEditorScripts;
 using NuclearOption.Networking;
@@ -30,23 +29,22 @@ internal static class Pings
 
     internal static bool Possible => GameManager.gameState == GameState.Multiplayer && GameManager.GetLocalHQ(out _);
 
+    // In the game's flight controls.
+    internal static int? TargetAction, MenuAction;
+
     // The keys, every frame.
     internal static void ReadKeys()
     {
         if (!Plugin.TaskScreen.Value || InputFieldChecker.InsideInputField || CursorManager.GetFlag(CursorFlags.Chat | CursorFlags.GameMenu)) return;
-        if (Pressed(Plugin.MapMenu.Value)) TaskPicker.OpenAtCursor();
+        if (MenuPressed()) TaskPicker.OpenAtCursor();
         if (!Possible || !GameManager.GetLocalAircraft(out Aircraft aircraft) || aircraft.disabled) return;
-        if (Pressed(Plugin.PingTarget.Value)) Target(aircraft);
+        if (TargetAction is { } action && GameManager.playerInput != null && GameManager.playerInput.GetButtonDown(action)) Target(aircraft);
     }
 
-    // Not KeyboardShortcut.IsDown: that wants no other key held, and in flight there nearly always is one.
-    private static bool Pressed(KeyboardShortcut shortcut)
-    {
-        if (!Input.GetKeyDown(shortcut.MainKey)) return false;
-        foreach (KeyCode modifier in shortcut.Modifiers)
-            if (!Input.GetKey(modifier)) return false;
-        return true;
-    }
+    // The game does not take a default for a button it uses itself, so the middle one is it for as long as nothing is bound.
+    private static bool MenuPressed() =>
+        MenuAction is { } action && GameManager.playerInput?.controllers.maps.GetFirstElementMapWithAction(action, false) != null
+            ? GameManager.playerInput.GetButtonDown(action) : Input.GetMouseButtonDown(2);
 
     // The first selected target your side has a position for, at that position.
     private static void Target(Aircraft aircraft)

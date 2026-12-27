@@ -511,6 +511,8 @@ Expect(RequestRules.Similar(FlightTask.Cap, "Maris", FlightTask.Strike, "Maris",
 Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Intercept, null, 10000f) && RequestRules.Similar(FlightTask.Intercept, null, FlightTask.Cap, null, 10000f), true, "CAP and an intercept in the same area");
 Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Intercept, null, 10001f), false, "An intercept elsewhere");
 Expect(RequestRules.SameJob(FlightTask.Cap, FlightTask.DroneCap) || RequestRules.SameJob(FlightTask.Strike, FlightTask.Intercept), false, "Only those two");
+foreach (FlightTask task in FlightRules.Settable)
+    Expect(RequestRules.CountsAsJoined(task), task is FlightTask.Cap or FlightTask.Intercept or FlightTask.Transport, $"{task} near a request");
 Same(RequestRules.HelpLine(new Where("Fd42", "Maris Airport", "north")), "I need help north of Maris Airport Fd42!");
 Same(RequestRules.HelpLine(new Where("Fd42", "Maris Airport")), "I need help near Maris Airport Fd42!");
 Same(RequestRules.HelpLine(new Where("Fd42")), "I need help near Fd42!");

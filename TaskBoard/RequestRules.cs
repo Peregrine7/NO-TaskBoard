@@ -291,6 +291,9 @@ internal static class RequestRules
     internal static bool SameJob(FlightTask task, FlightTask other) =>
         task == other || task is FlightTask.Cap or FlightTask.Intercept && other is FlightTask.Cap or FlightTask.Intercept;
 
+    // Flying one of these near a request is as good as having joined it. Anything else there is only nearby.
+    internal static bool CountsAsJoined(FlightTask task) => task is FlightTask.Cap or FlightTask.Intercept or FlightTask.Transport;
+
     internal static bool Similar(FlightTask task, string airbase, FlightTask other, string otherAirbase, float apart) =>
         SameJob(task, other) && (apart <= SameArea || airbase != null && airbase == otherAirbase);
 

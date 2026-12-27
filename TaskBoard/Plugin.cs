@@ -20,8 +20,6 @@ public class Plugin : BaseUnityPlugin
     internal static ConfigEntry<bool> CompassMarker;
     internal static ConfigEntry<bool> ShowMarkers;
     internal static ConfigEntry<int> HudMarkers;
-    internal static ConfigEntry<KeyboardShortcut> MapMenu;
-    internal static ConfigEntry<KeyboardShortcut> PingTarget;
 
     private void Awake()
     {
@@ -46,10 +44,6 @@ public class Plugin : BaseUnityPlugin
         HudMarkers = Config.Bind("Pings", "HudMarkers", 3,
             new ConfigDescription("How many of them the HUD points at, the nearest first, besides the mission's own. 0 keeps them to the maps.",
                 new AcceptableValueRange<int>(0, 10)));
-        MapMenu = Config.Bind("Pings", "MapMenu", new KeyboardShortcut(KeyCode.Mouse2),
-            "With the full-screen map open, opens the menu of tasks and pings at the cursor, without SET TASK first. While you have no aircraft the game uses the middle mouse button itself, to move the camera.");
-        PingTarget = Config.Bind("Pings", "PingTarget", new KeyboardShortcut(KeyCode.P),
-            "In flight: ping your selected target to your team. Works with other keys held, and with joystick buttons, such as JoystickButton4.");
         // One by one: what a game update breaks should not take the rest with it.
         var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
         foreach (System.Type type in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
