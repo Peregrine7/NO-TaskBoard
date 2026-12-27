@@ -606,6 +606,9 @@ foreach (UnitSort sort in Enum.GetValues<UnitSort>())
         Expect(asked != null && asked.StartsWith("Requesting ") && asked.EndsWith(" enemy Piledriver near Fd42 (2 already on it)"), true, $"Request for {task}: {asked}");
     }
 }
+foreach (var (unit, antiAir, antiSurface, defence) in new[] { ("Hexhound SAM", 0.5f, 0f, true), ("AeroSentry SPAAG", 0.72f, 0.1f, true), ("LCV25 AA", 0.5f, 0.25f, true),
+    ("23mm AAA", 0.55f, 0.18f, true), ("Linebreaker IFV", 0.46f, 0.54f, false), ("Linebreaker APC", 0.38f, 0.36f, false), ("Type-12 MBT", 0.2f, 0.7f, false), ("Refinery", 0f, 0f, false) })
+    Expect(UnitRules.IsAirDefence(antiAir, antiSurface), defence, $"SEAD for {unit}");
 Expect(UnitRules.Fits(FlightTask.Intercept, UnitSort.Nuke), true, "A nuclear missile can be intercepted");
 Expect(UnitRules.Fits(FlightTask.Strike, UnitSort.Nuke), false, "But not struck");
 Expect(UnitRules.Fits(FlightTask.Intercept, UnitSort.Ship), false, "No intercept of a ship");

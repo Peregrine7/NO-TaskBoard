@@ -730,7 +730,8 @@ internal static class FlightBoard
         if (unit is Aircraft || unit is Missile) return TargetKind.Air;
         if (unit is Ship) return TargetKind.Ship;
         TypeIdentity type = unit.definition.typeIdentity;
-        return type.radar > 0f && type.radar >= type.surface ? TargetKind.Radar : TargetKind.Surface;
+        RoleIdentity role = unit.definition.roleIdentity;
+        return type.radar > 0f && type.radar >= type.surface || UnitRules.IsAirDefence(role.antiAir, role.antiSurface) ? TargetKind.Radar : TargetKind.Surface;
     }
 
     private static Memory Remember(Aircraft aircraft)

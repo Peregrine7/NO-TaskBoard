@@ -16,6 +16,10 @@ internal static class UnitRules
         ForPilot = { FlightTask.Csar },
         WithOwnShip = { FlightTask.Cap, FlightTask.DroneCap, FlightTask.Awacs, FlightTask.MissileDefence, FlightTask.Transport };
 
+    // SEAD is for these as well as for radars. By the game's own ratings SAMs, AAA and their launchers are at 0.5 or more
+    // against aircraft, while tanks and IFVs with a gun that reaches them stay below, or are better against the ground.
+    internal static bool IsAirDefence(float antiAir, float antiSurface) => antiAir >= 0.5f && antiAir > antiSurface;
+
     // In the order of the menu.
     internal static FlightTask[] Tasks(UnitSort sort) => sort switch
     {
