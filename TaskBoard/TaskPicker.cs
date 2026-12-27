@@ -98,6 +98,12 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
         if (unit != null) choices.Add(new Choice("<alpha=#99>" + NameOf(unit)));
         if (_atCursor)
         {
+            foreach (var (text, choose) in FlightLines.JoinAt(cursor, camera))
+                choices.Add(new Choice(text, () =>
+                {
+                    choose();
+                    Finish();
+                }));
             if (Pings.Possible) choices.Add(PingChoice(position, unit));
             if (FlightBoard.CanSetOwn) choices.Add(new Choice("SET MY TASK", more: Tasks(false, position, unit)));
             choices.Add(TaskRequests.Full ? new Choice($"<alpha=#66>{RequestRules.Most} REQUESTS")

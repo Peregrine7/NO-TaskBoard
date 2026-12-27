@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace TaskBoard;
@@ -17,6 +18,11 @@ internal sealed class FlightLines : MonoBehaviour
         internal Image LineImage, Icon;
         internal TMP_Text Label;
         internal readonly Image[] Box = new Image[4];       // left, right, bottom, top
+        // What can be joined there: a request, or a teammate's task.
+        internal TaskRequest Request;
+        internal FlightEntry Entry;
+        internal FlightTask Task;
+        internal GlobalPosition Position;
     }
 
     private readonly List<Mark> _marks = new();
@@ -94,6 +100,20 @@ internal sealed class FlightLines : MonoBehaviour
         for (int i = used; i < _marks.Count; i++) SetActive(_marks[i], false);
     }
 
+    // What joining the task drawn under the cursor takes. The last drawn is on top, and requests are drawn after players' tasks.
+    internal static List<(string text, UnityAction choose)> JoinAt(Vector2 cursor, Camera camera)
+    {
+        for (int i = _instance != null ? _instance._marks.Count - 1 : -1; i >= 0; i--)
+        {
+            Mark mark = _instance._marks[i];
+            if (mark.Request == null && mark.Entry == null || !mark.End.gameObject.activeSelf
+                || !RectTransformUtility.RectangleContainsScreenPoint(mark.End, cursor, camera)) continue;
+            return mark.Request != null ? FollowMenu.For(mark.Request)
+                : FollowMenu.For(mark.Task, mark.Position, mark.Entry.Target, mark.Entry.Delivery);
+        }
+        return new();
+    }
+
     private const float PointSeconds = 5f;
     private static GlobalPosition _pointed;
     private static Color _pointColour;
@@ -116,15 +136,17 @@ internal sealed class FlightLines : MonoBehaviour
             GlobalPosition position = request.Position;
             // The list is only read now and then, and a caller moves on.
             if (request.Kind != RequestKind.Task && request.From != null && request.From.Aircraft is { } caller && caller != null) position = caller.GlobalPosition();
-            if (request.Help) PlaceSpot(Next(ref used), map, position, TaskColours.Help, null, "HELP!", lit ? 34f : 0f);
+            Mark mark = Next(ref used);
+            mark.Request = request;
+            if (request.Help) PlaceSpot(mark, map, position, TaskColours.Help, null, "HELP!", lit ? 34f : 0f);
             else if (request.Kind != RequestKind.Task)
-                PlaceSpot(Next(ref used), map, position, TaskColours.Of(FlightTask.Escort), null,
+                PlaceSpot(mark, map, position, TaskColours.Of(FlightTask.Escort), null,
                     request.Kind == RequestKind.Join ? "JOIN REQUEST" : "ESCORT REQUEST", 30f);
             else
             {
                 Unit unit = request.Target is { Gone: false } target && target.Unit != null && !target.Unit.disabled ? target.Unit : null;
                 if (unit != null && map.HQ != null && map.HQ.TryGetKnownPosition(unit, out GlobalPosition known)) position = known;
-                PlaceSpot(Next(ref used), map, position, TaskColours.Of(request.Task), unit != null ? null : Icon(request.Task),
+                PlaceSpot(mark, map, position, TaskColours.Of(request.Task), unit != null ? null : Icon(request.Task),
                     request.Name + (request.Server ? "" : " REQUEST"), unit != null ? BoxSize(unit) : 0f);
             }
         }
@@ -161,7 +183,10 @@ internal sealed class FlightLines : MonoBehaviour
     private Mark Next(ref int used)
     {
         if (used == _marks.Count) _marks.Add(NewMark());
-        return _marks[used++];
+        Mark mark = _marks[used++];
+        mark.Request = null;
+        mark.Entry = null;
+        return mark;
     }
 
     private void Place(Mark mark, FlightEntry entry, GlobalPosition destination, FlightTask task, bool named,
@@ -173,6 +198,7 @@ internal sealed class FlightLines : MonoBehaviour
         bool locked = target != null && !target.disabled && target.definition != null;
         if (locked && SceneSingleton<DynamicMap>.i.HQ is { } hq && hq != null && hq.TryGetKnownPosition(target, out GlobalPosition known))
             destination = known;
+        if (!entry.Mine && System.Array.IndexOf(FlightRules.Settable, task) >= 0) (mark.Entry, mark.Task, mark.Position) = (entry, task, destination);
         Vector3 from = OnMap(entry.Aircraft.GlobalPosition(), factor), to = OnMap(destination, factor);
         Vector3 along = to - from;
         Color colour = TaskColours.Of(task);

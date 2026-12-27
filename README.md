@@ -179,7 +179,8 @@ Point something out to your team, without typing:
 Teammates with Task Board see a ping as one of the game's **own objective markers**, with your name, on both maps and the HUD. The
 mission's own markers stay as they are: the HUD points at up to three pings **besides** them, the nearest first.
 **SET MY TASK** and **REQUEST TASK** in the same menu open the tasks for that spot or unit, for you or to
-[ask your team](#ask-your-team).
+[ask your team](#ask-your-team). On the icon of a teammate's task or of a request, the menu starts with **JOIN TASK**, or
+whatever else that request takes.
 Press the button again to close the menu. **CANCEL PING**, **CANCEL TASK** and **CANCEL HELP** in it take back what you have open.
 You have one ping at a time, and can make a new one every five seconds, up to six a minute. To change the keys, or use joystick buttons, bind
 **Task Board Ping Target** and **Task Board Map Menu** in the game's flight controls. With nothing bound, the map menu stays on

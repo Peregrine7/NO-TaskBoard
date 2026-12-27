@@ -153,6 +153,13 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     internal static void Open(GameObject panel, PointerEventData click, Button template, TaskRequest request)
     {
         Close();
+        List<(string, UnityAction)> choices = For(request);
+        if (choices.Count > 0) Show(panel, click, template, choices);
+    }
+
+    // Also for its icon on the map.
+    internal static List<(string text, UnityAction choose)> For(TaskRequest request)
+    {
         var choices = new List<(string, UnityAction)>();
         if (TaskRequests.CanAnswer(request)) choices.Add(("ANSWER", () => Choose(() => TaskRequests.Join(request))));
         if (TaskRequests.IsOn(request)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
@@ -161,16 +168,21 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
         else if (TaskRequests.CanJoin(request))
             choices.Add((request.Kind == RequestKind.Join ? "JOIN MISSION" : "ESCORT", () => Choose(() => TaskRequests.Join(request))));
         if (request.Mine) choices.Add(("REMOVE", () => Choose(() => TaskRequests.Remove(request))));
-        if (choices.Count > 0) Show(panel, click, template, choices);
+        return choices;
     }
+
+    // A teammate's task, as your own.
+    internal static List<(string text, UnityAction choose)> For(FlightTask task, GlobalPosition position, Unit unit = null, Delivery delivery = Delivery.None) => new()
+    {
+        FlightBoard.CanSetOwn ? (Join(task), () => Choose(() => FlightBoard.SetOwnTask(task, position,
+            unit: unit != null && !unit.disabled ? unit : null, delivery: task == FlightTask.Transport ? delivery : Delivery.None))) : NoAircraft
+    };
 
     internal static void Open(GameObject panel, PointerEventData click, Button template, TaskGroup group)
     {
         Close();
         if (!group.Position.HasValue || System.Array.IndexOf(FlightRules.Settable, group.Task) < 0) return;
-        GlobalPosition position = group.Position.Value;
-        Show(panel, click, template, new List<(string, UnityAction)>
-            { FlightBoard.CanSetOwn ? (Join(group.Task), () => Choose(() => FlightBoard.SetOwnTask(group.Task, position))) : NoAircraft });
+        Show(panel, click, template, For(group.Task, group.Position.Value));
     }
 
     // In place of whatever would become your own task.
