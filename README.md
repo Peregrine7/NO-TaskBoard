@@ -82,7 +82,7 @@ Press the **middle mouse button** on the full-screen map, on a spot, a unit or a
 
 Press the button again to close the menu. Until you have an aircraft the game itself uses the middle button, to move the camera.
 
-<!-- IMAGE 4: docs/images/set-task.gif -->
+![The map menu, opened with the middle mouse button by default: in a fighter, where SET MY TASK offers INTERCEPT, CAP and RECON, and in a transport that is also armed for ground targets, where it offers STRIKE, SEAD, ANTI-SHIP, RECON, TRANSPORT and CSAR, with what to bring beside TRANSPORT](docs/images/map-menu.webp)
 
 ### Set your own task
 
@@ -225,8 +225,6 @@ relays, so that players do not see each other's IP address.
 - Either way the server learns that you have Task Board, and which of its own tasks you join.
 
 [docs/SERVER.md](docs/SERVER.md) says what such a server does.
-
-<!-- IMAGE 6: docs/images/shared-task.png -->
 
 ## How it knows
 
