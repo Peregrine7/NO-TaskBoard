@@ -153,9 +153,9 @@ With **TEAM CHAT** on, everyone else on your team gets a line of team chat, such
 doing anything. This goes straight from your game to theirs through Steam, not through chat or the server, and stays up to
 date by itself.
 
-**Everyone else on your team** gets **one line of team chat under your name** when you set a task, if you turn on **TEAM CHAT**, such as
+**Everyone else on your team** gets **one line of team chat under your name** when you set a task, such as
 `Ifrit flying CAP around Fd42`. Nothing more is posted as you fly, land or clear the task. The **TEAM CHAT** button turns
-these lines on and off, and on servers that pass things on, what the server is told. It is off until you turn it on, and remembers your choice.
+these lines on and off, and on servers that pass things on, what the server is told. It is on by default and remembers your choice.
 
 Your game also tells teammates' games that you have Task Board, for the green line in their list. Players with an older
 version and no task to share look the same as those without the mod.
@@ -202,10 +202,9 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 |---|---|---|
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
-| `ShareTask` | `false` | Posts a line of team chat when you set a task, make a request, call for help or ping. Same as the TEAM CHAT button. |
+| `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request, call for help or ping. Same as the TEAM CHAT button. |
 | `ShareWithTaskBoard` | `true` | Shows the task you set to teammates with Task Board. Requests, calls for help and answers to them reach them either way. |
 | `GuessTasks` | `false` | Works out a task for players who have not set one. AI aircraft always show one. |
-| `HudMessages` | `true` | On servers that know Task Board: says on the HUD what teammates with Task Board set, ask for and ping. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
 | `ShowMarkers` | `true` | Shows pings as the game's own objective markers. |
@@ -258,8 +257,8 @@ Task Board needs nothing on the server. A server that also runs the NukeStats pl
 | | Any server | A server with NukeStats |
 |---|---|---|
 | Tasks, calls for help, requests and pings between players with the mod | Yes | Yes |
-| What players without the mod get | A line of team chat | A server message, and markers if the owner turns them on |
-| Can they switch it off? | Only by muting that player or turning chat off | Yes, with `/menu pings\|off` and `/menu markers\|off` |
+| What players without the mod get | A line of team chat, from pilots who have TEAM CHAT on | The same, and server messages or markers if the owner turns them on |
+| Can they switch it off? | Only by muting that player or turning chat off | Server messages and markers: yes, with `/menu pings\|off` and `/menu markers\|off` |
 | Pinging a target without the mod | No | Yes: lock it, unlock it and lock it again within 3 seconds |
 
 The owner has a switch for each part, in the `[Pings]` section of the NukeStats settings:
@@ -267,7 +266,7 @@ The owner has a switch for each part, in the `[Pings]` section of the NukeStats 
 | Setting | Default | What it does |
 |---|---|---|
 | `Enabled` | `false` | The whole link with Task Board. Off, the mod posts its lines of team chat as on any other server. |
-| `Messages` | `true` | Server messages. Off, players without the mod get only the team chat of pilots who have TEAM CHAT on. |
+| `Messages` | `false` | Server messages, in place of the team chat lines of pilots with the mod. |
 | `TaskMessages`, `RequestMessages`, `HelpMessages`, `PingMessages` | `true` | Which of them are told. |
 | `Markers` | `false` | The game's own markers for players without the mod. |
 | `EnemyMarkers`, `HelpMarkers` | `true` | Which markers: on a pinged enemy, and on a pilot who calls for help. |

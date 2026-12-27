@@ -16,7 +16,6 @@ public class Plugin : BaseUnityPlugin
     // The line of team chat, and what teammates' Task Boards are told of your task.
     internal static ConfigEntry<bool> ShareTask, ShareWithTaskBoard;
     internal static ConfigEntry<bool> GuessTasks;
-    internal static ConfigEntry<bool> HudMessages;
     internal static ConfigEntry<bool> PlaceNames;
     internal static ConfigEntry<bool> CompassMarker;
     internal static ConfigEntry<bool> ShowMarkers;
@@ -31,14 +30,12 @@ public class Plugin : BaseUnityPlugin
             "Add a TASK button to the full-screen map: what each friendly aircraft is doing, lines to where it is going, and a task you can set for yourself. Applies from the next mission. Off also turns off the lines, sharing, requests and pings.");
         ShowLines = Config.Bind("Tasks", "ShowLines", true,
             "Draw a line from each friendly aircraft to where it is going, on the full-screen map and the minimap. The SHOW LINES button on the TASK screen changes this too.");
-        ShareTask = Config.Bind("Tasks", "ShareTask", false,
+        ShareTask = Config.Bind("Tasks", "ShareTask", true,
             "Post one line to team chat under your name when you set a task, make a request, call for help or ping. On servers that write to the team themselves, it is for what the server is told. The TEAM CHAT button on the TASK screen changes this too.");
         ShareWithTaskBoard = Config.Bind("Tasks", "ShareWithTaskBoard", true,
             "Show the task you set to teammates with Task Board, on their TASK screen and map. It goes to them through Steam. Requests, calls for help and your answers to them reach them either way.");
         GuessTasks = Config.Bind("Tasks", "GuessTasks", false,
             "Work out a task for players who have not set one, you included, from their aircraft, weapons and targets. AI aircraft always show what they are worked out to be doing.");
-        HudMessages = Config.Bind("Tasks", "HudMessages", true,
-            "On servers that know Task Board: say on the HUD what teammates with Task Board set, ask for and ping.");
         PlaceNames = Config.Bind("Tasks", "PlaceNames", true,
             "Name the airbase beside the grid reference for places within 10 km of one, in the TASK screen and in the line of team chat. Only airbases your side holds or has found the enemy at.");
         CompassMarker = Config.Bind("Tasks", "CompassMarker", false,

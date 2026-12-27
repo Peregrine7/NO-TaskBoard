@@ -133,7 +133,6 @@ internal static class TaskSharing
         Links.Clear();
         Requests.Clear();
         Pings.Active.Clear();
-        Since.Clear();
         Array.Clear(Server, 0, Server.Length);
     }
 
@@ -185,18 +184,6 @@ internal static class TaskSharing
         if (!SteamLink.Ready) return;
         foreach (Player player in UnitRegistry.playerLookupSteamId.Values)
             if (IsTeammate(player, hq, true)) SteamLink.Send(player.SteamID, text);
-    }
-
-    // When each teammate was first heard from. What comes with that is how things stand already.
-    private static readonly Dictionary<Player, float> Since = new();
-
-    // A line on the HUD about a teammate, on servers where the mod posts none in team chat.
-    internal static void Notice(Player from, string text)
-    {
-        if (!Plugin.HudMessages.Value || !ServerLink.PassesOn || string.IsNullOrEmpty(text)
-            || !Since.TryGetValue(from, out float since) || Time.unscaledTime - since < 5f) return;
-        AircraftActionsReport report = SceneSingleton<AircraftActionsReport>.i;
-        if (report != null) report.ReportText($"{from.GetDisplayName(PlayerNameContext.Other).Replace('<', '(').Replace('>', ')')}: {text}", 6f);
     }
 
     internal static bool HasMod(Player player) => player != null && Known.Contains(player.SteamID);
@@ -315,7 +302,6 @@ internal static class TaskSharing
             TaskMessage message = default;
             if (!asks && !TaskMessage.TryParse(text, out message)) continue;
             Known.Add(from);
-            if (!Since.ContainsKey(player)) Since[player] = Time.unscaledTime;
             foreach (ShareLink link in LinksTo(player)) link.Heard();
             if (!_linked && SteamLink.Relayed(from) is { } relayed)
             {
@@ -324,10 +310,7 @@ internal static class TaskSharing
             }
             if (asks) TaskRequests.Receive(player, request);
             else if (message.Ping is { } ping)
-            {
                 Pings.Add(player, ping, new GlobalPosition(message.X, 0f, message.Z), new PersistentID { Id = message.Unit });
-                Notice(player, PingRules.Announcement(ping, PlaceNames.Describe(new GlobalPosition(message.X, 0f, message.Z), FlightTask.None)));
-            }
             else if (message.Ends) FlightBoard.SetShared(player, null);
             else if (message.Leader == 0)
                 Share(player, new SetTask(message.Task, new GlobalPosition(message.X, 0f, message.Z)), message);
@@ -346,14 +329,6 @@ internal static class TaskSharing
     {
         task.Aircraft = player.Aircraft;
         task.Declared = message.Phase;
-        // The same task again, for a new stage, is no news.
-        if (!FlightBoard.IsShared(player, task))
-        {
-            string text = task.Leader is null ? FlightRules.Announcement(task.Task, PlaceNames.Describe(task.Position, task.Task))
-                : task.Leader is Player leader ? (task.Escort ? "Escorting " : "Flying with ") + leader.GetDisplayName(PlayerNameContext.Other)
-                : (task.Escort ? "Escorting " : "Flying with ") + "an AI aircraft";
-            Notice(player, text);
-        }
         FlightBoard.SetShared(player, task);
     }
 
