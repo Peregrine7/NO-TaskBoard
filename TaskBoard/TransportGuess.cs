@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HarmonyLib;
 using NuclearOption.SavedMission;
 using NuclearOption.SavedMission.Objectives;
 using UnityEngine;
@@ -84,21 +85,38 @@ internal static class TransportGuess
         }
     }
 
-    // Whether something aboard is for this. A sling can bring anything, and so may cargo that is not known here.
+    // Whether something in the hold, or on the hook, is for this. An empty hook is for nothing yet.
     internal static bool Suits(Aircraft aircraft, Delivery delivery)
     {
         foreach (WeaponStation station in aircraft.weaponStations)
-            if (station.WeaponInfo != null && station.WeaponInfo.sling) return true;
-        ReadCargo(aircraft);
-        Aboard.Remove(Cargo.Drones);
-        return Aboard.Count == 0 || Aboard.Contains(delivery switch
         {
-            Delivery.Capture => Cargo.Troops,
-            Delivery.Resupply => Cargo.LandSupply,
-            Delivery.NavalResupply => Cargo.NavalSupply,
-            Delivery.Repair => Cargo.Repair,
-            _ => Cargo.Vehicle
-        });
+            if (station.WeaponInfo == null || station.Ammo <= 0) continue;
+            if (station.WeaponInfo.troops && delivery == Delivery.Capture) return true;
+            foreach (Weapon weapon in station.Weapons)
+                if (weapon is UnitCargo hold && hold != null && Left(hold).Exists(unit => IsFor(unit, delivery))
+                    || weapon is SlingloadHook hook && hook != null && hook.GetSuspendedUnit() is { } slung && slung != null && IsFor(slung.definition, delivery)) return true;
+        }
+        return false;
+    }
+
+    private static readonly System.Reflection.FieldInfo Carried = AccessTools.Field(typeof(UnitCargo), "carriedUnits");
+
+    // The list the game gives out keeps what has been dropped already.
+    private static List<UnitDefinition> Left(UnitCargo hold) =>
+        Carried?.GetValue(hold) is List<CarriedUnit> left ? left.FindAll(unit => unit != null).ConvertAll(unit => unit.GetDefinition())
+        : hold.GetCargoDefinitions() ?? new List<UnitDefinition>();
+
+    private static bool IsFor(UnitDefinition unit, Delivery delivery)
+    {
+        if (unit == null || unit.unitPrefab == null) return false;
+        return delivery switch
+        {
+            Delivery.Repair => unit.unitPrefab.TryGetComponent(out Repairer _),
+            Delivery.Resupply or Delivery.NavalResupply => unit.unitPrefab.TryGetComponent(out Rearmer rearmer) && rearmer.Naval == (delivery == Delivery.NavalResupply),
+            Delivery.Capture => Deliveries.BringsTroops(unit.captureStrength),
+            Delivery.AirDefence => UnitRules.IsAirDefence(Mathf.Max(unit.roleIdentity.antiAir, unit.roleIdentity.antiMissile), unit.roleIdentity.antiSurface),
+            _ => false
+        };
     }
 
     private static Cargo Kind(WeaponStation station)

@@ -159,7 +159,7 @@ and turns red when somebody calls for help.
 
     The arrow beside **TRANSPORT** opens what to bring: **BASE CAPTURE**, **RESUPPLY**, **REPAIR** (a repair vehicle) or
     **AIR DEFENCE** on land, and **NAVAL RESUPPLY** at sea or on one of your ships. TRANSPORT itself asks for any of them.
-    **SET TASK** has the same arrow, with only what you have aboard.
+    **SET TASK** and **SET MY TASK** have the same arrow, with only what you have aboard or on the hook. With nothing for it there is no arrow.
 
   <img src="docs/images/create-request.png" width="122" alt="The CREATE REQUEST menu: JOIN ME, REQUEST ESCORT, CLICK MAP and CANCEL">
 

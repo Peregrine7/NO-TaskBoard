@@ -247,6 +247,9 @@ internal static class Deliveries
     // In the order of the menu.
     internal static Delivery[] For(bool water) => water ? AtSea : OnLand;
 
+    // Nearly every vehicle counts a little towards a capture. APCs, IFVs and the like, which carry soldiers, are at 4 or more.
+    internal static bool BringsTroops(float captureStrength) => captureStrength >= 4f;
+
     internal static string Name(Delivery delivery) => delivery switch
     {
         Delivery.Capture => "BASE CAPTURE",
