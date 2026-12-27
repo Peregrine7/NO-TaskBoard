@@ -20,7 +20,7 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
     internal static bool IsOpen => _open != null;
     // For a request to the team, rather than a task of your own.
     internal static bool ForTask => _open != null && !_open._request && !_open._atCursor;
-    internal static bool ForRequest => _open != null && _open._request;
+    internal static bool ForRequest => _open != null && _open._request && !_open._atCursor;
 
     internal static void Open(Button template, bool request = false)
     {
@@ -99,6 +99,7 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
     {
         if (_menu != null) Destroy(_menu);
         var choices = new List<(string, UnityAction)>();
+        if (_request && _atCursor) choices.Add(RequestHeading);
         // Somebody else will fly a request, in whatever suits it.
         Load? load = _request ? null : FlightBoard.OwnLoad();
         int transport = -1;
@@ -109,6 +110,7 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
             if (task == FlightTask.Transport) transport = choices.Count;
             choices.Add((Coloured(task), () => Choose(task)));
         }
+        AddRequest(choices, () => ShowMenu(cursor, camera, position));
         AddEnd(choices);
         _menu = TaskMenu.Show((RectTransform)transform, cursor, camera, _template, choices, more: i => i == transport
             ? Loads(TaskAim.IsWater(position), delivery => Choose(FlightTask.Transport, delivery)) : null, second: PingChoices(position));
@@ -171,7 +173,9 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
         name = name.Replace("<", "").Replace(">", "");
         int transport = -1;
         if (name.Length > 18) name = name.Substring(0, 17).TrimEnd() + "..";
-        var choices = new List<(string, UnityAction)> { ("<alpha=#99>" + name, () => { }) };
+        var choices = new List<(string, UnityAction)>();
+        if (_request && _atCursor) choices.Add(RequestHeading);
+        choices.Add(("<alpha=#99>" + name, () => { }));
         if (CanFollow(unit, hq))
         {
             Object leader = Followed((Aircraft)unit);
@@ -196,6 +200,12 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
             if (choices.Count == 1) choices.Add(("<alpha=#66>NOT WITH THIS LOAD", () => { }));
         }
         choices.Add(("THIS PLACE", () => ShowMenu(cursor, camera, position)));
+        AddRequest(choices, () =>
+        {
+            // There is nothing to ask for about a teammate's aircraft, nor about what has just been destroyed.
+            if (UnitTarget.SortOf(unit, hq) != UnitSort.None) ShowUnitMenu(cursor, camera, position, unit);
+            else ShowMenu(cursor, camera, position);
+        });
         AddEnd(choices);
         if (_menu != null) Destroy(_menu);
         _menu = TaskMenu.Show((RectTransform)transform, cursor, camera, _template, choices, 190f, i => i == transport
@@ -231,10 +241,24 @@ internal sealed class TaskPicker : MonoBehaviour, IPointerClickHandler
         return pings;
     }
 
+    private static (string, UnityAction) RequestHeading => ("<alpha=#99>REQUEST", () => { });
+
+    // Opened at the cursor, the menu can ask the team instead, for the same spot or unit.
+    private void AddRequest(List<(string, UnityAction)> choices, UnityAction show)
+    {
+        if (!_atCursor || _request) return;
+        if (TaskRequests.Full) choices.Add(($"<alpha=#66>{RequestRules.Most} REQUESTS", () => { }));
+        else choices.Add(("REQUEST TASK", () =>
+        {
+            _request = true;
+            show();
+        }));
+    }
+
     // Opened at the cursor the menu has not been asked for a task, so it says what there is to cancel.
     private void AddEnd(List<(string, UnityAction)> choices)
     {
-        if (!_atCursor)
+        if (!_atCursor || _request)
         {
             choices.Add(("CANCEL", Finish));
             return;
