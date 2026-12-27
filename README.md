@@ -241,6 +241,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
 | `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request, call for help or ping. Same as the TEAM CHAT button. |
+| `ShareWithTaskBoard` | `true` | Shows the task you set to teammates with Task Board. Requests, calls for help and answers to them reach them either way. |
 | `GuessTasks` | `true` | Works out a task for players who have not set one. AI aircraft always show one. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `TaskMarker` | `true` | Marks the task you have set or joined on the HUD with the task's icon. Same as the SHOW OBJECTIVE ON HUD button. |

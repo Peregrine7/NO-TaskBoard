@@ -13,7 +13,8 @@ public class Plugin : BaseUnityPlugin
     internal static new ManualLogSource Logger;
     internal static ConfigEntry<bool> TaskScreen;
     internal static ConfigEntry<bool> ShowLines;
-    internal static ConfigEntry<bool> ShareTask;
+    // The line of team chat, and what teammates' Task Boards are told of your task.
+    internal static ConfigEntry<bool> ShareTask, ShareWithTaskBoard;
     internal static ConfigEntry<bool> GuessTasks;
     internal static ConfigEntry<bool> PlaceNames;
     internal static ConfigEntry<bool> TaskMarker;
@@ -30,6 +31,8 @@ public class Plugin : BaseUnityPlugin
             "Draw a line from each friendly aircraft to where it is going, on the full-screen map and the minimap. The SHOW LINES button on the TASK screen changes this too.");
         ShareTask = Config.Bind("Tasks", "ShareTask", true,
             "Post one line to team chat under your name when you set a task, make a request, call for help or ping. On servers that write to the team themselves, it is for what the server is told. The TEAM CHAT button on the TASK screen changes this too.");
+        ShareWithTaskBoard = Config.Bind("Tasks", "ShareWithTaskBoard", true,
+            "Show the task you set to teammates with Task Board, on their TASK screen and map. It goes to them through Steam. Requests, calls for help and your answers to them reach them either way.");
         GuessTasks = Config.Bind("Tasks", "GuessTasks", true,
             "Work out a task for players who have not set one, you included, from their aircraft, weapons and targets. AI aircraft always show what they are worked out to be doing.");
         PlaceNames = Config.Bind("Tasks", "PlaceNames", true,

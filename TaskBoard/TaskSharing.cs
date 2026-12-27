@@ -9,7 +9,7 @@ namespace TaskBoard;
 
 // Shares the task you set with teammates who have Task Board, from game to game through Steam, so it works
 // on any server. Everybody else gets one line of team chat when you set a task, and nothing after that.
-// The TEAM CHAT button is for that line only.
+// The TEAM CHAT button is for that line only; ShareWithTaskBoard is for your teammates' Task Boards.
 internal static class TaskSharing
 {
     private const float RequestSeconds = 60f, AnnounceAfter = 2f, AnnounceWithin = 20f, RepeatAfter = 60f;
@@ -221,9 +221,12 @@ internal static class TaskSharing
             }
             Answer(hq);
             Receive(hq);
-            States[0] = State(own, mine);
+            // Whoever asks for something has to know who is coming, and those who join you there what you are doing.
+            bool share = Plugin.ShareWithTaskBoard.Value || own?.Request != null
+                || own?.Leader is Player asker && TaskRequests.All.Exists(r => r.Kind != RequestKind.Task && r.From == asker);
+            States[0] = share ? State(own, mine) : TaskMessage.Clear;
             foreach (RequestTopic topic in RequestMessage.Topics)
-                States[1 + (int)topic] = TaskRequests.State(topic);
+                States[1 + (int)topic] = share || topic is not (RequestTopic.Unit or RequestTopic.Bring) ? TaskRequests.State(topic) : RequestMessage.Nothing(topic);
             Send(hq);
         }
         catch (Exception e)
