@@ -84,8 +84,8 @@ internal static class Pings
         string line = TaskMessage.SetPing(type, position.x, position.z, unit.Id);
         Add(me, type, position, unit);
         TaskSharing.Broadcast(me.HQ, line);
-        if (!ServerLink.PassesOn) Post(type, position, now);
-        else if (Plugin.ShareTask.Value) ServerLink.Send(line);
+        if (!ServerLink.TellsTeam) Post(type, position, now);
+        if (ServerLink.Wanted) ServerLink.Send(line);
     }
 
     internal static bool HasOwn => GameManager.GetLocalPlayer<Player>(out var me) && Active.ContainsKey(me);
@@ -95,7 +95,7 @@ internal static class Pings
     {
         if (!GameManager.GetLocalPlayer<Player>(out var me) || !Active.Remove(me) || me.HQ == null) return;
         TaskSharing.Broadcast(me.HQ, TaskMessage.NoPing);
-        if (ServerLink.PassesOn && Plugin.ShareTask.Value) ServerLink.Send(TaskMessage.NoPing);
+        if (ServerLink.Wanted) ServerLink.Send(TaskMessage.NoPing);
     }
 
     private static void Post(PingType type, GlobalPosition position, float now)

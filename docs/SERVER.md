@@ -8,8 +8,11 @@ The server registers a chat command called `mark` with one text argument. **Its 
 `mark` for somebody else's command. The mod calls it in the background, so nothing of it shows in chat. An empty answer means done. A refusal's text
 is shown to that player.
 
-The mod then posts no chat lines of its own: telling players without the mod is up to the server. With the player's TEAM CHAT button off, the
-server is told nothing of what they do. Every player with Task Board sends a `TB1 CLEAR` soon after joining, so a server knows who has it.
+If the server writes to the team itself, the description also has the words `tells your team`. The mod then posts no lines of team chat, and with the
+player's TEAM CHAT button off, the server is told nothing of what they do. Without those words the mod posts its lines for players who have TEAM CHAT
+on, and tells the server either way, such as for markers.
+
+Every player with Task Board sends a `TB1 CLEAR` soon after joining, so a server knows who has it.
 
 ## The lines
 

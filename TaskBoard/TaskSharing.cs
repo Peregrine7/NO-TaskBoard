@@ -37,7 +37,7 @@ internal static class TaskSharing
     internal static void Announce(TaskRequest request)
     {
         // Some servers tell everybody else themselves.
-        if (!Plugin.ShareTask.Value || ServerLink.PassesOn) return;
+        if (!Plugin.ShareTask.Value || ServerLink.TellsTeam) return;
         // Help does not wait for a request made before it.
         Asking.Insert(request.Help ? 0 : Asking.Count, (request, Time.unscaledTime + (request.Help ? 0.5f : AnnounceAfter)));
     }
@@ -74,7 +74,7 @@ internal static class TaskSharing
     // You have just set this task. Waits a moment, so that a slip put right at once is not posted as well.
     internal static void Announce(SetTask own)
     {
-        _announce = Plugin.ShareTask.Value && !ServerLink.PassesOn ? own : null;
+        _announce = Plugin.ShareTask.Value && !ServerLink.TellsTeam ? own : null;
         _announceFrom = Time.unscaledTime + AnnounceAfter;
     }
 
@@ -158,7 +158,7 @@ internal static class TaskSharing
     private static readonly ShareLink[] Server = new ShareLink[ServerTopics.Length + 1];
     private static float _serverNext;
 
-    // In place of the lines of team chat, so the TEAM CHAT button is for this too.
+    // Where the server writes to the team, the TEAM CHAT button is for this too.
     private static void TellServer(SetTask own, FlightEntry mine)
     {
         float now = Time.unscaledTime;
@@ -167,7 +167,7 @@ internal static class TaskSharing
         for (int i = 0; i < Server.Length; i++)
         {
             bool task = i == ServerTopics.Length;
-            string state = !Plugin.ShareTask.Value ? task ? TaskMessage.Clear : RequestMessage.Nothing(ServerTopics[i])
+            string state = !ServerLink.Wanted ? task ? TaskMessage.Clear : RequestMessage.Nothing(ServerTopics[i])
                 : task ? State(own, mine, true) : TaskRequests.State(ServerTopics[i]);
             // Said once in any case, so that the server knows who has Task Board.
             Server[i] ??= task ? new ShareLink() : new ShareLink(RequestMessage.Nothing(ServerTopics[i]));

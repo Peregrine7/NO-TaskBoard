@@ -153,9 +153,9 @@ With **TEAM CHAT** on, everyone else on your team gets a line of team chat, such
 doing anything. This goes straight from your game to theirs through Steam, not through chat or the server, and stays up to
 date by itself.
 
-**Everyone else on your team** gets **one line of team chat under your name** when you set a task, such as
+**Everyone else on your team** gets **one line of team chat under your name** when you set a task, if you turn on **TEAM CHAT**, such as
 `Ifrit flying CAP around Fd42`. Nothing more is posted as you fly, land or clear the task. The **TEAM CHAT** button turns
-these lines on and off, and on servers that pass things on, what the server is told. It is on by default and remembers your choice.
+these lines on and off, and on servers that pass things on, what the server is told. It is off until you turn it on, and remembers your choice.
 
 Your game also tells teammates' games that you have Task Board, for the green line in their list. Players with an older
 version and no task to share look the same as those without the mod.
@@ -163,9 +163,9 @@ version and no task to share look the same as those without the mod.
 Task Board only accepts tasks from players on your own side whom you have not muted or blocked, and asks Steam to use its
 relays, so that players do not see each other's IP address.
 
-Some servers pass tasks, requests, calls for help and pings on to players without Task Board themselves. Task Board notices, tells the
-server instead, and posts nothing in team chat there. Such a server's own lines are not team chat, so muting a player does not hide
-theirs. [docs/SERVER.md](docs/SERVER.md) says what such a server does.
+Some servers know Task Board. Those that write to the team themselves do so in place of your line of team chat; on the others the
+**TEAM CHAT** button works as anywhere. Such a server's own lines are not team chat, so muting a player does not hide theirs.
+[docs/SERVER.md](docs/SERVER.md) says what such a server does.
 
 <!-- IMAGE 6: docs/images/shared-task.png -->
 
@@ -202,10 +202,10 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 |---|---|---|
 | `TaskScreen` | `true` | Adds the TASK button. Applies from the next mission. |
 | `ShowLines` | `true` | Draws the lines. Same as the SHOW LINES button. |
-| `ShareTask` | `true` | Posts a line of team chat when you set a task, make a request, call for help or ping. Same as the TEAM CHAT button. |
+| `ShareTask` | `false` | Posts a line of team chat when you set a task, make a request, call for help or ping. Same as the TEAM CHAT button. |
 | `ShareWithTaskBoard` | `true` | Shows the task you set to teammates with Task Board. Requests, calls for help and answers to them reach them either way. |
 | `GuessTasks` | `false` | Works out a task for players who have not set one. AI aircraft always show one. |
-| `HudMessages` | `true` | On servers that take the place of team chat: says on the HUD what teammates with Task Board set, ask for and ping. |
+| `HudMessages` | `true` | On servers that know Task Board: says on the HUD what teammates with Task Board set, ask for and ping. |
 | `PlaceNames` | `true` | Names the airbase beside the grid reference for places within 10 km of one. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass, in the task's colour. |
 | `ShowMarkers` | `true` | Shows pings as the game's own objective markers. |
@@ -267,7 +267,7 @@ The owner has a switch for each part, in the `[Pings]` section of the NukeStats 
 | Setting | Default | What it does |
 |---|---|---|
 | `Enabled` | `false` | The whole link with Task Board. Off, the mod posts its lines of team chat as on any other server. |
-| `Messages` | `true` | Server messages. With this and `Markers` off, players without the mod get nothing at all, except from pilots on Task Board 0.1.6 or older, who still post team chat. |
+| `Messages` | `true` | Server messages. Off, players without the mod get only the team chat of pilots who have TEAM CHAT on. |
 | `TaskMessages`, `RequestMessages`, `HelpMessages`, `PingMessages` | `true` | Which of them are told. |
 | `Markers` | `false` | The game's own markers for players without the mod. |
 | `EnemyMarkers`, `HelpMarkers` | `true` | Which markers: on a pinged enemy, and on a pilot who calls for help. |

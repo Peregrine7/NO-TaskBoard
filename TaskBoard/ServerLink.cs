@@ -15,14 +15,21 @@ internal static class ServerLink
     private static bool _warned;
     private static string _refused;
 
-    internal static bool PassesOn
+    internal static bool PassesOn => Description != null;
+    // It says so in the command's description when it writes to the team itself. Otherwise that is up to each player.
+    internal static bool TellsTeam => Description is { } said && said.Contains("tells your team");
+
+    // Not what a player with TEAM CHAT off does, if the server would write it to the team.
+    internal static bool Wanted => PassesOn && (Plugin.ShareTask.Value || !TellsTeam);
+
+    private static string Description
     {
         get
         {
             ChatCommandManager commands = NetworkSceneSingleton<ChatCommandManager>.i;
             // Another server may have a command of that name for something else.
             return commands != null && commands.TryGetModServerCommandDescriptor(Command, out ChatCommandDescriptor found)
-                && found.Description != null && found.Description.Contains("Task Board");
+                && found.Description != null && found.Description.Contains("Task Board") ? found.Description : null;
         }
     }
 
