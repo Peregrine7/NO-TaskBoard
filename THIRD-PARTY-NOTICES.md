@@ -8,7 +8,7 @@ by **deworadityapanji-ai**, version 0.5.0, and was then split into its own mod. 
 | Here | From UI Plus | Changes |
 |---|---|---|
 | `TaskBoard/Ui.cs` (`Rect`, `Stretch`, `Label`) | `HangarUi` in `UIPlus/Hangar/HangarSearchField.cs` | Class renamed |
-| `KeyActions` in `TaskBoard/HelpKey.cs` | `UIPlus/Patches/RewiredActions.cs`, `UIPlus/Helpers/StableActionId.cs` | Two actions, rewritten to fit |
+| `KeyActions` in `TaskBoard/HelpKey.cs` | `UIPlus/Patches/RewiredActions.cs`, `UIPlus/Helpers/StableActionId.cs` | Four actions, two with default keys, rewritten to fit |
 | `TaskBoard/TaskBoard.csproj` | `UIPlus/UIPlus.csproj` | Names, version, fewer references |
 | `TaskBoard/GameDir.targets`, `TaskBoard/ReferenceResolution.config`, `NuGet.Config` | Files of the same names | None |
 | `Expect` and `Near` in `tests/TaskBoard.Tests/Program.cs` | `tests/UIPlus.Tests/Program.cs` | None |

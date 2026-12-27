@@ -10,7 +10,7 @@ Task Board is a mod for Nuclear Option that adds a **TASK** screen to the full-s
 players and AI, with their task, stage and approximate time to go, and draws a line on the map to where each one is headed.
 You can also set your own task, share it with your team, and join or escort other aircraft.
 
-Only you need it installed: the server and other players do not.
+Only you need it installed: the server and other players do not. [What a server can add](docs/SERVER.md) is optional.
 
 ![The full-screen map with the TASK screen open: lines from friendly aircraft to where they are going, boxes around selected enemies, and a player who has joined another on a strike](docs/images/overview.jpg)
 
@@ -69,11 +69,24 @@ area or, for attackers, the nearest known enemy group on the ground or objective
 
 <img src="docs/images/lines-minimap.webp" width="419" alt="Task lines on the minimap in flight, with an escort line to the helicopter being escorted">
 
-<!-- IMAGE 3: docs/images/lines.gif -->
+### The map menu
+
+Press the **middle mouse button** on the full-screen map, on a spot, a unit or an icon:
+
+- **PING**, with **ENEMY** and **DEFEND** beside it, [points it out](#ping) to your team.
+- **SET MY TASK** opens the tasks [for you](#set-your-own-task), as far as your aircraft and its load are fit for them.
+- **REQUEST TASK** opens the tasks to [ask your team](#ask-your-team) for.
+- **JOIN TASK** comes first on the icon of a teammate's task or of a request, or whatever else that request takes, such as
+  **ASSIST** on a call for help.
+- **CANCEL PING**, **CANCEL TASK** and **CANCEL HELP** take back what you have open.
+
+Press the button again to close the menu. Until you have an aircraft the game itself uses the middle button, to move the camera.
+
+<!-- IMAGE 4: docs/images/set-task.gif -->
 
 ### Set your own task
 
-Press **SET TASK**, click the map and choose. The menu offers what your aircraft and its load are fit for,
+Press **SET TASK** and click the map, or use [the map menu](#the-map-menu), and choose. The menu offers what your aircraft and its load are fit for,
 each in the colour of its line. You need an aircraft for this and for joining or escorting, though it may still be parked. Your stage then updates by itself: en route, active, and RTB once you run out
 of weapons, head home or leave the area. Landing at a base or losing your aircraft ends the task,
 and **CLEAR** drops it at any time. Until you set one, Task Board works out what you are doing and
@@ -82,8 +95,13 @@ marks it **(auto)**. To show **NO TASK** for players who have not set one, turn 
 **Click a unit** instead of an empty spot and the task goes with it. The menu names the unit and offers only what makes
 sense for it, such as INTERCEPT for a missile or ANTI-SHIP for a ship. A downed pilot offers CSAR, and a friendly aircraft
 JOIN MISSION and ESCORT. **THIS PLACE** gives the usual menu for the spot under it.
-Select a similar enemy nearby instead, and the task moves to that one. When the unit is destroyed, the task moves on to a similar one nearby: another nuclear missile within 30 km, say, or a ship
-within 20 km. The same type comes first. With none in the next 30 seconds, the task is over.
+Select a similar enemy nearby instead, and the task moves to that one. When the unit is destroyed, the task moves on to a
+similar one nearby: another nuclear missile within 30 km, say, a ship within 20 km, or for SEAD another air defence within 3 km
+of the first. The same type comes first. With none in the next 30 seconds, the task is over. SEAD at a place is over once every air
+defence your side knows of within 3 km of it is destroyed.
+
+Lock something your task is not about, such as a helicopter on the way to a SEAD target, and it gets a line of its own, marked
+INTERCEPT. Your task stays where it was.
 
 On your HUD, the task's icon from the map, in green, marks the place, or sits just above the target's marker. Places for
 CAP, intercepts, AWACS and missile defence are level with you, and all others are on the ground. Once you are heading home it
@@ -94,8 +112,6 @@ choice.
 To **look at your task**, bind **Task Board Look At Task** in the game's flight controls. It has no key until you give it
 one. The view stays on the place, target or aircraft you escort until you press it again or press Center. It works in the
 cockpit, chase and orbit views.
-
-<!-- IMAGE 4: docs/images/set-task.gif -->
 
 ### Join or escort another aircraft
 
@@ -151,6 +167,7 @@ and turns red when somebody calls for help.
 
 - **Requests** nobody has taken come first, then those with players on them, who are listed underneath.
   Players already flying the same task near there are moved under the request and shown as nearby until somebody joins it.
+  Going for the very aircraft or missile somebody asked to have intercepted counts as joined, unless that player has set another task.
   CAP and intercepts in the same area count as joined, whichever of the two you asked for, and so does any kind of transport
   to the same place. The line in team chat
   says how many, such as `Requesting CAP north of Maris Airport Fd42 (2 already on it)`.
@@ -169,19 +186,14 @@ else gets a line of team chat, such as `Requesting a strike on Maris Airport Fd4
 
 Point something out to your team, without typing:
 
-- **On the map,** for a minute: press the **middle mouse button** on the full-screen map and choose **PING**, or **ENEMY** or
-  **DEFEND** from the arrow beside it. **SET TASK** and a click has the same at the end of its list. On a unit, the ping goes with it, as for a selected target. Until you have an aircraft the game uses the middle
-  button to move the camera.
+- **On the map,** for a minute: choose **PING**, **ENEMY** or **DEFEND** in [the map menu](#the-map-menu), or after **SET TASK**
+  and a click. On a unit, the ping goes with it, as for a selected target.
 - **Your selected target:** press **P** in flight. The marker sits on the target for as long as your side sees it, up to
   five minutes. Once it is out of sight the marker stays where the target was **last seen**, says so, and goes after another
   minute and a half, unless your side finds it again.
 
 Teammates with Task Board see a ping as one of the game's **own objective markers**, with your name, on both maps and the HUD. The
 mission's own markers stay as they are: the HUD points at up to three pings **besides** them, the nearest first.
-**SET MY TASK** and **REQUEST TASK** in the same menu open the tasks for that spot or unit, for you or to
-[ask your team](#ask-your-team). On the icon of a teammate's task or of a request, the menu starts with **JOIN TASK**, or
-whatever else that request takes.
-Press the button again to close the menu. **CANCEL PING**, **CANCEL TASK** and **CANCEL HELP** in it take back what you have open.
 You have one ping at a time, and can make a new one every five seconds, up to six a minute. To change the keys, or use joystick buttons, bind
 **Task Board Ping Target** and **Task Board Map Menu** in the game's flight controls. With nothing bound, the map menu stays on
 the middle mouse button.
@@ -191,12 +203,12 @@ With **TEAM CHAT** on, everyone else on your team gets a line of team chat, such
 ### Share with your team
 
 **Teammates with Task Board** see the task you set, its exact place and its stage on their TASK screen and map, without you
-doing anything. This goes straight from your game to theirs through Steam, not through chat or the server, and stays up to
-date by itself.
+doing anything. This goes straight from your game to theirs through Steam, not through chat, and stays up to
+date by itself. Some servers are told as well: see the end of this section.
 
 **Everyone else on your team** gets **one line of team chat under your name** when you set a task, such as
 `Ifrit flying CAP around Fd42`. Nothing more is posted as you fly, land or clear the task. The **TEAM CHAT** button turns
-these lines on and off, and on servers that pass things on, what the server is told. It is on by default and remembers your choice.
+these lines on and off. It is on by default and remembers your choice.
 
 Your game also tells teammates' games that you have Task Board, for the green line in their list. Players with an older
 version and no task to share look the same as those without the mod.
@@ -204,8 +216,14 @@ version and no task to share look the same as those without the mod.
 Task Board only accepts tasks from players on your own side whom you have not muted or blocked, and asks Steam to use its
 relays, so that players do not see each other's IP address.
 
-Some servers know Task Board. Those that write to the team themselves do so in place of your line of team chat; on the others the
-**TEAM CHAT** button works as anywhere. Such a server's own lines are not team chat, so muting a player does not hide theirs.
+**Some servers know Task Board.** Your game tells those your task, requests, calls for help and pings:
+
+- A server that **writes to the team itself** does so in place of your line of team chat. With **TEAM CHAT** off it is told none
+  of this. Its lines are not team chat, so muting a player does not hide theirs.
+- Any other server that knows Task Board, for instance to show markers, is told **even with TEAM CHAT off**. The button then only
+  stops the lines of team chat.
+- Either way the server learns that you have Task Board, and which of its own tasks you join.
+
 [docs/SERVER.md](docs/SERVER.md) says what such a server does.
 
 <!-- IMAGE 6: docs/images/shared-task.png -->
@@ -226,12 +244,14 @@ reveal anything the game hides from you.
 
 Needs [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) and was built for Nuclear Option 0.35.
 
-**With a mod manager:** once it is listed, find Task Board in
-[NOMM](https://github.com/Combat787/NOMM) and install it there.
+**With a mod manager:** find Task Board in [NOMM](https://github.com/Combat787/NOMM) and install it there. A new version can
+take a while to show up.
 
 **By hand:** with the game closed, download `TaskBoard.zip` from the
 [releases page](https://github.com/Peregrine7/NO-TaskBoard/releases) and extract it into the game folder, the one
 with `NuclearOption.exe` in it. To update, do the same and replace the files. Your settings are kept.
+
+Something wrong or missing? Tell us in the [issues](https://github.com/Peregrine7/NO-TaskBoard/issues).
 
 It works on its own, and is meant to work alongside [UI Plus](https://github.com/deworadityapanji-ai/UIPlus).
 
@@ -281,6 +301,8 @@ Once published, `scripts/check-release.ps1` checks that the code, tag, release, 
 
 ## Credits
 
+**[TomosBombos](https://github.com/Tomosnuclearbombos)** made the pings, the tasks from servers and the link with them.
+
 Task Board began as an addition to [UI Plus](https://github.com/deworadityapanji-ai/UIPlus) by **deworadityapanji-ai**, and
 still uses its small interface helpers and build setup. UI Plus itself descends from
 [ChaseCamPlus by CarloApri](https://github.com/CarloApri/NO-ChaseCamPlus). See
@@ -289,28 +311,3 @@ still uses its small interface helpers and build setup. UI Plus itself descends 
 ## License
 
 MIT. See [LICENSE](LICENSE). This is an unofficial fan mod, not affiliated with the game's developers.
-
-## With and without NukeStats on the server
-
-Task Board needs nothing on the server. A server that also runs the NukeStats plugin, with `Enabled` on in the settings below, adds this for players who do **not** have the mod:
-
-| | Any server | A server with NukeStats |
-|---|---|---|
-| Tasks, calls for help, requests and pings between players with the mod | Yes | Yes |
-| What players without the mod get | A line of team chat, from pilots who have TEAM CHAT on | The same, and server messages or markers if the owner turns them on |
-| Can they switch it off? | Only by muting that player or turning chat off | Server messages and markers: yes, with `/menu pings\|off` and `/menu markers\|off` |
-| Pinging a target without the mod | No | Yes: lock it, unlock it and lock it again within 3 seconds |
-
-The owner has a switch for each part, in the `[Pings]` section of the NukeStats settings:
-
-| Setting | Default | What it does |
-|---|---|---|
-| `Enabled` | `false` | The whole link with Task Board. Off, the mod posts its lines of team chat as on any other server. |
-| `Messages` | `false` | Server messages, in place of the team chat lines of pilots with the mod. |
-| `TaskMessages`, `RequestMessages`, `HelpMessages`, `PingMessages` | `true` | Which of them are told. |
-| `Markers` | `false` | The game's own markers for players without the mod. |
-| `EnemyMarkers`, `HelpMarkers` | `true` | Which markers: on a pinged enemy, and on a pilot who calls for help. |
-| `MessagesDefault`, `MarkersDefault` | `true` | What players get who have not chosen for themselves. |
-| `DoubleLock` | `true` | Pinging a target by locking it twice. |
-
-This part of NukeStats is not released yet. Other servers can do the same: see [docs/SERVER.md](docs/SERVER.md).

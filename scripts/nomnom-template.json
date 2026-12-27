@@ -1,7 +1,7 @@
 {
   "id": "TaskBoard",
   "displayName": "Task Board",
-  "description": "Adds a TASK screen to the full-screen map: what each friendly aircraft is doing, its stage and time to go, with lines on the map and minimap to where it is heading. Set your own task, join or escort a teammate, and share tasks with teammates who have the mod. Only shows your own side.",
+  "description": "Adds a TASK screen to the full-screen map: what each friendly aircraft is doing, its stage and time to go, with lines on the map and minimap to where it is heading. Set your own task, join or escort a teammate, request tasks, call for help and ping targets, shared with teammates who have the mod. Only shows your own side.",
   "tags": [
     "QoL",
     "UI",

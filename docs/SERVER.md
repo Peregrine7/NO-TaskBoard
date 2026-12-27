@@ -34,7 +34,7 @@ Check that a unit is known to the player's side before saying anything about it.
 
 ## Tasks of its own
 
-A server can suggest tasks to each side. They appear among the requests on the TASKS page, and any number of players can join one. If it does, the
+A server can suggest tasks to each side. They appear among the requests on the TASK LIST page, and any number of players can join one. If it does, the
 command's description also has the words `has tasks to join`, and the mod asks for the list every five seconds.
 
 | Line | Answer |
@@ -49,3 +49,28 @@ those on it too. Never list what the player's side does not know.
 Task Boards tell each other who has joined what, so the server's answer does not have to say.
 
 A server that shows pings as mission objectives begins their unique names with `TB_PING_`. Task Board then does not take them for part of the mission.
+
+## With and without NukeStats on the server
+
+Task Board needs nothing on the server. A server that also runs the NukeStats plugin, with `Enabled` on in the settings below, adds this for players who do **not** have the mod:
+
+| | Any server | A server with NukeStats |
+|---|---|---|
+| Tasks, calls for help, requests and pings between players with the mod | Yes | Yes |
+| What players without the mod get | A line of team chat, from pilots who have TEAM CHAT on | The same, and server messages or markers if the owner turns them on |
+| Can they switch it off? | Only by muting that player or turning chat off | Server messages and markers: yes, with `/menu pings\|off` and `/menu markers\|off` |
+| Pinging a target without the mod | No | Yes: lock it, unlock it and lock it again within 3 seconds |
+
+The owner has a switch for each part, in the `[Pings]` section of the NukeStats settings:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `Enabled` | `false` | The whole link with Task Board. Off, the mod posts its lines of team chat as on any other server. |
+| `Messages` | `false` | Server messages, in place of the team chat lines of pilots with the mod. |
+| `TaskMessages`, `RequestMessages`, `HelpMessages`, `PingMessages` | `true` | Which of them are told. |
+| `Markers` | `false` | The game's own markers for players without the mod. |
+| `EnemyMarkers`, `HelpMarkers` | `true` | Which markers: on a pinged enemy, and on a pilot who calls for help. |
+| `MessagesDefault`, `MarkersDefault` | `true` | What players get who have not chosen for themselves. |
+| `DoubleLock` | `true` | Pinging a target by locking it twice. |
+
+This part of NukeStats is not released yet.
