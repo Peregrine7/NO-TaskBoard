@@ -5,7 +5,7 @@
         <TargetFramework>netstandard2.1</TargetFramework>
         <AssemblyName>TaskBoard</AssemblyName>
         <Product>Task Board</Product>
-        <Version>0.1.6</Version>
+        <Version>0.1.7</Version>
         <Company>Peregrine7</Company>
         <Copyright>Copyright (c) 2026 Peregrine7. MIT License.</Copyright>
         <AutoUnifyAssemblyReferences>false</AutoUnifyAssemblyReferences>
