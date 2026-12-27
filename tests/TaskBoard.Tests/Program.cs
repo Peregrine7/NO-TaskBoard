@@ -465,6 +465,13 @@ foreach (RequestTopic topic in RequestMessage.Topics)
 foreach (string wrong in new[] { null, "", "TB1", "TB1 ASK", "TB1 ASK 0 Strike 0 0", "TB1 ASK -1 Strike 0 0", "TB1 ASK 1 Rtb 0 0", "TB1 ASK 1 0 0 0", "TB1 ASK 1 Strike 0",
     "TB1 ASK 1 Strike 9999999 0", "TB1 ASK 1 Strike 0 0 ", "TB1 HELP 0", "TB1 HELP 1 2", "TB1 HELP 99999999999", "TB1 ON 0 1", "TB1 ON 5", "TB1 ON 5 0", "TB2 HELP 1", "TB1 WITH 1", "TB1 WITH 0 Join", "TB1 WITH 1 Cap", "TB1 MORE 3 Vehicles 2", "TB1 MORE -", "TB1 OWN Cap Km40", "TB1 OWN -", TaskMessage.Clear })
     Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+var suggested = new List<ServerTask>();
+Expect(ServerTask.TryParse("TB1 LIST 7\n3|Sead|12000|-4500|-|<b>Radar +3\n4|Later|1|2|-|x\n5|Intercept|10|20|88|Jet\n3|Cap|1|2|-|again\n6|Cap|1|2|-", suggested, out int revision)
+    && revision == 7 && suggested.Count == 2 && suggested[0].Number == 3 && suggested[0].Task == FlightTask.Sead && suggested[0].X == 12000f && suggested[0].Unit == 0
+    && suggested[0].Text == "(b)Radar +3" && suggested[1].Unit == 88, true, "A server's tasks, without what cannot be read");
+Expect(ServerTask.TryParse("TB1 LIST 0", suggested, out revision) && revision == 0 && suggested.Count == 0, true, "A server with none");
+foreach (string other in new[] { "TB1 SAME", "TB1 LIST", "TB1 LIST -1", "", null, new string('x', 1301) })
+    Expect(ServerTask.TryParse(other, suggested, out _), false, "No list");
 var asks = new ShareLink(RequestMessage.Nothing(RequestTopic.Ask));
 Expect(asks.Due(RequestMessage.Nothing(RequestTopic.Ask), 0f), false, "Nothing asked, nothing to say");
 Expect(asks.Due(RequestMessage.Help(1), 0f), true, "Something to say");
