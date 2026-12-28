@@ -128,15 +128,24 @@ internal sealed class FlightLines : MonoBehaviour
         _bound = null;
     }
 
-    // Somebody and where they are bound for, both in view. False if nobody can tell where that is, or they do not both fit.
+    // Somebody and where they are bound for, both in view, as far as the map shows that: also if it is only a guess.
+    // False if it shows nothing, or they do not both fit.
     internal static bool PointBoth(FlightEntry entry, Color colour)
     {
-        if (entry?.Position is not { } end || entry.Area || entry.Aircraft == null) return false;
+        if (entry?.Position is not { } end || entry.Mine && entry.Area || entry.Aircraft == null)
+        {
+            Plugin.Logger.LogInfo($"Only the aircraft is shown: {(entry == null ? "it is not in the list" : $"no destination ({entry.Intent.Task}, {entry.Intent.Phase})")}.");
+            return false;
+        }
         DynamicMap map = SceneSingleton<DynamicMap>.i;
         GlobalPosition start = entry.Aircraft.GlobalPosition();
         Vector3 between = OnMap(end, map.mapDisplayFactor) - OnMap(start, map.mapDisplayFactor);
         float apart = Mathf.Max(Mathf.Abs(between.x), Mathf.Abs(between.y)) * map.mapImage.transform.localScale.x;
-        if (FlightRules.ZoomToFit(map.GetZoomLevel(), apart, map.mapBackground.rectTransform.rect.height) is not { } zoom) return false;
+        if (FlightRules.ZoomToFit(map.GetZoomLevel(), apart, map.mapBackground.rectTransform.rect.height) is not { } zoom)
+        {
+            Plugin.Logger.LogInfo($"Only the aircraft is shown: {apart:0} apart at zoom {map.GetZoomLevel():0.0} is too far for a map {map.mapBackground.rectTransform.rect.height:0} high.");
+            return false;
+        }
         if (zoom < map.GetZoomLevel()) map.SetZoomLevel(zoom);
         map.SetMapTarget(new GlobalPosition((start.x + end.x) / 2f, 0f, (start.z + end.z) / 2f));
         Point(start, colour);
