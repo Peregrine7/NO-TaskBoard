@@ -468,7 +468,7 @@ internal sealed class TaskScreen : MonoBehaviour
         : (request.Target is { Gone: false } target ? Plain(UnitTarget.Name(target.Unit)) + ", " : "")
         + (request.Mine ? "your request" : "for " + (request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : ""));
 
-    private static void FillGroup(Row row, TaskGroup group) => FillTask(row, FlightRules.Name(group.Task), TaskColours.Of(group.Task), Plain(group.Place),
+    private static void FillGroup(Row row, TaskGroup group) => FillTask(row, group.Name, TaskColours.Of(group.Task), Plain(group.Place),
         group.Players == 1 ? "1 player" : $"{group.Players} players", "", "");
 
     // A task by itself: what and where; how many are on it; then whose it is and how far off.

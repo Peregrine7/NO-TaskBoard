@@ -11,6 +11,17 @@ internal sealed class TaskGroup
     internal bool Chosen;       // by at least one of them, rather than worked out
     internal int Players;
     internal readonly List<ListItem> Members = new();
+
+    // Says what the transports are for when all of them are for the same.
+    internal string Name
+    {
+        get
+        {
+            List<ListItem> transports = Members.FindAll(m => m.Entry.Intent.Task == FlightTask.Transport && !m.Entry.Covers);
+            return Task == FlightTask.Transport && transports.Count > 0 && transports.TrueForAll(m => m.Entry.Delivery == transports[0].Entry.Delivery)
+                ? transports[0].Entry.TaskName : FlightRules.Name(Task);
+        }
+    }
 }
 
 // One row of either list: an aircraft, a request, a task that players are on, or only some text.

@@ -12,7 +12,7 @@ internal sealed class FlightEntry
     internal string Pilot, Airframe;
     internal string Destination;        // a place, or whom it escorts
     internal FlightIntent Intent;
-    internal Delivery Delivery;         // what a transport is for, if its pilot has said
+    internal Delivery Delivery;         // what a transport is for, if its pilot has said or it is plainly a capture
     internal string TaskName => Covers ? FlightRules.Name(FlightTask.Escort) : Deliveries.Name(Delivery) ?? FlightRules.Name(Intent.Task);
     // Joined a transport in an aircraft that carries nothing. You become a real escort at once; an older version does not.
     internal bool Covers;
@@ -607,9 +607,13 @@ internal static class FlightBoard
             Aim(entry, area, PlaceNames.InList(area, task));
         }
         entry.EtaMinutes = Eta(entry, here);
+        // On the ground it has no destination: it may be taking the base it landed at.
+        if (set == null && task == FlightTask.Transport && !entry.Area && TransportGuess.IsCapture(aircraft, hq, entry.Position ?? here))
+            entry.Delivery = Delivery.Capture;
         if (set != null || !entry.Human || Plugin.GuessTasks.Value) return entry;
         // A player who has set nothing has nothing: no task, and nowhere to point at.
         entry.Intent = new FlightIntent(FlightTask.None, entry.Intent.Phase == FlightPhase.Ground ? FlightPhase.Ground : FlightPhase.EnRoute);
+        entry.Delivery = Delivery.None;
         entry.Position = entry.LockAt = null;
         entry.Target = entry.Lock = null;
         entry.EtaMinutes = null;
