@@ -269,7 +269,7 @@ internal static class Deliveries
         Delivery.Resupply => "RESUPPLY",
         Delivery.NavalResupply => "NAVAL RESUPPLY",
         Delivery.Repair => "REPAIR",
-        Delivery.AirDefence => "AIR DEFENCE",
+        Delivery.AirDefence => "AA DELIVERY",
         _ => null
     };
 
@@ -312,7 +312,7 @@ internal static class Deliveries
         Delivery.Resupply => "supplies to",
         Delivery.NavalResupply => "naval supplies to",
         Delivery.Repair => "a repair vehicle to",
-        Delivery.AirDefence => "air defence to",
+        Delivery.AirDefence => "AA units to",
         _ => null
     } is { } what ? what + RequestRules.Place(where, " ", delivery == Delivery.Capture ? " the base near " : " ") : null;
 }

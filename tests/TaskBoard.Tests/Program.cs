@@ -668,6 +668,7 @@ foreach (Delivery delivery in Deliveries.All)
 foreach (string wrong in new[] { "TB1 BRING", "TB1 BRING None", "TB1 BRING 1", "TB1 BRING Capture 2" })
     Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
 Expect(FlightRules.WithAirframe("UH-90 Ibis", Deliveries.Announcement(Delivery.NavalResupply, new Where("Fd42"))) == "Ibis flying naval supplies to Fd42", true, "Own delivery in chat");
+Same(Deliveries.AskLine(Delivery.AirDefence, new Where("Fd42", "Maris"), 0), "Requesting AA units to Maris Fd42");
 Expect(Deliveries.Announcement(Delivery.None, new Where("Fd42")) == null, true, "A plain transport has its own line");
 Expect(Deliveries.BringsTroops(12f) && Deliveries.BringsTroops(4f), true, "An APC and a recon truck can take a base");
 Expect(Deliveries.BringsTroops(3f), false, "A SAM or a tank is not brought for that");
