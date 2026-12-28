@@ -568,9 +568,9 @@ internal static class TaskRequests
         return name != 0 ? name : a.Number.CompareTo(b.Number);
     }
 
-    // The very same task: SEAD nearby is no reason to leave out a strike.
+    // The very same task: SEAD nearby is no reason to leave out a strike, nor supplies a capture.
     private static bool Same(TaskRequest a, TaskRequest b) =>
-        a.Task == b.Task && RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
+        a.Task == b.Task && a.Delivery == b.Delivery && RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
 
     // Flying what is asked for, there, without having joined. Not on a mere guess at where they are going,
     // which would have a request look taken when nobody is coming.
@@ -579,7 +579,9 @@ internal static class TaskRequests
         FlightTask task = entry.Intent.Task;
         if (request.Kind != RequestKind.Task || !RequestRules.SameJob(task, request.Task)
             // Flying CAP nearby is not going after the one thing that was pointed out.
-            || task != request.Task && request.Target != null || !TaskList.IsShown(entry) || !entry.Position.HasValue
+            || task != request.Task && request.Target != null
+            // Nor is bringing supplies there a capture.
+            || entry.Delivery != Delivery.None && request.Delivery != Delivery.None && entry.Delivery != request.Delivery || !TaskList.IsShown(entry) || !entry.Position.HasValue
             || entry.Area || entry.Guessed && !FlightRules.IsAttack(task)) return false;
         return RequestRules.Similar(task, PlaceNames.Describe(entry.Position.Value, task).Name,
             request.Task, PlaceNames.Describe(request.Position, request.Task).Name, Flat(entry.Position.Value - request.Position));

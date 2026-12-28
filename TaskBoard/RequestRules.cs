@@ -272,6 +272,19 @@ internal static class Deliveries
         _ => null
     };
 
+    // What a server's few words on a transport task say it is for. None unless they name one kind and no other.
+    // shortcut: goes by English words, until servers send the kind itself.
+    internal static Delivery In(string text, bool ship)
+    {
+        bool Has(params string[] words) => Array.Exists(words, word => (text ?? "").IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
+        var found = new List<Delivery>();
+        if (Has("capture", "troops")) found.Add(Delivery.Capture);
+        if (Has("suppl", "rearm", "ammo", "munition")) found.Add(ship || Has("naval", "ship") ? Delivery.NavalResupply : Delivery.Resupply);
+        if (Has("repair")) found.Add(Delivery.Repair);
+        if (Has("air defence", "air defense")) found.Add(Delivery.AirDefence);
+        return found.Count == 1 ? found[0] : Delivery.None;
+    }
+
     // For teammates without the mod: "Requesting a repair vehicle to Maris Airport Fd42".
     internal static string AskLine(Delivery delivery, in Where where, int players) =>
         What(delivery, where) is { } what ? $"Requesting {what}{RequestRules.Already(players)}" : null;

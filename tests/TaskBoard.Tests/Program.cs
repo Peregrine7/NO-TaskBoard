@@ -677,6 +677,11 @@ Expect(Deliveries.AskLine(Delivery.Capture, new Where("Fd42"), 0) == "Requesting
 Expect(Deliveries.AskLine(Delivery.Repair, new Where("Fd42"), 1) == "Requesting a repair vehicle to Fd42 (1 already on it)", true, "Repair by grid");
 foreach (string wrong in new[] { "TB1 LOAD 3", "TB1 LOAD 3 None", "TB1 LOAD 3 1", "TB1 LOAD 0 Capture", "TB1 LOAD 3 capture" })
     Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+// What a server's own words say a transport is for.
+foreach ((string words, bool ship, Delivery kind) in new[] { ("Capture Maris", false, Delivery.Capture), ("RESUPPLY Maris", false, Delivery.Resupply), ("Needs supplies", true, Delivery.NavalResupply),
+    ("Naval resupply", false, Delivery.NavalResupply), ("Repair 40%", false, Delivery.Repair), ("Bring air defences", false, Delivery.AirDefence),
+    ("Resupply the captured base", false, Delivery.None), ("Maris", false, Delivery.None), ("", false, Delivery.None), (null, true, Delivery.None) })
+    Expect(Deliveries.In(words, ship) == kind, true, $"\"{words}\" is for {kind}");
 // Requests beyond the first.
 foreach (RequestTopic topic in new[] { RequestTopic.Second, RequestTopic.Third })
 {

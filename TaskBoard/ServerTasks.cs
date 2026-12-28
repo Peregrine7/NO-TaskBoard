@@ -66,6 +66,8 @@ internal static class ServerTasks
             request.Task = task.Task;
             request.ToldUnit = task.Unit;
             request.Text = task.Text;
+            request.Delivery = request.ToldDelivery = task.Task != FlightTask.Transport ? Delivery.None
+                : Deliveries.In(task.Text, UnitRegistry.TryGetUnit(new PersistentID { Id = task.Unit }, out Unit unit) && unit is Ship);
             request.Position = new GlobalPosition(task.X, 0f, task.Z);
         }
         FlightBoard.Hurry();
