@@ -153,30 +153,32 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     internal static void Open(GameObject panel, PointerEventData click, Button template, TaskRequest request)
     {
         Close();
-        List<(string, UnityAction)> choices = request.Whole != null ? ForBoth(request) : For(request);
-        if (choices.Count > 0) Show(panel, click, template, choices);
+        List<(string, UnityAction)> choices = For(request);
+        if (choices.Count > 0) Show(panel, click, template, choices, request.Parts != null ? 190f : 130f);
     }
 
-    // One heading in the list. On the map each part has an icon, and is joined by itself there.
-    private static List<(string, UnityAction)> ForBoth(TaskRequest first)
+    // Any part by itself, or in turn all those that your aircraft can do.
+    private static List<(string, UnityAction)> ForParts(List<TaskRequest> parts)
     {
-        TaskRequest whole = first.Whole;
         var choices = new List<(string, UnityAction)>();
-        if (TaskRequests.IsOn(first) || TaskRequests.IsOn(whole)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
+        if (parts.Exists(TaskRequests.IsOn)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
         else if (!FlightBoard.CanSetOwn) choices.Add(NoAircraft);
         else
         {
-            choices.Add(("JOIN BOTH", () => Choose(() => TaskRequests.JoinBoth(first))));
-            choices.Add((Join(first.Task).Replace("TASK", first.Name), () => Choose(() => TaskRequests.Join(first))));
+            List<TaskRequest> able = parts.FindAll(TaskRequests.Suits);
+            if (able.Count > 1) choices.Add((parts.Count == 2 ? "JOIN BOTH" : "JOIN ALL", () => Choose(() => TaskRequests.Join(able))));
+            foreach (TaskRequest part in parts)
+                choices.Add(((able.Contains(part) ? "JOIN " : "<alpha=#66>JOIN ") + part.Name, () => Choose(() => TaskRequests.Join(part))));
         }
-        TaskRequest mine = first.Mine ? first : whole;
-        if (mine.Mine) choices.Add(("REMOVE", () => Choose(() => TaskRequests.Remove(mine))));
+        foreach (TaskRequest part in parts)
+            if (part.Mine) choices.Add(("REMOVE " + part.Name, () => Choose(() => TaskRequests.Remove(part))));
         return choices;
     }
 
     // Also for its icon on the map.
     internal static List<(string text, UnityAction choose)> For(TaskRequest request)
     {
+        if (request.Parts != null) return ForParts(request.Parts);
         var choices = new List<(string, UnityAction)>();
         if (TaskRequests.CanAnswer(request)) choices.Add(("ASSIST", () => Choose(() => TaskRequests.Join(request))));
         if (TaskRequests.IsOn(request)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
@@ -226,11 +228,11 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
         TaskMenu.Show(sheet, corner, button.rect.width - 8f, template, choices.ConvertAll(ToChoice));
     }
 
-    private static void Show(GameObject panel, PointerEventData click, Button template, List<(string, UnityAction)> choices)
+    private static void Show(GameObject panel, PointerEventData click, Button template, List<(string, UnityAction)> choices, float width = 130f)
     {
         RectTransform sheet = NewSheet(panel);
         choices.Add(("CANCEL", Close));
-        if (TaskMenu.Show(sheet, click.position, click.pressEventCamera, template, choices.ConvertAll(ToChoice)) == null) Close();
+        if (TaskMenu.Show(sheet, click.position, click.pressEventCamera, template, choices.ConvertAll(ToChoice), width) == null) Close();
     }
 
     private static Choice ToChoice((string text, UnityAction choose) choice) => new(choice.text, choice.choose);

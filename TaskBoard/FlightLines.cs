@@ -132,6 +132,8 @@ internal sealed class FlightLines : MonoBehaviour
         bool lit = Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f;
         foreach (TaskRequest request in TaskRequests.All)
         {
+            // One icon for all parts, but each unit has its box.
+            if (!request.Leads && request.Target is not { Gone: false }) continue;
             GlobalPosition position = request.Position;
             // The list is only read now and then, and a caller moves on.
             if (request.Kind != RequestKind.Task && request.From != null && request.From.Aircraft is { } caller && caller != null) position = caller.GlobalPosition();
@@ -146,7 +148,7 @@ internal sealed class FlightLines : MonoBehaviour
                 Unit unit = request.Target is { Gone: false } target && target.Unit != null && !target.Unit.disabled ? target.Unit : null;
                 if (unit != null && map.HQ != null && map.HQ.TryGetKnownPosition(unit, out GlobalPosition known)) position = known;
                 PlaceSpot(mark, map, position, TaskColours.Of(request.Task), unit != null ? null : Icon(request.Task),
-                    request.Name + (request.Server ? "" : " REQUEST"), unit != null ? BoxSize(unit) : 0f);
+                    !request.Leads ? "" : request.Title + (request.Server && request.Parts == null ? "" : " REQUEST"), unit != null ? BoxSize(unit) : 0f);
             }
         }
         if (Time.unscaledTime - _pointedAt < PointSeconds) PlaceSpot(Next(ref used), map, _pointed, _pointColour, null, "", lit ? 44f : 0f);

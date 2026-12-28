@@ -109,6 +109,22 @@ internal sealed class UnitTarget
                 && TaskRequests.Flat(known - place) <= UnitRules.Nearby(UnitSort.Radar)) to.Add(unit);
     }
 
+    // What a strike on a place is for: every ship, or else everything on the ground but buildings, that your side knows of there.
+    // An airbase has more buildings than anybody would destroy. True while any is left.
+    internal static bool AnyLeft(FlightTask task, GlobalPosition place, HashSet<Unit> met, FactionHQ hq)
+    {
+        bool any = false;
+        foreach (Unit unit in UnitRegistry.allUnits)
+        {
+            UnitSort sort = SortOf(unit, hq);
+            if (!(task == FlightTask.AntiShip ? sort == UnitSort.Ship : sort is UnitSort.Radar or UnitSort.Vehicle)
+                || !hq.TryGetKnownPosition(unit, out GlobalPosition known) || TaskRequests.Flat(known - place) > RequestRules.SameSpot) continue;
+            met.Add(unit);
+            any = true;
+        }
+        return any;
+    }
+
     private bool Best(List<Unit> among, FactionHQ hq, bool selected, out Unit best, out GlobalPosition at)
     {
         best = null;

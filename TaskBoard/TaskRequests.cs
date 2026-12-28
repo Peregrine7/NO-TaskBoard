@@ -29,12 +29,17 @@ internal sealed class TaskRequest
     // What its maker had selected there, or the pilots down there. With all of it destroyed or picked up there is nothing left to ask for.
     internal readonly HashSet<Unit> Targets = new();
     internal float DestroyedAt = -1f;
+    internal bool Area;     // a strike on a place, with nothing selected there
     internal readonly JobWatch Watch = new();
     internal bool Held;      // done, but not told yet
-    // A player's request and the server's task it is a part of, or the other way round, go under one heading: that of the
-    // more specific one, which knows the other as `Whole`.
-    internal TaskRequest Whole, Part;
-    internal int AllPlayers => Players + (Whole?.Players ?? 0);
+    internal (ulong Owner, int Number) Id => (Owner, Number);
+    // Those at the same spot, at least one of them a player's, in the order they are done: one request in parts, under the
+    // first of them. None if it is by itself.
+    internal List<TaskRequest> Parts;
+    internal bool Leads => Parts == null || Parts[0] == this;
+    internal string Title => Parts == null ? Name : string.Join(" + ", Parts.ConvertAll(p => p.Name));
+    // Nobody is on it, or on one of its parts.
+    internal bool Waiting => Parts?.Exists(p => p.Players == 0) ?? Players == 0;
     // Everybody on it: those who chose to be, and those flying the same task there anyway.
     internal readonly List<FlightEntry> Joined = new();
     // Of those, who only happens to be there: flying the same, or the caller's escort from before the call.
@@ -92,6 +97,7 @@ internal static class TaskRequests
                 if (target != null && !target.disabled && target is not (Aircraft or Missile) && target.NetworkHQ != null && target.NetworkHQ != hq
                     && hq.TryGetKnownPosition(target, out GlobalPosition known) && Flat(known - position) <= TargetRadius) ask.Targets.Add(target);
         if (task == FlightTask.Csar) DownedPilots.AddNear(position, ask.Targets);
+        ask.Area = task is FlightTask.Strike or FlightTask.AntiShip && ask.Target == null && ask.Targets.Count == 0;
         Own.Add(ask);
         TaskSharing.Announce(ask);
         FlightBoard.Hurry();
@@ -142,6 +148,7 @@ internal static class TaskRequests
         _done = (request.Number, Time.unscaledTime);
         Say(request.Task, request.Delivery, request.Position);
         // Not a matter of leaving it, so nobody is given the lead.
+        PartDone(request, true);
         if (IsOn(request))
         {
             own = FlightBoard.OwnTask;
@@ -151,45 +158,98 @@ internal static class TaskRequests
         FlightBoard.Hurry();
     }
 
-    // The first part is over: on to the rest, if you joined both and it is still wanted.
+    // The first part is over: on to the next one you joined that is still wanted.
     internal static void GoOn(SetTask own)
     {
-        if (own?.Next is not { } next || !FlightBoard.CanSetOwn || All.Find(r => r.Owner == next.Owner && r.Number == next.Number) is not { } request) return;
-        Join(request);
-        HelpKey.Say("Next: " + request.Name);
+        if (own?.Next == null || !FlightBoard.CanSetOwn) return;
+        for (int i = 0; i < own.Next.Count; i++)
+            if (All.Find(r => r.Id == own.Next[i]) is { } request)
+            {
+                Join(request);
+                Then(request, own.Next.GetRange(i + 1, own.Next.Count - i - 1));
+                HelpKey.Say("Next: " + request.Name);
+                return;
+            }
     }
 
-    // Both parts, one after the other, or straight to the second if that is all your load is good for.
-    internal static void JoinBoth(TaskRequest first)
+    private static void Then(TaskRequest first, List<(ulong Owner, int Number)> next)
     {
-        TaskRequest then = first.Whole;
-        if (then != null && FlightBoard.OwnLoad() is { } load && !load.Suits(first.Task) && load.Suits(then.Task))
+        if (FlightBoard.OwnTask is { } own && own.Request == first.Id) own.Next = next;
+    }
+
+    // Several parts of one request, one after the other.
+    internal static void Join(List<TaskRequest> parts)
+    {
+        Join(parts[0]);
+        Then(parts[0], parts.GetRange(1, parts.Count - 1).ConvertAll(p => p.Id));
+    }
+
+    // Whether your aircraft and what it has aboard can do it.
+    internal static bool Suits(TaskRequest request) =>
+        FlightBoard.OwnLoad() is { } load && load.Suits(request.Task) && (request.Delivery == Delivery.None
+            || GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != null && TransportGuess.Suits(me.Aircraft, request.Delivery));
+
+    // Requests of which a part has been done: what it was, which parts are left, and whether you did or asked for one of them.
+    private sealed class Rest
+    {
+        internal string Title;
+        internal GlobalPosition Position;
+        internal FlightTask Task;
+        internal List<(ulong Owner, int Number)> Left;
+        internal bool Mine;
+    }
+
+    private static readonly List<Rest> PartsLeft = new();
+
+    private static void PartDone(TaskRequest part, bool mine)
+    {
+        if (part != null) PartDone(part.Id, part, mine);
+    }
+
+    // `part` is none once it has left the list. A part that is taken back or runs out is never done, and so nor is the whole.
+    private static void PartDone((ulong Owner, int Number) id, TaskRequest part, bool mine)
+    {
+        bool known = false;
+        for (int i = PartsLeft.Count - 1; i >= 0; i--)
         {
-            Join(then);
-            return;
+            Rest rest = PartsLeft[i];
+            if (!rest.Left.Remove(id)) continue;
+            known = true;
+            rest.Mine |= mine;
+            if (rest.Left.Count > 0) continue;
+            PartsLeft.RemoveAt(i);
+            if (rest.Mine) HelpKey.Say("All parts done: " + RequestRules.Complete(rest.Title, PlaceNames.Describe(rest.Position, rest.Task)));
         }
-        Join(first);
-        if (then != null && FlightBoard.OwnTask is { } own && own.Request == (first.Owner, first.Number)) own.Next = (then.Owner, then.Number);
+        if (known || part?.Parts == null) return;
+        List<TaskRequest> left = part.Parts.FindAll(p => p != part && All.Contains(p));
+        if (left.Count > 0) PartsLeft.Add(new Rest { Title = part.Title, Position = part.Position, Task = part.Task, Left = left.ConvertAll(p => p.Id), Mine = mine });
     }
 
-    // The nearest, and each only once. After what is over has gone, and in the same order for everybody.
-    private static void Pair()
+    // After what is over has gone, and in the same order for everybody.
+    private static void Combine()
     {
-        foreach (TaskRequest request in All) request.Whole = request.Part = null;
+        foreach (TaskRequest request in All) request.Parts = null;
         foreach (TaskRequest asked in All)
         {
-            if (asked.Server || asked.Kind != RequestKind.Task) continue;
-            TaskRequest nearest = null;
-            foreach (TaskRequest server in All)
-                if (server.Server && server.Whole == null && server.Part == null
-                    && (RequestRules.IsPartOf(asked.Task, server.Task) || RequestRules.IsPartOf(server.Task, asked.Task)) && Near(asked, server)
-                    && (nearest == null || Flat(server.Position - asked.Position) < Flat(nearest.Position - asked.Position))) nearest = server;
-            if (nearest == null) continue;
-            (TaskRequest part, TaskRequest whole) = RequestRules.IsPartOf(asked.Task, nearest.Task) ? (asked, nearest) : (nearest, asked);
-            part.Whole = whole;
-            whole.Part = part;
+            if (asked.Server || asked.Parts != null || !StaysPut(asked)) continue;
+            var parts = new List<TaskRequest> { asked };
+            foreach (TaskRequest other in All)
+                if (other.Parts == null && StaysPut(other) && Flat(other.Position - asked.Position) <= RequestRules.SameSpot
+                    // The same thing asked for twice is not two parts.
+                    && !parts.Exists(p => p.Name == other.Name)) parts.Add(other);
+            if (parts.Count == 1) continue;
+            parts.Sort((a, b) =>
+            {
+                int step = RequestRules.Step(a.Task).CompareTo(RequestRules.Step(b.Task));
+                return step != 0 ? step : ByMaker(a, b);
+            });
+            foreach (TaskRequest part in parts) part.Parts = parts;
         }
     }
+
+    // What is in the air only passes by.
+    private static bool StaysPut(TaskRequest request) => request.Kind == RequestKind.Task
+        && !(request.Target?.Sort is UnitSort.Aircraft or UnitSort.Missile or UnitSort.Nuke) && !(request.Server && request.ToldUnit != 0 && request.Task == FlightTask.Intercept);
 
     // The task you had set for yourself, or joined somebody's request with.
     internal static void CompleteOwn(SetTask own)
@@ -199,6 +259,7 @@ internal static class TaskRequests
         else
         {
             Say(own.Task, own.Delivery, own.Position);
+            if (own.Request is { } part) PartDone(All.Find(r => r.Id == part), true);
             GoOn(own);
         }
     }
@@ -213,9 +274,18 @@ internal static class TaskRequests
             if (Overs.TryGetValue(from, out int last) && last == message.Number) return;
             Overs[from] = message.Number;
         }
-        if (FlightBoard.OwnTask is not { } own || own.Escort || (over ? own.Leader != from : own.Request != (from.SteamID, message.Number))) return;
-        FlightBoard.TakeOver(null);
-        Say(own.Task, own.Delivery, own.Position);
+        SetTask own = FlightBoard.OwnTask;
+        (ulong, int) told = (from.SteamID, message.Number);
+        bool mine = own is { Escort: false } && (over ? own.Leader == from : own.Request == told);
+        if (mine)
+        {
+            FlightBoard.TakeOver(null);
+            Say(own.Task, own.Delivery, own.Position);
+        }
+        // Also what you are not on: it may be the rest of something you did a part of.
+        (ulong, int)? part = over ? mine ? own.Request : null : told;
+        if (part.HasValue) PartDone(part.Value, All.Find(r => r.Id == part.Value), mine);
+        if (!mine) return;
         GoOn(own);
         FlightBoard.Hurry();
     }
@@ -509,7 +579,8 @@ internal static class TaskRequests
             // Only its maker decides when it is over, so that everybody sees the same.
             float now = Time.unscaledTime;
             if (!request.Help && request.Players > 0) request.Since = now;
-            if (!AllDestroyed(request.Targets) && !(request.Target is { Gone: true } && FlightRules.IsAttack(request.Task))) request.DestroyedAt = -1f;
+            bool destroyed = request.Area ? !UnitTarget.AnyLeft(request.Task, request.Position, request.Targets, hq) && AnyDestroyed(request.Targets) : AllDestroyed(request.Targets);
+            if (!destroyed && !(request.Target is { Gone: true } && FlightRules.IsAttack(request.Task))) request.DestroyedAt = -1f;
             else if (request.DestroyedAt < 0f) request.DestroyedAt = now;
             // Time for another one to turn up, as for your own task.
             bool gone = request.DestroyedAt >= 0f && now - request.DestroyedAt > UnitRules.LookSeconds;
@@ -527,7 +598,7 @@ internal static class TaskRequests
             else Own.Remove(request);
             All.RemoveAt(i);
         }
-        Pair();
+        Combine();
         // Always the same way round among equals, so that the list holds still.
         All.Sort((a, b) =>
         {
@@ -536,7 +607,7 @@ internal static class TaskRequests
         });
     }
 
-    private static int Rank(TaskRequest request) => RequestRules.Rank(request.Help, request.AllPlayers > 0, request.Server && request.Whole == null);
+    private static int Rank(TaskRequest request) => RequestRules.Rank(request.Help, !request.Waiting, request.Server && request.Parts == null);
 
     private static int ByMaker(TaskRequest a, TaskRequest b)
     {
@@ -545,10 +616,8 @@ internal static class TaskRequests
     }
 
     // The very same task: SEAD nearby is no reason to leave out a strike.
-    private static bool Same(TaskRequest a, TaskRequest b) => a.Task == b.Task && Near(a, b);
-
-    private static bool Near(TaskRequest a, TaskRequest b) =>
-        RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
+    private static bool Same(TaskRequest a, TaskRequest b) =>
+        a.Task == b.Task && RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
 
     // Flying what is asked for, there, without having joined. Not on a mere guess at where they are going,
     // which would have a request look taken when nobody is coming.
@@ -575,6 +644,13 @@ internal static class TaskRequests
             && on.Number == request.Number && on.Owner == request.Owner;
     }
 
+    private static bool AnyDestroyed(HashSet<Unit> targets)
+    {
+        foreach (Unit unit in targets)
+            if (unit == null || unit.disabled) return true;
+        return false;
+    }
+
     private static bool AllDestroyed(HashSet<Unit> targets)
     {
         foreach (Unit unit in targets)
@@ -597,6 +673,7 @@ internal static class TaskRequests
         _help = null;
         _done = _over = default;
         Overs.Clear();
+        PartsLeft.Clear();
         Own.Clear();
         CanCall = CanLead = false;
         All.Clear();

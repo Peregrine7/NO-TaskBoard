@@ -53,7 +53,7 @@ internal sealed class SetTask
     // Whose request this answers, by Steam ID, and which.
     internal (ulong Owner, int Number)? Request;
     // And which you take on after that one.
-    internal (ulong Owner, int Number)? Next;
+    internal List<(ulong Owner, int Number)> Next;
     internal bool Completed;
     // What it is about, if that is a unit rather than a place. The place is then wherever that is.
     internal UnitTarget Target;

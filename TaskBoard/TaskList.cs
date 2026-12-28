@@ -34,20 +34,12 @@ internal static class TaskList
     {
         items.Clear();
         Used.Clear();
-        items.Add(new ListItem { Text = "REQUESTS", Heading = true });
-        if (TaskRequests.All.Count == 0) items.Add(new ListItem { Text = "No requests" });
-        foreach (TaskRequest request in TaskRequests.All)
-        {
-            // Under the heading of its first part.
-            if (request.Part != null) continue;
-            items.Add(new ListItem { Request = request });
-            // Whoever wants company comes first, with what they are doing, and those with them under them.
-            if (request.Kind is (RequestKind.Join or RequestKind.Escort) && request.Maker != null)
-                AddWithFollowers(items, FlightBoard.Entries.IndexOf(request.Maker));
-            foreach (FlightEntry entry in request.Joined) AddWithFollowers(items, FlightBoard.Entries.IndexOf(entry));
-            if (request.Whole == null) continue;
-            foreach (FlightEntry entry in request.Whole.Joined) AddWithFollowers(items, FlightBoard.Entries.IndexOf(entry));
-        }
+        items.Add(new ListItem { Text = "PLAYER REQUESTS", Heading = true });
+        if (!TaskRequests.All.Exists(r => !IsServers(r))) items.Add(new ListItem { Text = "No requests" });
+        AddRequests(items, false);
+        // Few servers have any.
+        if (TaskRequests.All.Exists(IsServers)) items.Add(new ListItem { Text = "SERVER REQUESTS", Heading = true });
+        AddRequests(items, true);
 
         items.Add(new ListItem { Text = "PLAYER TASKS", Heading = true });
         Collect();
@@ -60,6 +52,23 @@ internal static class TaskList
                 items.Add(new ListItem { Group = group });
                 items.AddRange(group.Members);
             }
+    }
+
+    // Once a player asks for another part of it, it is one of theirs.
+    private static bool IsServers(TaskRequest request) => request.Server && request.Parts == null;
+
+    private static void AddRequests(List<ListItem> items, bool servers)
+    {
+        foreach (TaskRequest request in TaskRequests.All)
+        {
+            if (!request.Leads || IsServers(request) != servers) continue;
+            items.Add(new ListItem { Request = request });
+            // Whoever wants company comes first, with what they are doing, and those with them under them.
+            if (request.Kind is (RequestKind.Join or RequestKind.Escort) && request.Maker != null)
+                AddWithFollowers(items, FlightBoard.Entries.IndexOf(request.Maker));
+            foreach (TaskRequest part in request.Parts ?? new List<TaskRequest> { request })
+                foreach (FlightEntry entry in part.Joined) AddWithFollowers(items, FlightBoard.Entries.IndexOf(entry));
+        }
     }
 
     // An aircraft and whoever follows it, who come straight after it and further in.

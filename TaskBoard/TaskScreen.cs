@@ -375,7 +375,7 @@ internal sealed class TaskScreen : MonoBehaviour
         int waiting = 0;
         foreach (TaskRequest request in TaskRequests.All)
         {
-            if (request.Mine || request.Whole is { Mine: true } || request.Part != null || request.AllPlayers > 0) continue;
+            if (!request.Leads || !request.Waiting || request.Mine || request.Parts != null && request.Parts.Exists(p => p.Mine)) continue;
             waiting++;
             if (request.Help) _tasksTab.image.color = _tasksLabel.color = TaskColours.Help;
         }
@@ -443,7 +443,7 @@ internal sealed class TaskScreen : MonoBehaviour
     {
         string where = PlaceNames.InList(request.Position, request.Task);
         string from = request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : "";
-        int joined = request.AllPlayers, nearby = request.Nearby + (request.Whole?.Nearby ?? 0);
+        int joined = request.Parts?.Sum(p => p.Players) ?? request.Players, nearby = request.Parts?.Sum(p => p.Nearby) ?? request.Nearby;
         string status = joined > 0 ? $"{joined} joined" : nearby > 0 ? $"{nearby} nearby" : "UNASSIGNED";
         Aircraft own = GameManager.GetLocalPlayer<Player>(out var me) ? me.Aircraft : null;
         string away = own == null || own.disabled || request.Mine && request.Kind != RequestKind.Task ? ""
@@ -452,9 +452,14 @@ internal sealed class TaskScreen : MonoBehaviour
             FillTask(row, request.Kind == RequestKind.Join ? "JOIN" : "ESCORT", TaskColours.Of(FlightTask.Escort), from,
                 status, where, away);
         else if (request.Help) FillTask(row, "HELP!", TaskColours.Help, from, joined > 0 ? $"{joined} helping" : "UNASSIGNED", where, away);
-        else if (request.Whole == null) FillTask(row, request.Name, TaskColours.Of(request.Task), where, status, About(request), away);
-        else FillTask(row, $"{request.Name} {Arrow(row.Left)} {request.Whole.Name}", TaskColours.Of(request.Task), where, status,
-            string.Join(", ", new[] { About(request), About(request.Whole) }.Where(about => !string.IsNullOrEmpty(about))), away);
+        else if (request.Parts == null) FillTask(row, request.Name, TaskColours.Of(request.Task), where, status, About(request), away);
+        else
+        {
+            // With somebody on one part, which others still need somebody.
+            string needs = joined > 0 && request.Waiting ? "needs " + string.Join(" + ", request.Parts.Where(p => p.Players == 0).Select(p => p.Name)) : "";
+            FillTask(row, request.Title, TaskColours.Of(request.Task), where, status,
+                string.Join(", ", request.Parts.Select(About).Prepend(needs).Where(about => !string.IsNullOrEmpty(about)).Distinct()), away);
+        }
     }
 
     private static string About(TaskRequest request) => request.Server ? request.Text

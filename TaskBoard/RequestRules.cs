@@ -320,10 +320,18 @@ internal static class RequestRules
     // What players ask for before what the server suggests. Then help before anything else, and what nobody is on yet.
     internal static int Rank(bool help, bool joined, bool server = false) => (server ? 4 : 0) + (joined ? 2 : 0) + (help ? 0 : 1);
 
-    // Done as the first part of the other: clear the way, or go for the one thing there that matters.
-    internal static bool IsPartOf(FlightTask task, FlightTask whole) =>
-        task == FlightTask.Sead && whole is FlightTask.Strike or FlightTask.AntiShip
-        || task == FlightTask.AntiShip && whole == FlightTask.Strike || task == FlightTask.Intercept && whole == FlightTask.Cap;
+    // Requests this close together are parts of one, such as a strike and the capture that follows it.
+    internal const float SameSpot = 2000f;
+
+    // The order the parts are done in: look, clear the way, attack, then bring what comes after.
+    internal static int Step(FlightTask task) => task switch
+    {
+        FlightTask.Recon => 0,
+        FlightTask.Strike or FlightTask.AntiShip or FlightTask.DroneStrike => 2,
+        FlightTask.Csar => 3,
+        FlightTask.Transport => 4,
+        _ => 1
+    };
 
     internal static string HelpLine(in Where where) => "I need help" + Place(where, " near ") + "!";
 

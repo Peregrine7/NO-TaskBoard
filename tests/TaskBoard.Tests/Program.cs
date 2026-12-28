@@ -522,10 +522,7 @@ Expect(RequestRules.Expired(false, false, 299f) || !RequestRules.Expired(false, 
 Expect(RequestRules.Rank(true, false) < RequestRules.Rank(false, false) && RequestRules.Rank(false, false) < RequestRules.Rank(true, true)
     && RequestRules.Rank(true, true) < RequestRules.Rank(false, true), true, "Unassigned first, help before the rest");
 Expect(RequestRules.Rank(false, true) < RequestRules.Rank(false, false, true), true, "All that players ask for before what the server suggests");
-Expect(RequestRules.IsPartOf(FlightTask.Sead, FlightTask.Strike) && RequestRules.IsPartOf(FlightTask.AntiShip, FlightTask.Strike) && RequestRules.IsPartOf(FlightTask.Intercept, FlightTask.Cap), true, "The more specific one is a part");
-foreach (FlightTask part in FlightRules.Settable)
-    foreach (FlightTask whole in FlightRules.Settable)
-        Expect(RequestRules.IsPartOf(part, whole) && (part == whole || RequestRules.IsPartOf(whole, part) || !RequestRules.SameJob(part, whole)), false, $"{part} and {whole}: one is the part, of the same job");
+Expect(string.Join(" ", new[] { FlightTask.Transport, FlightTask.Csar, FlightTask.Strike, FlightTask.Sead, FlightTask.Recon }.OrderBy(RequestRules.Step)) == "Recon Sead Strike Csar Transport", true, "The order of the parts");
 Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Cap, null, 10000f), true, "The same task close by");
 Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Cap, null, 10001f), false, "Further off");
 Expect(RequestRules.Similar(FlightTask.Cap, "Maris", FlightTask.Cap, "Maris", 18000f), true, "Either side of an airbase");
