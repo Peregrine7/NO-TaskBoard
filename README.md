@@ -71,6 +71,10 @@ on the ground, a base captured. Requests end the same way, whoever does the job.
 
 Until you set one, Task Board works out what you are doing and marks it **(auto)**.
 
+What the icons on the HUD mean. The map has the same ones, in the colour of the task:
+
+<img src="docs/images/task-icons.png" width="760" alt="The HUD icon for each task. STRIKE: an arrow down onto the ground. SEAD: radar waves struck through. ANTI-SHIP: an arrow down onto waves. DRONE STRIKE: three arrows down. INTERCEPT: two arrowheads closing on a dot. CAP: a racetrack. DRONE CAP: a racetrack with three dots. AWACS: radar waves to both sides. MSL DEF: a shield. RECON: an eye. TRANSPORT: a parachute with a load. CSAR: a cross in a ring. RTB: a house">
+
 ### Ask your team
 
 **HELP!** calls teammates to your aircraft. **CREATE REQUEST** asks for wingmen, an escort, or a task on the map. Right-click a
@@ -79,8 +83,11 @@ request in the list to join it.
 The TASK LIST has what players ask for and set themselves first. **AUTO REQUESTS** come from the server, and **AUTO TASKS** are
 worked out from what players are doing.
 
-Ask for several things within 2 km, or several deliveries to one airbase, and they become one request in parts, such as **STRIKE + BASE CAPTURE**. That goes for teammates'
-requests and the server's too. Join any part, or all that your aircraft can do, one after the other.
+Ask for several things within 2 km, or several deliveries to one airbase, and they become one request in parts. That goes for
+teammates' requests and the server's too. Join any part, or all that your aircraft can do, one after the other. The line on the
+left has the colour of the part for you: red here for an attack aircraft, blue for a transport.
+
+<img src="docs/images/request-parts.png" width="570" alt="One request in three parts: STRIKE in red, REPAIR and BASE CAPTURE in blue, all at Maris Airbase, with a red line on the left">
 
 ![Creating a task request from the map menu, joining it from the TASK LIST page, looking at the task with a key, and the Task HUD Icon](docs/images/request-and-join.webp)
 
@@ -88,9 +95,9 @@ requests and the server's too. Join any part, or all that your aircraft can do, 
 
 ### Join or escort
 
-Right-click an aircraft in the list and choose **JOIN MISSION** to take on its task, or **ESCORT** to follow it and see where it is going. Joining a transport without cargo
-of your own makes you its escort. The first player
-on a mission leads it, and can pass that on with **MAKE LEADER**.
+Right-click an aircraft in the list and choose **JOIN MISSION** to take on its task, or **ESCORT** to follow it and see
+where it is going. Joining a transport without cargo of your own makes you its escort. The first player on a mission leads it,
+and can pass that on with **MAKE LEADER**.
 
 <img src="docs/images/join-and-escort.png" width="532" alt="Left: right-clicking a player on the TASK screen to join their mission or escort them. Right: an escort listed under the transport it is following">
 
