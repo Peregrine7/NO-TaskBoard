@@ -141,6 +141,8 @@ It also works on the heading tape of UI Plus's Tactical style.
 The **TASK LIST** page lists what your team needs and what players are doing. Its button counts the requests nobody has taken,
 and turns red when somebody calls for help.
 
+![Requesting SEAD from the map menu, joining the request from the TASK LIST page, looking at the task with a key, and the task's icon on the HUD](docs/images/request-and-join.webp)
+
 <img src="docs/images/tasks-page.jpg" width="262" alt="The TASK LIST page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">
 
 - **HELP!** calls teammates to your aircraft. They choose **ASSIST** on it, in the list or on the map, to escort you. The call follows you, and ends after 3 minutes, when you land at a base or lose the
