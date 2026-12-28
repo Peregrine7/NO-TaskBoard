@@ -161,13 +161,13 @@ internal sealed class FlightLines : MonoBehaviour
             if (request.Help) PlaceSpot(mark, map, position, TaskColours.Help, null, "HELP!", lit ? 34f : 0f);
             else if (request.Kind != RequestKind.Task)
                 // HELP! stands in the same place, and matters more.
-                PlaceSpot(mark, map, position, TaskColours.Of(FlightTask.Escort), null, TaskRequests.IsCalling(request.From) ? "" : request.Title + " REQUEST", 30f);
+                PlaceSpot(mark, map, position, TaskColours.Of(FlightTask.Escort), null, TaskRequests.IsCalling(request.From) ? "" : "RQ " + request.Title, 30f);
             else
             {
                 Unit unit = request.Target is { Gone: false } target && target.Unit != null && !target.Unit.disabled ? target.Unit : null;
                 if (unit != null && map.HQ != null && map.HQ.TryGetKnownPosition(unit, out GlobalPosition known)) position = known;
                 PlaceSpot(mark, map, position, TaskColours.Of(request.Task), unit != null ? null : Icon(request.Task),
-                    !request.Leads ? "" : request.ColouredTitle + (request.Server && request.Parts == null ? "" : " REQUEST"), unit != null ? BoxSize(unit) : 0f);
+                    !request.Leads ? "" : (request.Server && request.Parts == null ? "" : "RQ ") + request.ColouredTitle, unit != null ? BoxSize(unit) : 0f);
             }
         }
         if (Time.unscaledTime - _pointedAt >= PointSeconds) return;
