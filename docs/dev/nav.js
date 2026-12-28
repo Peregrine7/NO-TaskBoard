@@ -1,5 +1,5 @@
 // The version these pages describe. The tests check that it is the mod's own.
-const VERSION='0.1.11';
+const VERSION='0.1.12';
 {
 const here=location.pathname.split('/').pop()||'index.html';
 const nav=document.createElement('nav');
