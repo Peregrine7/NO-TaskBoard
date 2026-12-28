@@ -771,6 +771,12 @@ Expect(PingRules.Until(true, 280f, 300f, 300f) == 370f, true, "Lost late");
 Expect(PingRules.Until(false, 330f, 300f, 370f) == 370f, true, "Found after its time: not cut short");
 Expect(PingRules.Until(true, 350f, 300f, 370f) == 390f, true, "Coming and going does not keep it alive");
 
+// The developer pages in docs/dev.
+Same(System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Pages.At("docs/dev/nav.js")), "VERSION='(.*?)'").Groups[1].Value,
+    System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Pages.At("TaskBoard/TaskBoard.csproj")), "<Version>(.*?)</Version>").Groups[1].Value);
+if (Pages.Different() is { } different) Expect(different == "", true, "The simulator on the guessing page: " + different);
+else Console.WriteLine("Without Node.js the simulator on the guessing page is not compared with the mod.");
+
 if (failures > 0)
 {
     Console.Error.WriteLine($"{failures} of {checks} checks failed.");

@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Requests and sharing</title>
+<meta name="viewport" content="width=device-width"><link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;600&family=JetBrains+Mono&display=swap" rel="stylesheet"><link rel="stylesheet" href="chart.css">
+<style>
+#who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+#who div{background:var(--panel);border-radius:6px;padding:14px;min-height:150px}#who b{display:block;font-size:18px}#who .out{opacity:.45}#who .lead1{outline:3px solid var(--mag)}
+@media(max-width:640px){#who{grid-template-columns:minmax(0,1fr)}#who div{min-height:0}}
+#msg{background:var(--ink);color:var(--bg);border-radius:6px;padding:14px 16px;min-height:112px}#msg code{display:block}
+#nav{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+#t{font:700 26px/1.15 "Barlow Semi Condensed",sans-serif}
+.parts{display:flex;flex-wrap:wrap;gap:8px 0;align-items:center;font:600 19px "Barlow Semi Condensed",sans-serif}.parts span{display:flex;align-items:center;gap:8px;background:var(--panel);padding:8px 14px;border-radius:4px}.parts i{padding:0 8px;font-style:normal}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:20px;margin-top:24px}.nums b{display:block;font:700 44px/1 "Barlow Semi Condensed",sans-serif;color:var(--mag)}
+.bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px}.bar div{position:relative;height:30px;display:flex;align-items:center}.bar i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--mag)}.bar i+i{background:none;border:2px dashed var(--mag)}.bar span{position:absolute;padding-left:8px;white-space:nowrap}
+td svg{vertical-align:middle;margin-right:8px}
+</style></head><body>
+<header class="band sea"><h1>How a request gets around</h1>
+<p class="lead">There’s no Task Board server. Every player’s game works out its own picture, and tells teammates’ games only what it can’t see for itself.</p>
+<figure class="scroll" style="margin-top:24px"><svg viewBox="0 0 1100 370" style="min-width:860px;width:100%" role="img" aria-label="Your game sends short messages to teammates with Task Board through Steam, one line of chat to everyone else, and optionally the same messages to the server">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="context-stroke"/></marker></defs>
+<path d="M0 370V250C90 210 170 250 260 300S420 330 470 370Z" fill="var(--land)"/><path d="M640 0C690 50 780 30 850 70S1010 110 1100 80V0Z" fill="var(--land)"/>
+<g fill="none" stroke="var(--mag)" stroke-width="4" marker-end="url(#a)" marker-start="url(#a)"><path d="M262 170C420 70 600 60 806 78"/></g>
+<g fill="none" stroke="var(--ink)" stroke-width="2.5" marker-end="url(#a)"><path d="M262 190H806"/></g><path d="M262 210C420 300 600 310 806 302" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="3 8" stroke-linecap="round" marker-end="url(#a)"/>
+<rect x="20" y="135" width="240" height="110" rx="6" fill="var(--ink)"/><g style="--ink:var(--bg)"><text x="140" y="183" text-anchor="middle" font-size="24" font-weight="600">Your game</text><text x="140" y="212" text-anchor="middle" font-size="16">looks once a second</text></g>
+<g fill="var(--panel)" stroke="var(--ink)" stroke-width="2"><rect x="810" y="36" width="280" height="84" rx="6"/><rect x="810" y="148" width="280" height="84" rx="6"/><rect x="810" y="260" width="280" height="84" rx="6" stroke-dasharray="5 6"/></g>
+<g font-size="20" font-weight="600"><text x="828" y="72">Teammates with Task Board</text><text x="828" y="184">Teammates without it</text><text x="828" y="296">The server, if it takes part</text></g>
+<g font-size="15"><text x="828" y="98">list, map and HUD stay up to date</text><text x="828" y="210">read it in team chat</text><text x="828" y="322">can pass it on, or add tasks</text></g>
+<g font-size="17" text-anchor="middle"><text x="530" y="62" font-weight="600">Through Steam’s relays, when something changes</text><text x="530" y="176" font-weight="600">One line of team chat</text><text x="530" y="336" font-weight="600">The same short messages, as the command “mark”</text></g></svg></figure></header>
+<main>
+<section class="band"><h2>One strike request, start to finish</h2>
+<p>You ask for a strike. Ana and Ben, both with Task Board, take it on.</p>
+<div id="t" aria-live="polite"></div><div id="who"></div><div id="msg"></div>
+<div id="nav"><button id="prev">Back</button><button id="next" class="go">Next step</button><span id="n"></span></div>
+<p class="small" style="margin-top:14px">Made-up players and places. The messages are in the real format, with names in place of Steam IDs.</p></section>
+<section class="band land"><h2>When a task counts as done</h2>
+<p>Everyone on it sees “complete” and is free for the next. Only the player who asked decides when a request is over, so it ends the same way for everybody.</p>
+<table class="stack"><thead><tr><th>Task</th><th>Done when</th></tr></thead><tbody id="done"></tbody></table></section>
+<section class="band"><h2>Requests close together become one</h2>
+<p>Anything asked for within 2 km becomes parts of one request, in the order they’d be flown. Join one part, or everything your aircraft can do; when one is done you move on to the next.</p>
+<div class="parts" id="parts" style="margin-top:20px"></div>
+<div class="nums"><div><b>3</b>requests each at a time, plus a call for help</div><div><b>5 min</b>until a request nobody is on goes away</div><div><b>3 min</b>until a call for help goes away</div><div><b>10 km</b>within which flying the same task counts as being on it</div></div></section>
+<section class="band sea"><div class="two"><div><h2>Somebody always leads</h2><p>The first to join a request leads it, and the leader’s game tells everyone who joined next. If the leader is shot down, lands, leaves or hands over, every game picks the same next player without asking around.</p><p>If two take a request in the same moment, the lower Steam ID leads.</p></div>
+<div><h2>What it refuses</h2><p>Messages come from other computers, so anything over 128 characters or not exactly in the right format is ignored. So is anyone who isn’t on your side, or whom you’ve muted or blocked.</p><p>Everything goes through Steam’s relays, so players never see each other’s IP address. If that can’t be guaranteed, nothing is sent.</p></div></div></section>
+<section class="band"><h2>How far a task follows on</h2><p>When the one target you were after is destroyed, the task looks for another like it for 10 seconds. The dashed part applies if you select the next one yourself.</p><div id="bars" style="margin-top:20px"></div></section>
+</main><script src="nav.js"></script><script src="icons.js"></script><script>{
+const $=i=>document.getElementById(i);
+const S=[
+['You ask for a strike',['You','Your request is at the top of the list'],['Ana','Sees STRIKE REQUEST on the map and in the list'],['Ben','Sees the same'],['you → all','TB1 ASK 3 Strike -37500 26500'],-1],
+['Ana joins, so she leads',['You','Ana shows under your request'],['Ana','Has the task and leads it'],['Ben','Sees that Ana is on it'],['Ana → all','TB1 ON <you> 3','TB1 SET Strike -37500 26500 EnRoute'],1],
+['Ben joins, and follows Ana',['You','Ana, with Ben underneath'],['Ana','Ben is next in line'],['Ben','His task and place are Ana’s, and move with hers'],['Ben → all','TB1 ON <you> 3','TB1 JOIN <Ana> EnRoute','Ana → all','TB1 HEIRS <Ben>'],1],
+['Ana is shot down. Ben takes over',['You','Ben is on it now'],['Ana','Has no aircraft'],['Ben','“You lead the mission now: STRIKE”'],['Ana → all','TB1 CLEAR','Ben → all','TB1 SET Strike -37500 26500 Active'],2,1],
+['The last target there is destroyed',['You','Your game waits 10 seconds, in case there’s more. Then “STRIKE complete”'],['Ana','Not on it any more'],['Ben','“STRIKE complete”, and he’s free'],['you → all','TB1 ASK -','TB1 DONE 3'],-1,1]];
+let i=0;
+const show=()=>{const[t,a,b,c,m,lead,out]=S[i];$('t').textContent=t;
+$('who').innerHTML=[a,b,c].map(([n,x],k)=>`<div class="${k===lead?'lead1':''} ${k===out?'out':''}"><b>${n}${k===lead?' leads':''}</b>${x}</div>`).join('');
+$('msg').innerHTML=m.map(x=>x.startsWith('TB1')?`<code>${x.replace(/</g,'&lt;')}</code>`:`<span style="font-size:14px">${x}</span>`).join('');
+$('n').textContent=`Step ${i+1} of ${S.length}`;$('prev').disabled=!i;$('next').textContent=i===S.length-1?'Start again':'Next step'};
+$('prev').onclick=()=>{i--;show()};$('next').onclick=()=>{i=(i+1)%S.length;show()};show();
+$('done').innerHTML=[['Recon','Your side spots something new within 5 km of the place, or anyone has a clear view of it from within 10 km for 15 seconds'],['Sead','Every air defence your side knows of within 3 km is destroyed'],['Strike','On a unit: it’s destroyed, with no other like it nearby. Requested at a place: the vehicles and air defences known within 2 km are. Your own strike at a place doesn’t complete by itself'],['AntiShip','The same as a strike, for ships'],['Intercept','The aircraft or missile is shot down, with no other like it nearby'],['Transport','The right kind of cargo is on the ground within 3 km, off the hook and out of its parachute. Your own task counts only deliveries by you or those with you; a request counts anyone’s'],['Transport','A base within 5 km that wasn’t yours becomes yours','BASE CAPTURE'],['Csar','Every pilot there has been picked up. Not if one died'],['Cap','Never by itself. CAP, AWACS, missile defence and drone tasks end when you land or clear them','CAP and support']].map(([t,d,n])=>`<tr><td style="white-space:nowrap;font-weight:600">${badge(t)}${n||NAME[t]}</td><td>${d}</td></tr>`).join('');
+$('parts').innerHTML=[['Recon'],['Sead'],['Strike'],['Csar'],['Transport','BASE CAPTURE']].map(([t,n])=>`<span>${badge(t,24)}${n||NAME[t]}</span>`).join('<i>+</i>');
+$('bars').innerHTML=[['Missile',30],['Ship',20],['Aircraft',8,20],['Other ground unit',5],['Air defence',3,10]].map(([n,k,s])=>`<div class="bar"><span style="position:static;padding:0">${n}</span><div><i style="width:${k/30*78}%"></i>${s?`<i style="width:${s/30*78}%"></i>`:''}<span style="left:${(s||k)/30*78}%">${k} km${s?`, or ${s}`:''}</span></div></div>`).join('');
+}</script></body></html>

@@ -142,6 +142,8 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 
 ## Build and test
 
+[How Task Board works inside](https://peregrine7.github.io/NO-TaskBoard/dev/): diagrams, a simulator of its rules, and demos of what changed.
+
 You need the .NET SDK (8 or later) and the game. If the game is not in the default Steam folder, create
 `TaskBoard/GameDir.local.targets`:
 
@@ -162,7 +164,7 @@ dotnet run --project tests/TaskBoard.Tests
 
 The DLL ends up in `TaskBoard/bin/Release/netstandard2.1/`.
 
-To release: raise `<Version>` in `TaskBoard/TaskBoard.csproj`, commit, tag the commit `v<Version>`, and run
+To release: raise `<Version>` in `TaskBoard/TaskBoard.csproj` and `VERSION` in `docs/dev/nav.js`, commit, tag the commit `v<Version>`, and run
 `scripts/package.ps1`, which makes the zip and its [NOMNOM](https://github.com/KopterBuzz/NOMNOM) entry in `dist/`.
 Once published, `scripts/check-release.ps1` checks that the code, tag, release, DLL and NOMNOM entry all match.
 

@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>How Task Board guesses</title>
+<meta name="viewport" content="width=device-width"><link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;600&family=JetBrains+Mono&display=swap" rel="stylesheet"><link rel="stylesheet" href="chart.css">
+<style>
+#sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;margin-top:28px;align-items:start}
+@media(max-width:820px){#sim{grid-template-columns:minmax(0,1fr)}}
+#map{background:var(--land);border-radius:6px;overflow:hidden}#map>svg{display:block;width:100%}
+#ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:16px}
+#ctl label{font-size:14px;font-weight:600}#ctl select{width:100%;margin-top:3px;padding:8px}
+#pre{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+#rules{list-style:none;margin:0;padding:0;background:var(--panel);border-radius:6px;overflow:hidden}
+#rules li{display:flex;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line);align-items:baseline}
+#rules li:last-child{border:0}#rules b{flex:none;width:3.4em;font-size:14px;font-weight:600;color:var(--soft)}
+#rules .hit{background:var(--mag);color:var(--onmag);font-weight:600;font-size:19px;padding-block:14px}#rules .hit b{color:inherit}
+#rules .after{color:var(--soft)}
+#out{display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--panel);font:700 30px/1.1 "Barlow Semi Condensed",sans-serif}
+#out small{font:400 16px Barlow,sans-serif;color:var(--soft)}
+#go{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0 28px}
+#go li{border-top:2px solid var(--ink);padding:12px 0 18px}#go b{display:block;font-size:19px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px}
+.bar i{display:block;height:26px;border-radius:2px}.bar div{display:flex;align-items:center;gap:8px}.bar span{white-space:nowrap}
+</style></head><body>
+<header class="band sea"><h1>How it guesses what you’re doing</h1>
+<p class="lead">For anyone who hasn’t set a task, Task Board goes down a list of rules. The first one that applies decides. Change anything here and watch which one it is.</p>
+<div id="pre"></div>
+<div id="sim"><div><div id="map"><svg id="chart" viewBox="0 0 560 300" role="img" aria-label="The line the map would draw"></svg><div id="out" aria-live="polite"></div></div><div id="ctl"></div>
+<p class="small" style="margin-top:12px">This runs the same rules as the mod. It assumes the aircraft carries something that can hit the selected target.</p></div>
+<ol id="rules"></ol></div></header>
+<main>
+<section class="band"><h2>Bombs beat missiles, unless there’s hardly a bomb</h2>
+<div class="two"><div><p>Attackers often carry air-to-air missiles for self-defence, but nobody brings bombs to fly CAP. So an aircraft only counts as a fighter with at least <strong>ten times</strong> more air-to-air than ground weapons, by weight.</p>
+<p>Each weapon counts for what it does best. What it took off with is remembered, so firing or dropping everything doesn’t turn a strike jet into a fighter.</p></div>
+<div><p>A target counts if it suits that loadout. A strike jet that selects an enemy aircraft on the way is still on a strike; the aircraft is drawn as something it has picked on the side.</p>
+<p>The AI is simpler: it only selects what it’s really going for, so any target decides.</p></div></div></section>
+<section class="band land"><h2>Then it works out where the line goes</h2>
+<p>Again the first that applies. Guesses only use enemies your side has found, at the place it last knew them to be.</p>
+<ol id="go"><li><b>Home</b>The nearest base it can land at, when it’s going back.</li><li><b>Whoever it escorts</b>The line follows their aircraft.</li><li><b>The target it selected</b>If the task can be about that target.</li><li><b>The place its pilot chose</b>If they set or joined a task.</li><li><b>A likely delivery</b>For cargo and drones: a place that wants them. For a player, only one they’re flying roughly towards.</li><li><b>The nearest objective</b>For the AI, which flies to those.</li><li><b>What it last attacked</b>As long as it has weapons left.</li><li><b>A likely area</b>Near, ahead and suited to the task. Drawn faintest of all, as it’s only a hunch.</li></ol></section>
+<section class="band"><h2>A task you chose isn’t guessed, it’s tracked</h2>
+<p>Once you set or join a task, only its stage is worked out.</p>
+<figure class="scroll"><svg viewBox="0 0 1100 250" style="min-width:820px;width:100%" role="img" aria-label="A set task goes from en route to active to RTB, and ends when you land">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="context-stroke"/></marker></defs>
+<g fill="var(--panel)" stroke="var(--ink)" stroke-width="2"><rect x="10" y="90" width="170" height="70" rx="6"/><rect x="330" y="90" width="170" height="70" rx="6"/><rect x="650" y="90" width="170" height="70" rx="6"/></g><rect x="930" y="90" width="160" height="70" rx="6" fill="var(--mag)"/>
+<g text-anchor="middle" font-size="22" font-weight="600"><text x="95" y="132">EN ROUTE</text><text x="415" y="132">ACTIVE</text><text x="735" y="132">RTB</text><text x="1010" y="132" style="fill:var(--onmag)">Finished</text></g>
+<g fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#a)"><path d="M182 125H326"/><path d="M502 125H646"/><path d="M822 125H926"/><path d="M700 88C660 30 490 30 450 88"/><path d="M95 162C95 235 735 235 735 164"/></g>
+<g text-anchor="middle" font-size="15"><text x="254" y="114">within range</text><text x="574" y="114">leaves for 15 s,</text><text x="574" y="147">or heads home</text><text x="874" y="114">lands at base</text><text x="575" y="34">comes back, or picks a new target</text><text x="415" y="240">out of the weapons it needs</text></g></svg>
+<figcaption>If you’re after one unit and it’s destroyed, the task looks for another like it nearby for 10 seconds, then completes.</figcaption></figure></section>
+<section class="band sea"><h2>How close counts as being there</h2><div id="bars" style="margin-top:20px"></div>
+<p class="small" style="margin-top:16px">Strike, SEAD, anti-ship and intercept use the reach of the longest-ranged weapon left that suits them, and never less than 5 km.</p></section>
+</main>
+<script src="nav.js"></script><script src="icons.js"></script><script src="rules.js"></script><script>{
+const $=i=>document.getElementById(i);
+const C={who:['Flown by',{player:'A player',ai:'The AI'}],where:['Where',{air:'In the air',ground:'On the ground'}],
+load:['Carrying',{a2a:'Air-to-air missiles',mixed:'Missiles and one small bomb',both:'Missiles and bombs',ground:'Bombs and ground missiles',arm:'Anti-radar missiles',cargo:'Cargo or troops',dstrike:'Strike drones',dcap:'CAP drones',awacs:'Surveillance radar',laser:'Laser, on a missile',nothing:'Nothing'}],
+target:['Selected target',{None:'None',Air:'Aircraft',Ship:'Ship',Radar:'Air defence',Surface:'Other ground unit'}],range:['Target is',{in:'Within weapon range',out:'Out of range'}],
+left:['Weapons left',{all:'Everything',main:'Main weapons gone',gun:'Only the gun',none:'Nothing'}],home:['Heading',{no:'Anywhere',home:'Steadily home, radar off',landing:'Landing at a base'}],
+last:['Last attacked',{none:'Nothing',near:'Ground target, 5 km away',far:'Ground target, 30 km away'}],objective:['Mission objective',{none:'None',near:'5 km away',far:'40 km away'}],pilot:['Downed pilot',{no:'Not going for one',far:'On the way to one',near:'Right beside one'}]};
+const base={who:'player',where:'air',load:'ground',target:'None',range:'out',left:'all',home:'no',last:'none',objective:'none',pilot:'no'};
+const P={'Strike jet picks a SAM':{target:'Radar',range:'in'},'Strike jet picks a fighter':{target:'Air',range:'in'},'Fighter on patrol':{load:'a2a'},'Bombs dropped':{left:'main'},'Loaded transport':{load:'cargo'},'Laser on a missile':{load:'laser'},'AI with an objective':{who:'ai',objective:'near'}};
+let s={...base,...P['Strike jet picks a SAM']},on='Strike jet picks a SAM';
+$('pre').innerHTML=Object.keys(P).map((p,i)=>`<button id="p${i}">${p}</button>`).join('');
+$('ctl').innerHTML=Object.entries(C).map(([k,[n,o]])=>`<label>${n}<select id="${k}">${Object.entries(o).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`).join('');
+const PH={Ground:'on the ground',EnRoute:'en route',Active:'active',Rtb:'going home'};
+function draw(){
+ const r=resolve(toFacts(s)),c=col(r.task);
+ [...$('pre').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===on));for(const k in C)$(k).value=s[k];
+ $('rules').innerHTML=RULES.map((x,i)=>`<li class="${i===r.rule?'hit':i>r.rule?'after':''}"><b>${i<r.rule?'No':i===r.rule?'Yes':''}</b>${x[0]}</li>`).join('');
+ $('out').innerHTML=badge(r.task,44)+`<span>${NAME[r.task]} <small>${r.phase==='Rtb'?'':PH[r.phase]}</small></span>`;
+ const ground=r.phase==='Ground',near=r.phase==='Active',e=r.task==='Rtb'?[95,215]:[455,85],a=r.task==='Rtb'?[330,130]:ground?[95,205]:near?[345,130]:[215,180],deg=Math.atan2(e[0]-a[0],a[1]-e[1])*180/Math.PI,none=r.task==='None';
+ $('chart').innerHTML=`<rect width="560" height="300" fill="var(--sea)"/><path d="M0 120C70 95 120 150 190 150S290 60 370 40 500 25 560 0V300H0Z" fill="var(--land)"/><path d="M0 120C70 95 120 150 190 150S290 60 370 40 500 25 560 0" fill="none" stroke="var(--soft)" stroke-width="1.5"/><path d="M70 222 122 206" stroke="var(--soft)" stroke-width="9"/><text x="66" y="250" font-size="15">Your base</text>${none?'':`<path d="M${a}L${e}" stroke="${c}" stroke-width="3"/><circle cx="${e[0]}" cy="${e[1]}" r="25" fill="var(--panel)" stroke="${c}" stroke-width="2"/>${icon(r.task,e[0],e[1],14)}<text x="${e[0]}" y="${e[1]+46}" text-anchor="middle" font-size="16" font-weight="600">${NAME[r.task]}</text>`}${jet(a[0],a[1],deg,1.5)}`;
+}
+$('pre').onclick=e=>{if(e.target.tagName==='BUTTON'){on=e.target.textContent;s={...base,...P[on]};draw()}};
+$('ctl').onchange=e=>{s[e.target.id]=e.target.value;on='';draw()};
+draw();
+$('bars').innerHTML=[['Awacs',30],['Cap',20],['DroneStrike',20],['Recon',15],['MissileDefence',15],['Escort',10],['Strike',5,'+'],['Transport',3],['Csar',3]].map(([t,k,p])=>`<div class="bar"><span>${t==='DroneStrike'?'Drones':t==='Strike'?'Attacks':NAME[t]}</span><div><i style="width:${k/30*82}%;background:${col(t)}"></i><span>${k} km${p?' or more':''}</span></div></div>`).join('');
+}</script></body></html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Task Board changes</title>
+<meta name="viewport" content="width=device-width">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;600&family=JetBrains+Mono&display=swap" rel="stylesheet"><link rel="stylesheet" href="chart.css">
+<style>
+.band>h2{font-size:clamp(34px,5vw,46px);margin-bottom:4px}.band>h2+p{color:var(--soft)}
+.demo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px 36px;align-items:center;padding:28px 0;border-top:2px solid var(--ink)}
+@media(max-width:760px){.demo{grid-template-columns:minmax(0,1fr)}}
+.demo h3{font-size:25px;margin-bottom:8px}.demo svg.map{display:block;width:100%;border-radius:6px;background:var(--land)}
+.demo img{display:block;width:100%;height:auto;border-radius:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}input[type=range]{width:100%;height:44px;accent-color:var(--mag);margin:0}
+.demo label{font-weight:600}.res{font:700 23px/1.2 "Barlow Semi Condensed",sans-serif;min-height:56px;margin-top:10px}.res small{display:block;font:400 16px/1.45 Barlow,sans-serif}
+.list{background:var(--panel);border-radius:6px;overflow:hidden}.list div{padding:12px 16px;border-bottom:1px solid var(--line);font-weight:600}.list small{display:block;font-weight:400;color:var(--soft);font-size:15px}
+ul{margin:0;padding-left:20px;max-width:75ch}li{margin-bottom:8px}.old{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:8px 24px;padding:22px 0;border-top:2px solid var(--ink)}.old h3{font-size:28px}@media(max-width:600px){.old{grid-template-columns:minmax(0,1fr)}}
+g[role=button]{cursor:pointer}
+</style></head><body>
+<header class="band sea"><h1>What changed, and how it behaves</h1><p class="lead">Each version’s changes, with something to try for the ones that are easier seen than read. The numbers in the demos are the mod’s own; the places are made up.</p></header>
+<main>
+<section class="band" id="v0-1-10"><h2>0.1.10</h2><p>28 December 2026</p>
+<div class="demo"><div><h3>Tasks complete</h3><p>A task ends when the job is done, and everyone on it is told. After the last target it waits 10 seconds, in case another turns up.</p><p>Destroy the three air defences.</p><button id="sead0">Start again</button><div class="res" id="seadr" aria-live="polite"></div></div><svg class="map" id="sead" viewBox="0 0 560 300" role="group" aria-label="A SEAD task with three air defences to destroy"></svg></div>
+<div class="demo"><div><h3>Requests in parts</h3><p>Requests within 2 km of each other become one, in the order they’d be flown. Join one part, or all your aircraft can do.</p><label for="apart">Distance between the two</label><input type="range" id="apart" min="0" max="5" step="0.1" value="1.2"><div id="apartv"></div></div><div><svg class="map" id="parts" viewBox="0 0 560 190" role="img" aria-label="Two requests on the map"></svg><div class="list" id="partl" style="margin-top:12px"></div></div></div>
+<div class="demo"><div><h3>Escort requests show both ends</h3><p>Clicking one flashes the aircraft and where it’s going, and zooms out just enough to fit both.</p><div class="row"><button id="e0">Up to 0.1.9</button><button id="e1">0.1.10</button></div><label for="far">Distance to its destination</label><input type="range" id="far" min="5" max="70" value="45"><div id="farv"></div></div><svg class="map" id="esc" viewBox="0 0 560 300" role="img" aria-label="The map after clicking an escort request"></svg></div>
+<div class="demo"><div><h3>Following on stays local</h3><p>When your target is destroyed, the task moves on to another like it, if there’s one near enough. For aircraft that was 20 km, and is now 8. SEAD has kept to its own site since 0.1.9.</p><div class="row" id="kinds"></div><label for="next">The next one is</label><input type="range" id="next" min="1" max="35" value="12"><div class="row"><button id="pick" aria-pressed="false">I select it myself</button></div></div><div><svg class="map" id="nxt" viewBox="0 0 560 220" role="img" aria-label="How far the next target is"></svg><div class="res" id="nxtr" aria-live="polite"></div></div></div>
+<ul><li>The task list has three sections: player requests, server requests and player tasks.</li></ul></section>
+
+<section class="band land" id="v0-1-9"><h2>0.1.9</h2><p>28 December 2026</p>
+<div class="demo"><div><h3>A strike at a place turns into ANTI-SHIP</h3><p>Select a ship there and the task becomes ANTI-SHIP. It stays that until you select something on the ground.</p><p>Select something:</p><div class="row" id="ship"></div></div><div class="list" id="shipl" aria-live="polite"></div></div>
+<ul><li>TRANSPORT for your own task lists only deliveries you have the cargo for.</li><li>Selecting something your task isn’t about no longer marks it with your task.</li><li>Going for an aircraft or missile somebody asked to have intercepted counts as joining that request.</li><li>Strikes on ships are listed with other strikes and SEAD in the same area.</li></ul></section>
+
+<section class="band" id="v0-1-8"><h2>0.1.8</h2><p>27 December 2026</p>
+<div class="demo"><div><h3>The menu depends on what you click</h3><p>Middle-click a unit and you’re offered only what makes sense for it. For your own task, only what your aircraft can do is listed as well.</p><div class="row" id="units"></div></div><div class="list" id="unitl" aria-live="polite"></div></div>
+<div class="demo"><div><h3>The map menu in the game</h3><p>First in a fighter, then in an armed transport, which gets different choices.</p></div><img src="../images/map-menu.webp" width="830" height="518" loading="lazy" alt="The map menu opened in a fighter and then in an armed transport, with different tasks on offer"></div>
+<div class="demo"><div><h3>Asking, joining, looking</h3><p>A request made from the map menu, joined from the list, then looked at with the Look At Task key.</p></div><img src="../images/request-and-join.webp" width="960" height="650" loading="lazy" alt="Creating a request, joining it from the task list and turning the view to it"></div>
+<ul><li>Whoever takes on a request first leads it. The <a href="requests.html">requests page</a> steps through a handover.</li><li>Transports can say what they’re for, such as a base capture.</li><li>Up to three requests at a time.</li><li>A marker for your task on the HUD.</li><li>Guessing tasks for players who haven’t set one is on by default. Try it on the <a href="guessing.html">guessing page</a>.</li></ul></section>
+
+<section class="band sea"><h2>Earlier versions</h2><p>26 and 27 December 2026</p>
+<div class="old"><h3>0.1.7</h3><ul><li>Pings: PING, ENEMY and DEFEND on the map, and a key for your selected target.</li><li>Tasks suggested by the server.</li><li>Calls for help and requests end for everyone, even after a broken connection.</li></ul></div>
+<div class="old"><h3>0.1.6</h3><ul><li>Tasks are always shared with teammates who have the mod. The button only controls team chat.</li></ul></div>
+<div class="old"><h3>0.1.5</h3><div><ul><li>CSAR, for picking up downed pilots.</li><li>JOIN ME and REQUEST ESCORT.</li><li>An optional triangle on the HUD’s compass that points to your task. Turn the task around you:</li></ul><input type="range" id="brg" min="-180" max="180" value="25" aria-label="Direction of the task from straight ahead, in degrees"><svg id="cmp" viewBox="0 0 560 90" style="display:block;width:100%;background:var(--panel);border-radius:6px" role="img" aria-label="The HUD compass with a triangle towards the task"></svg><div id="cmpv" style="margin-top:8px"></div></div></div>
+<div class="old"><h3>0.1.4</h3><ul><li>The tasks page, HELP! and requests on the map.</li><li>Players on the same task near the same place are listed together.</li></ul></div>
+<div class="old"><h3>0.1.3</h3><ul><li>You and your group stay at the top of the list.</li><li>The list shows who has Task Board.</li></ul></div>
+<div class="old"><h3>0.1.2</h3><ul><li>Join or escort AI aircraft.</li><li>Places within 10 km of an airbase are named after it.</li></ul></div>
+<div class="old"><h3>0.1.1</h3><ul><li>AWACS and missile defence recognised on the C-75 and Medusa.</li><li>Guessed deliveries go to an airbase or objective, never open sea.</li></ul></div>
+<div class="old"><h3>0.1.0</h3><div><p>The first release: the list of aircraft, their lines on the map, and joining or escorting.</p><div class="two"><figure><img src="../images/lines-minimap.webp" width="960" height="908" loading="lazy" style="width:100%;height:auto;border-radius:6px" alt="Coloured lines from each aircraft on the small map in flight"><figcaption>Lines on the small map</figcaption></figure><figure><img src="../images/escort.webp" width="1196" height="1012" loading="lazy" style="width:100%;height:auto;border-radius:6px" alt="Selecting a transport on the map and escorting it from the list"><figcaption>Escorting a transport</figcaption></figure></div></div></div>
+</section></main>
+<script src="nav.js"></script><script src="icons.js"></script><script>{
+const $=i=>document.getElementById(i);
+const spot=(t,x,y,r=22)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="var(--panel)" stroke="${col(t)}" stroke-width="2.5"/>${icon(t,x,y,r*.56)}`;
+const box=(x,y,t,s=30)=>`<rect class="flash" x="${x-s}" y="${y-s}" width="${2*s}" height="${2*s}" fill="none" stroke="${col(t)}" stroke-width="3"/>`;
+const text=(x,y,s,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="17" font-weight="600">${s}</text>`;
+const pressed=(b,on)=>b.setAttribute('aria-pressed',on);
+// Tasks complete
+const sams=[[330,90],[430,150],[340,215]];let alive,timer,left;
+const sead=()=>{const n=alive.filter(Boolean).length;
+ $('sead').innerHTML=(left===0?'':`<path d="M90 230L370 150" stroke="${col('Sead')}" stroke-width="3"/>`+spot('Sead',370,150,18))+jet(90,230,74,1.5)+sams.map(([x,y],i)=>alive[i]?`<g role="button" tabindex="0" data-i="${i}" aria-label="Destroy air defence ${i+1}"><circle cx="${x}" cy="${y}" r="26" fill="transparent"/><path d="M${x} ${y-15}L${x+15} ${y+12}H${x-15}Z" fill="var(--strike)" stroke="var(--panel)" stroke-width="2"/></g>`:`<path d="M${x-10} ${y-10}l20 20m0-20l-20 20" stroke="var(--soft)" stroke-width="3"/>`).join('');
+ $('seadr').innerHTML=left===0?'SEAD at Maris Fd42 complete<small>You’re free for the next task.</small>':n?`${n} left`:`Looking for more: ${left} s`};
+const start=()=>{clearInterval(timer);alive=[1,1,1];left=10;sead()};
+const kill=e=>{const g=e.target.closest('[data-i]');if(!g||e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();alive[g.dataset.i]=0;if(!alive.some(Boolean))timer=setInterval(()=>{if(!--left)clearInterval(timer);sead()},1000);sead()};
+$('sead').onclick=$('sead').onkeydown=kill;$('sead0').onclick=start;start();
+// Requests in parts
+const parts=()=>{const d=+$('apart').value,x=200+d*50,one=d<=2;$('apartv').textContent=`${d.toFixed(1)} km`;
+ $('parts').innerHTML=`<circle cx="200" cy="95" r="100" fill="var(--sea)" fill-opacity=".6" stroke="var(--soft)" stroke-dasharray="5 6"/><text x="200" y="186" text-anchor="middle" font-size="14">2 km</text>`+(one?spot('Strike',200,95)+(d>.9?spot('Transport',x,95,14):'')+text(200,55,'STRIKE + BASE CAPTURE REQUEST'):spot('Strike',200,95)+text(200,55,'STRIKE REQUEST')+spot('Transport',x,95)+text(x,140,'BASE CAPTURE REQUEST'));
+ $('partl').innerHTML=one?'<div>STRIKE + BASE CAPTURE<small>Menu: JOIN BOTH, JOIN STRIKE, JOIN BASE CAPTURE</small></div>':'<div>BASE CAPTURE<small>Menu: JOIN TASK</small></div><div>STRIKE<small>Menu: JOIN TASK</small></div>'};
+$('apart').oninput=parts;parts();
+// Escort requests: the zoom sum is FlightRules.ZoomToFit, on a map 80 km across that starts at zoom 4
+let both=true;
+const fit=(zoom,apart,view)=>apart<=view*.75?zoom:apart>view*zoom?null:Math.max(1,zoom*view*.75/apart);
+const esc=()=>{const km=+$('far').value,view=300,ux=.86,uy=-.51,px=z=>view/80*z;let z=4;$('farv').textContent=`${km} km`;pressed($('e0'),!both);pressed($('e1'),both);
+ if(both)z=fit(4,Math.max(km*ux,km*-uy)*px(4),view)||4;
+ const cx=both?km*ux/2:0,cy=both?km*uy/2:0,at=(x,y)=>[280+(x-cx)*px(z),150+(y-cy)*px(z)],a=at(0,0),b=at(km*ux,km*uy),g=[];
+ for(let i=-120;i<=160;i+=10){const[x,y]=at(i,i);g.push(`<path d="M${x} 0V300M0 ${y}H560" stroke="var(--line)" stroke-width="1"/>`)}
+ $('esc').innerHTML=g.join('')+`<path d="M${a}L${b}" stroke="${col('Transport')}" stroke-width="3"/>`+spot('Transport',b[0],b[1])+jet(a[0],a[1],59,1.5)+box(a[0],a[1],'Escort')+(both?box(b[0],b[1],'Transport'):'')+text(12,24,`Zoom ${z.toFixed(1)}`,'start')};
+$('far').oninput=esc;$('e0').onclick=()=>{both=false;esc()};$('e1').onclick=()=>{both=true;esc()};esc();
+// Following on: UnitRules.Nearby
+const N={Aircraft:[8,20,'Intercept'],'Air defence':[3,10,'Sead'],Ship:[20,20,'AntiShip'],Missile:[30,30,'Intercept'],'Other ground unit':[5,5,'Strike']};let kind='Aircraft',mine=false;
+$('kinds').innerHTML=Object.keys(N).map((k,i)=>`<button id="k${i}">${k}</button>`).join('');
+const next=()=>{const d=+$('next').value,[auto,sel,t]=N[kind],r=mine?sel:auto,ok=d<=r,x=60+d*13;[...$('kinds').children].forEach(b=>pressed(b,b.textContent===kind));pressed($('pick'),mine);
+ $('nxt').innerHTML=`<circle cx="60" cy="110" r="${r*13}" fill="var(--sea)" fill-opacity=".65" stroke="var(--soft)" stroke-dasharray="5 6"/><path d="M50 100l20 20m0-20l-20 20" stroke="var(--soft)" stroke-width="4"/><circle cx="${x}" cy="110" r="9" fill="${ok?col(t):'var(--soft)'}"/>${ok?box(x,110,t,20):''}`+text(Math.max(70,x),160,`${d} km`);
+ $('nxtr').innerHTML=ok?`${NAME[t]} moves on to it`:`${NAME[t]} complete<small>Too far: the limit is ${r} km${mine||sel===auto?'':`, or ${sel} if you select it yourself`}.</small>`};
+$('next').oninput=next;$('kinds').onclick=e=>{if(e.target.id){kind=e.target.textContent;next()}};$('pick').onclick=()=>{mine=!mine;next()};next();
+// Strike or anti-ship: FlightRules.IsOnShips
+let on=false,sel='Nothing';const T=['Nothing','A ship','An aircraft','A ground unit'];
+$('ship').innerHTML=T.map((t,i)=>`<button id="s${i}">${t}</button>`).join('');
+const ship=()=>{[...$('ship').children].forEach(b=>pressed(b,b.textContent===sel));const t=on?'AntiShip':'Strike';$('shipl').innerHTML=`<div style="display:flex;gap:14px;align-items:center;font-size:24px;color:${col(t)}">${badge(t,48)}${NAME[t]}</div>`};
+$('ship').onclick=e=>{if(!e.target.id)return;sel=e.target.textContent;on=sel==='A ship'||on&&sel!=='A ground unit';ship()};ship();
+// Tasks for a unit: UnitRules.Tasks
+const U={'Air defence':['Sead','Strike','DroneStrike','Recon'],Ship:['AntiShip','DroneStrike','Recon'],Aircraft:['Intercept'],Missile:['Intercept','MissileDefence'],'Other ground unit':['Strike','DroneStrike','Recon'],'Your own ship':['Cap','DroneCap','Awacs','MissileDefence','Transport'],'Downed pilot':['Csar']};let unit='Air defence';
+$('units').innerHTML=Object.keys(U).map((k,i)=>`<button id="u${i}">${k}</button>`).join('');
+const units=()=>{[...$('units').children].forEach(b=>pressed(b,b.textContent===unit));$('unitl').innerHTML=U[unit].map(t=>`<div style="display:flex;gap:12px;align-items:center;color:${col(t)}">${badge(t)}${NAME[t]}</div>`).join('')};
+$('units').onclick=e=>{if(e.target.id){unit=e.target.textContent;units()}};units();
+// Compass: FlightRules.OnCompass, which shows 90 degrees
+const cmp=()=>{const b=+$('brg').value,off=Math.max(-.5,Math.min(.5,b/90)),side=b/90<-.5?-1:b/90>.5?1:0,x=280+off*500,c=col('Strike');
+ $('cmp').innerHTML=[...Array(19)].map((_,i)=>`<path d="M${30+i*500/18} 60v${i%3?10:18}" stroke="var(--soft)" stroke-width="2"/>`).join('')+`<path d="M280 84v-10" stroke="var(--ink)" stroke-width="3"/><path fill="${c}" d="${side?`M${x+side*14} 40l${-side*18} -11v22z`:`M${x} 54l-11 -18h22z`}"/>`;
+ $('cmpv').textContent=side?`${Math.abs(b)}° to the ${b<0?'left':'right'}: past the end, so it points the way to turn`:b?`${Math.abs(b)}° to the ${b<0?'left':'right'}`:'Straight ahead'};
+$('brg').oninput=cmp;cmp();
+}</script></body></html>
