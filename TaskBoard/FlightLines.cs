@@ -167,7 +167,7 @@ internal sealed class FlightLines : MonoBehaviour
                 Unit unit = request.Target is { Gone: false } target && target.Unit != null && !target.Unit.disabled ? target.Unit : null;
                 if (unit != null && map.HQ != null && map.HQ.TryGetKnownPosition(unit, out GlobalPosition known)) position = known;
                 PlaceSpot(mark, map, position, TaskColours.Of(request.Task), unit != null ? null : Icon(request.Task),
-                    !request.Leads ? "" : request.Title + (request.Server && request.Parts == null ? "" : " REQUEST"), unit != null ? BoxSize(unit) : 0f);
+                    !request.Leads ? "" : request.ColouredTitle + (request.Server && request.Parts == null ? "" : " REQUEST"), unit != null ? BoxSize(unit) : 0f);
             }
         }
         if (Time.unscaledTime - _pointedAt >= PointSeconds) return;

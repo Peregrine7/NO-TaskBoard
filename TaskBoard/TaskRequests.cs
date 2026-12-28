@@ -38,6 +38,9 @@ internal sealed class TaskRequest
     internal List<TaskRequest> Parts;
     internal bool Leads => Parts == null || Parts[0] == this;
     internal string Title => Parts == null ? Name : string.Join(" + ", Parts.ConvertAll(p => p.Name));
+    // Each part in the colour of its task.
+    internal string ColouredTitle => Parts == null ? Coloured : string.Join(" + ", Parts.ConvertAll(p => p.Coloured));
+    private string Coloured => $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(Task))}>{Name}</color>";
     // Nobody is on it, or on one of its parts.
     internal bool Waiting => Parts?.Exists(p => p.Players == 0) ?? Players == 0;
     // Everybody on it: those who chose to be, and those flying the same task there anyway.
@@ -187,6 +190,11 @@ internal static class TaskRequests
     internal static bool Suits(TaskRequest request) =>
         FlightBoard.OwnLoad() is { } load && load.Suits(request.Task) && (request.Delivery == Delivery.None
             || GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != null && TransportGuess.Suits(me.Aircraft, request.Delivery));
+
+    // The part that is for you: the last your aircraft can do, so what it carries before what its guns can do on the way. With
+    // other cargo than was asked for, a transport is still one. The first if none is.
+    internal static TaskRequest PartForYou(TaskRequest request) => request.Parts == null ? request
+        : request.Parts.FindLast(Suits) ?? request.Parts.FindLast(p => FlightBoard.OwnLoad() is { } load && load.Suits(p.Task)) ?? request;
 
     // After what is over has gone, and in the same order for everybody.
     private static void Combine()

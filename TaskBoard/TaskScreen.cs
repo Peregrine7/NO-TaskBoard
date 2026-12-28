@@ -457,8 +457,8 @@ internal sealed class TaskScreen : MonoBehaviour
         {
             // With somebody on one part, which others still need somebody.
             string needs = joined > 0 && request.Waiting ? "needs " + string.Join(" + ", request.Parts.Where(p => p.Players == 0).Select(p => p.Name)) : "";
-            FillTask(row, request.Title, TaskColours.Of(request.Task), where, status,
-                string.Join(", ", request.Parts.Select(About).Prepend(needs).Where(about => !string.IsNullOrEmpty(about)).Distinct()), away);
+            FillTask(row, request.Title, TaskColours.Of(TaskRequests.PartForYou(request).Task), where, status,
+                string.Join(", ", request.Parts.Select(About).Prepend(needs).Where(about => !string.IsNullOrEmpty(about)).Distinct()), away, request.ColouredTitle);
         }
     }
 
@@ -471,14 +471,14 @@ internal sealed class TaskScreen : MonoBehaviour
         group.Players == 1 ? "1 player" : $"{group.Players} players", "", "");
 
     // A task by itself: what and where; how many are on it; then whose it is and how far off.
-    private static void FillTask(Row row, string name, Color colour, string place, string status, string below, string away)
+    private static void FillTask(Row row, string name, Color colour, string place, string status, string below, string away, string coloured = null)
     {
         Indent(row, 0, colour);
         row.Bar.enabled = true;
         row.Mod.enabled = false;
         string arrow = $" {Arrow(row.Left)} ";
         if (place.Length > 0) place = arrow + FlightRules.Wrap(place, (text, line) => Fits(row, line == 0 ? name + arrow + text : text, line == 0 ? status : away));
-        string left = $"<color=#{ColorUtility.ToHtmlStringRGB(colour)}>{name}</color>{place}";
+        string left = (coloured ?? $"<color=#{ColorUtility.ToHtmlStringRGB(colour)}>{name}</color>") + place;
         if (below.Length > 0) left += $"\n{DimTag}{Fit(row, "", below, place.Contains("\n") ? "" : away)}</color>";
         row.Left.text = EvenLines + left;
         // A set height only spaces the lines below the first, and the arrow makes that one taller. The same arrow unseen at
