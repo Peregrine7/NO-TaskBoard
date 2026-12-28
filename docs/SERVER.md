@@ -57,6 +57,7 @@ Task Board needs nothing on the server. A server that also runs the NukeStats pl
 | | Any server | A server with NukeStats |
 |---|---|---|
 | Tasks, calls for help, requests and pings between players with the mod | Yes | Yes |
+| Tasks from the server, which players with the mod can join | No | Yes, if the owner turns them on |
 | What players without the mod get | A line of team chat, from pilots who have TEAM CHAT on | The same, and server messages or markers if the owner turns them on |
 | Can they switch it off? | Only by muting that player or turning chat off | Server messages and markers: yes, with `/menu pings\|off` and `/menu markers\|off` |
 | Pinging a target without the mod | No | Yes: lock it, unlock it and lock it again within 3 seconds |
@@ -73,4 +74,4 @@ The owner has a switch for each part, in the `[Pings]` section of the NukeStats 
 | `MessagesDefault`, `MarkersDefault` | `true` | What players get who have not chosen for themselves. |
 | `DoubleLock` | `true` | Pinging a target by locking it twice. |
 
-This part of NukeStats is not released yet.
+This is part of the public [NukeStats](https://github.com/Tomosnuclearbombos/nuclear-option-toolkit/releases/latest) from version 3.2.0, and is off until you turn it on. To have it on your server, set `Enabled` to `true` in the `[Pings]` section of the NukeStats settings. For tasks from the server, also set `Enabled` to `true` in the `[Requests]` section.
