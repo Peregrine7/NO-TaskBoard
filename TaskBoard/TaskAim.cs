@@ -16,7 +16,6 @@ internal static class TaskAim
         SetTask own = FlightBoard.OwnTask;
         FlightEntry mine = FlightBoard.Entries.Find(e => e.Mine);
         if (own == null || mine == null || mine.Aircraft == null || mine.Aircraft.disabled) return false;
-        FactionHQ hq = mine.Aircraft.NetworkHQ;
         if (mine.Intent.Phase == FlightPhase.Rtb)
         {
             if (!mine.Position.HasValue || mine.Area || mine.Guessed) return false;
@@ -42,6 +41,27 @@ internal static class TaskAim
             unit = mine.Target;
             position = mine.Position.Value;
         }
+        Settle(ref position, ref unit, mine.Intent.Task, mine.Aircraft);
+        return true;
+    }
+
+    // Where whoever you escort is going. Looking at your task is looking at them.
+    internal static bool TryGetEscorted(FlightEntry mine, out GlobalPosition position, out Unit unit, out FlightTask task)
+    {
+        position = default;
+        unit = null;
+        task = FlightTask.None;
+        if (mine.Escorted is not { } leader) return false;
+        position = leader.Position.Value;
+        unit = leader.Target;
+        task = leader.Intent.Task;
+        Settle(ref position, ref unit, task, mine.Aircraft);
+        return true;
+    }
+
+    private static void Settle(ref GlobalPosition position, ref Unit unit, FlightTask task, Aircraft own)
+    {
+        FactionHQ hq = own.NetworkHQ;
         // The list is only read now and then, while the unit moves on.
         if (unit != null && !unit.disabled && hq != null && hq.TryGetKnownPosition(unit, out GlobalPosition known)) position = known;
         else
@@ -49,9 +69,8 @@ internal static class TaskAim
             unit = null;
             position = OnGround(position);
             // A place in the air has no height of its own: level with you, unless the ground there is higher.
-            if (UnitRules.InAir(mine.Intent.Task)) position.y = Mathf.Max(position.y, mine.Aircraft.GlobalPosition().y);
+            if (UnitRules.InAir(task)) position.y = Mathf.Max(position.y, own.GlobalPosition().y);
         }
-        return true;
     }
 
     // Open to a ship: the sea bed is below the water.

@@ -13,7 +13,12 @@ internal sealed class FlightEntry
     internal string Destination;        // a place, or whom it escorts
     internal FlightIntent Intent;
     internal Delivery Delivery;         // what a transport is for, if its pilot has said
-    internal string TaskName => Deliveries.Name(Delivery) ?? FlightRules.Name(Intent.Task);
+    internal string TaskName => Covers ? FlightRules.Name(FlightTask.Escort) : Deliveries.Name(Delivery) ?? FlightRules.Name(Intent.Task);
+    // Joined a transport in an aircraft that carries nothing: an escort by any other name, though the place is still theirs.
+    internal bool Covers;
+    internal FlightTask ShownTask => Covers ? FlightTask.Escort : Intent.Task;
+    // Where an escort is taken by whom it follows, unless that is only a guess or the way home.
+    internal FlightEntry Escorted => Escort && Leader is { Position: not null, Area: false, Guessed: false, Escort: false } && Leader.Intent.Phase != FlightPhase.Rtb ? Leader : null;
     internal GlobalPosition? Position;
     internal Unit Target;       // the enemy selected at that position, or at EscortTarget; none for a waypoint
     internal bool Mine, Human, Shared;
@@ -509,6 +514,7 @@ internal static class FlightBoard
 
         FlightTask task = entry.Intent.Task;
         if (set != null && task == FlightTask.Transport) entry.Delivery = set.Delivery;
+        entry.Covers = entry.Leader != null && !entry.Escort && task == FlightTask.Transport && !IsCarrier(aircraft);
         if (task == FlightTask.Csar)
         {
             target = pilot;
@@ -807,6 +813,10 @@ internal static class FlightBoard
         load.Rescue = DownedPilots.CanRecover(aircraft);
         return load;
     }
+
+    // Fitted to bring something, also once that is dropped.
+    private static bool IsCarrier(Aircraft aircraft) => aircraft.weaponStations.Exists(s => s.WeaponInfo is { } info && info != null
+        && !info.mountedUnit && (s.Cargo || info.cargo || info.troops || info.sling));
 
     private static bool HasRadar(Aircraft aircraft)
     {

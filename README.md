@@ -88,7 +88,7 @@ requests and the server's too. Join any part, or all that your aircraft can do, 
 
 ### Join or escort
 
-Right-click an aircraft in the list and choose **JOIN MISSION** to take on its task, or **ESCORT** to follow it. The first player
+Right-click an aircraft in the list and choose **JOIN MISSION** to take on its task, or **ESCORT** to follow it and see where it is going. The first player
 on a mission leads it, and can pass that on with **MAKE LEADER**.
 
 <img src="docs/images/join-and-escort.png" width="532" alt="Left: right-clicking a player on the TASK screen to join their mission or escort them. Right: an escort listed under the transport it is following">

@@ -599,7 +599,7 @@ internal static class TaskRequests
             // Flying CAP nearby is not going after the one thing that was pointed out.
             || task != request.Task && request.Target != null
             // Nor is bringing supplies there a capture.
-            || entry.Delivery != Delivery.None && request.Delivery != Delivery.None && entry.Delivery != request.Delivery || !TaskList.IsShown(entry) || !entry.Position.HasValue
+            || entry.Delivery != Delivery.None && request.Delivery != Delivery.None && entry.Delivery != request.Delivery || entry.Covers || !TaskList.IsShown(entry) || !entry.Position.HasValue
             || entry.Area || entry.Guessed && !FlightRules.IsAttack(task)) return false;
         return RequestRules.Similar(task, PlaceNames.Describe(entry.Position.Value, task).Name,
             request.Task, PlaceNames.Describe(request.Position, request.Task).Name, Flat(entry.Position.Value - request.Position));
@@ -611,7 +611,7 @@ internal static class TaskRequests
     private static bool IsOn(FlightEntry entry, TaskRequest request)
     {
         if (request.Kind != RequestKind.Task)
-            return entry.Escort != (request.Kind == RequestKind.Join) && entry.Leader != null && entry.Leader.Player == request.From && request.From != null;
+            return (request.Kind == RequestKind.Join ? !entry.Escort : entry.Escort || request.Kind == RequestKind.Escort && entry.Covers) && entry.Leader != null && entry.Leader.Player == request.From && request.From != null;
         if (entry.Mine) return IsOn(request);
         return entry.Player != null && request.Owner != 0 && On.TryGetValue(entry.Player, out var on)
             && on.Number == request.Number && on.Owner == request.Owner;

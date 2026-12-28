@@ -610,7 +610,7 @@ internal sealed class TaskScreen : MonoBehaviour
         FlightEntry entry = row.Item.Entry;
         string dim = $"<color=#{ColorUtility.ToHtmlStringRGB(Dim)}>";
         FlightIntent intent = entry.Intent;
-        Indent(row, row.Item.Depth, TaskColours.Of(intent.Task));
+        Indent(row, row.Item.Depth, TaskColours.Of(entry.ShownTask));
         // Players only: green with Task Board, grey without, as far as is known.
         row.Mod.enabled = entry.Human;
         row.Mod.color = entry.Mine || TaskSharing.HasMod(entry.Player) ? new Color(0.3f, 0.9f, 0.4f, 0.8f) : new Color(0.75f, 0.75f, 0.75f, 0.5f);
@@ -632,12 +632,13 @@ internal sealed class TaskScreen : MonoBehaviour
         }
         string pilot = Fit(row, entry.Mine ? " (you)" : "", Plain(entry.Pilot), entry.Airframe);
         string left = $"{pilot}{(entry.Mine ? " (you)" : "")}\n"
-            + $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(intent.Task))}>{entry.TaskName}</color>"
+            + $"<color=#{ColorUtility.ToHtmlStringRGB(TaskColours.Of(entry.ShownTask))}>{entry.TaskName}</color>"
             + $"{dim}{note}</color>{where}";
         string right = $"{dim}{Plain(entry.Airframe)}</color>\n{stage}";
         if (entry.Position.HasValue)
         {
             string target = Plain(UnitTarget.Name(entry.Target));
+            if (target.Length == 0 && entry.Escorted is { } to) target = "to " + Plain(to.Destination);
             bool below = where.Contains("\n");
             if (target.Length > 0)
                 left += $"\n{dim}{Fit(row, "", target, below ? "" : away)}</color>";

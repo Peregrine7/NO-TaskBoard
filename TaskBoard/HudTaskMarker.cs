@@ -5,7 +5,7 @@ namespace TaskBoard;
 
 // On the HUD, the icon the map has for your task: over the place it is at, or just above the marker of the unit it is
 // about. Green like the rest of the HUD, whatever colour the task has on the map. The one over a place goes while you look
-// straight at it. An escort has HudOutline instead, until you head home.
+// straight at it. An escort has HudOutline for whom they are with, and this for where that one is going.
 [DefaultExecutionOrder(100)]
 internal sealed class HudTaskMarker : MonoBehaviour
 {
@@ -34,8 +34,9 @@ internal sealed class HudTaskMarker : MonoBehaviour
         FlightEntry mine = FlightBoard.Entries.Find(e => e.Mine);
         bool home = mine != null && mine.Intent.Phase == FlightPhase.Rtb;
         if (!Plugin.TaskMarker.Value || hud == null || hud.aircraft == null || mine == null || mine.Aircraft != hud.aircraft
-            || !home && (mine.Escort || FlightBoard.OwnOver) || !TaskAim.TryGet(out GlobalPosition position, out Unit unit)) return false;
+            || !home && FlightBoard.OwnOver) return false;
         FlightTask task = home ? FlightTask.Rtb : mine.Intent.Task;
+        if (!(!home && mine.Escort ? TaskAim.TryGetEscorted(mine, out GlobalPosition position, out Unit unit, out task) : TaskAim.TryGet(out position, out unit))) return false;
         var mark = (RectTransform)transform;
         float scale = mark.lossyScale.x, size = 18f * Mathf.Max(1f, Screen.height / 1080f), strength = 1f;
         Sprite icon = task == FlightTask.None ? null : FlightLines.Icon(task);
