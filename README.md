@@ -92,7 +92,7 @@ of weapons, head home or leave the area. Landing at a base or losing your aircra
 and **CLEAR** drops it at any time. Until you set one, Task Board works out what you are doing and
 marks it **(auto)**. To show **NO TASK** for players who have not set one, turn `GuessTasks` off in the [settings](#settings).
 
-**ANTI-SHIP** is behind the arrow beside **STRIKE**. A plain STRIKE becomes ANTI-SHIP by itself once you select a ship, and
+**ANTI-SHIP** is under **STRIKE**. A plain STRIKE becomes ANTI-SHIP by itself once you select a ship, and
 goes back once you select something on the ground.
 
 **Click a unit** instead of an empty spot and the task goes with it. The menu names the unit and offers only what makes
@@ -162,9 +162,9 @@ and turns red when somebody calls for help.
     [your own task](#set-your-own-task) does. It also ends once the enemies you had selected there are
     destroyed, or for CSAR once the pilots there are picked up.
 
-    The arrow beside **TRANSPORT** opens what to bring: **BASE CAPTURE**, **RESUPPLY**, **REPAIR** (a repair vehicle) or
+    Under **TRANSPORT** is what to bring: **BASE CAPTURE**, **RESUPPLY**, **REPAIR** (a repair vehicle) or
     **AIR DEFENCE** on land, and **NAVAL RESUPPLY** at sea or on one of your ships. TRANSPORT itself asks for any of them.
-    **SET TASK** and **SET MY TASK** have the same arrow, with only what you have aboard or on the hook. With nothing for it there is no arrow.
+    **SET TASK** and **SET MY TASK** list only what you have aboard or on the hook.
 
   <img src="docs/images/create-request.png" width="122" alt="The CREATE REQUEST menu: JOIN ME, REQUEST ESCORT, CLICK MAP and CANCEL">
 
