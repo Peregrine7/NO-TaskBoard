@@ -678,10 +678,15 @@ Expect(Deliveries.AskLine(Delivery.Repair, new Where("Fd42"), 1) == "Requesting 
 foreach (string wrong in new[] { "TB1 LOAD 3", "TB1 LOAD 3 None", "TB1 LOAD 3 1", "TB1 LOAD 0 Capture", "TB1 LOAD 3 capture" })
     Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
 // What a server's own words say a transport is for.
-foreach ((string words, bool ship, Delivery kind) in new[] { ("Capture Maris", false, Delivery.Capture), ("RESUPPLY Maris", false, Delivery.Resupply), ("Needs supplies", true, Delivery.NavalResupply),
+foreach ((string words, bool ship, Delivery kind) in new[] { ("Capture The Ice Shelf, I3", false, Delivery.Capture), ("Repairs at N18 Highway strip, I7", false, Delivery.Repair), ("RESUPPLY Maris", false, Delivery.Resupply), ("Needs supplies", true, Delivery.NavalResupply),
     ("Naval resupply", false, Delivery.NavalResupply), ("Repair 40%", false, Delivery.Repair), ("Bring air defences", false, Delivery.AirDefence),
-    ("Resupply the captured base", false, Delivery.None), ("Maris", false, Delivery.None), ("", false, Delivery.None), (null, true, Delivery.None) })
+    ("Capture Supply Depot", false, Delivery.Capture), ("Resupply the captured base", false, Delivery.Resupply), ("Maris", false, Delivery.None), ("", false, Delivery.None), (null, true, Delivery.None) })
     Expect(Deliveries.In(words, ship) == kind, true, $"\"{words}\" is for {kind}");
+Same(Deliveries.Rest("Capture The Ice Shelf, I3", "Murani Airbase"), "The Ice Shelf, I3");
+Same(Deliveries.Rest("Capture Tyrzo Airbase", "Tyrzo Airbase"), "");
+Same(Deliveries.Rest("Repairs at N18 Highway strip, I7", "N18 Highway strip, I7"), "");
+Same(Deliveries.Rest("Capture Tyrzo Airbase", null), "Tyrzo Airbase");
+Same(Deliveries.Rest("2 trucks needed", "Maris"), "2 trucks needed");
 // Requests beyond the first.
 foreach (RequestTopic topic in new[] { RequestTopic.Second, RequestTopic.Third })
 {

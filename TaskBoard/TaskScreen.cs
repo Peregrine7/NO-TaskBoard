@@ -462,7 +462,8 @@ internal sealed class TaskScreen : MonoBehaviour
         }
     }
 
-    private static string About(TaskRequest request) => request.Server ? request.Text
+    private static string About(TaskRequest request) => request.Server ? request.Delivery == Delivery.None ? request.Text
+            : Deliveries.Rest(request.Text, PlaceNames.Describe(request.Position, request.Task).Name)
         : (request.Target is { Gone: false } target ? Plain(UnitTarget.Name(target.Unit)) + ", " : "")
         + (request.Mine ? "your request" : "for " + (request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : ""));
 

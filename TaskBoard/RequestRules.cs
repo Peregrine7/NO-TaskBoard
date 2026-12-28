@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace TaskBoard;
 
@@ -272,17 +273,30 @@ internal static class Deliveries
         _ => null
     };
 
-    // What a server's few words on a transport task say it is for. None unless they name one kind and no other.
+    // What a server's few words on a transport task say it is for, such as "Capture Tyrzo Airbase" or "Repairs at Maris". The
+    // first word that says so counts: a place may be called Supply Depot.
     // shortcut: goes by English words, until servers send the kind itself.
     internal static Delivery In(string text, bool ship)
     {
-        bool Has(params string[] words) => Array.Exists(words, word => (text ?? "").IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
-        var found = new List<Delivery>();
-        if (Has("capture", "troops")) found.Add(Delivery.Capture);
-        if (Has("suppl", "rearm", "ammo", "munition")) found.Add(ship || Has("naval", "ship") ? Delivery.NavalResupply : Delivery.Resupply);
-        if (Has("repair")) found.Add(Delivery.Repair);
-        if (Has("air defence", "air defense")) found.Add(Delivery.AirDefence);
-        return found.Count == 1 ? found[0] : Delivery.None;
+        (Delivery kind, int at) first = (Delivery.None, int.MaxValue);
+        void Look(Delivery kind, params string[] words)
+        {
+            foreach (string word in words)
+                if ((text ?? "").IndexOf(word, StringComparison.OrdinalIgnoreCase) is >= 0 and var at && at < first.at) first = (kind, at);
+        }
+        Look(Delivery.Capture, "capture", "troops");
+        Look(ship ? Delivery.NavalResupply : Delivery.Resupply, "suppl", "rearm", "ammo", "munition");
+        Look(Delivery.NavalResupply, "naval");
+        Look(Delivery.Repair, "repair");
+        Look(Delivery.AirDefence, "air defence", "air defense");
+        return first.kind;
+    }
+
+    // Those words without what the title and the place beside it say already.
+    internal static string Rest(string text, string place)
+    {
+        string rest = Regex.Replace(text, "^(capture|repairs?|(naval )?(re)?suppl(y|ies))( at| to| for)? ", "", RegexOptions.IgnoreCase);
+        return place != null && place.StartsWith(rest, StringComparison.OrdinalIgnoreCase) ? "" : rest;
     }
 
     // For teammates without the mod: "Requesting a repair vehicle to Maris Airport Fd42".
