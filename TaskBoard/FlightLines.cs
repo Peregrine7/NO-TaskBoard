@@ -160,8 +160,8 @@ internal sealed class FlightLines : MonoBehaviour
             mark.Request = request;
             if (request.Help) PlaceSpot(mark, map, position, TaskColours.Help, null, "HELP!", lit ? 34f : 0f);
             else if (request.Kind != RequestKind.Task)
-                PlaceSpot(mark, map, position, TaskColours.Of(FlightTask.Escort), null,
-                    request.Kind == RequestKind.Join ? "JOIN REQUEST" : "ESCORT REQUEST", 30f);
+                // HELP! stands in the same place, and matters more.
+                PlaceSpot(mark, map, position, TaskColours.Of(FlightTask.Escort), null, TaskRequests.IsCalling(request.From) ? "" : request.Title + " REQUEST", 30f);
             else
             {
                 Unit unit = request.Target is { Gone: false } target && target.Unit != null && !target.Unit.disabled ? target.Unit : null;

@@ -178,16 +178,24 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     // Also for its icon on the map.
     internal static List<(string text, UnityAction choose)> For(TaskRequest request)
     {
-        if (request.Parts != null) return ForParts(request.Parts);
+        if (request.Parts != null && request.Kind == RequestKind.Task) return ForParts(request.Parts);
         var choices = new List<(string, UnityAction)>();
+        foreach (TaskRequest part in request.Parts ?? new List<TaskRequest> { request }) AddFor(part, choices);
+        return choices;
+    }
+
+    private static void AddFor(TaskRequest request, List<(string text, UnityAction choose)> choices)
+    {
         if (TaskRequests.CanAnswer(request)) choices.Add(("ASSIST", () => Choose(() => TaskRequests.Join(request))));
         if (TaskRequests.IsOn(request)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
-        else if (!FlightBoard.CanSetOwn) choices.Add(NoAircraft);
+        else if (!FlightBoard.CanSetOwn)
+        {
+            if (!choices.Exists(c => c.text == NoAircraft.Item1)) choices.Add(NoAircraft);
+        }
         else if (request.Kind == RequestKind.Task) choices.Add((Join(request.Task), () => Choose(() => TaskRequests.Join(request))));
         else if (TaskRequests.CanJoin(request))
             choices.Add((request.Help ? "ASSIST" : request.Kind == RequestKind.Join ? "JOIN MISSION" : "ESCORT", () => Choose(() => TaskRequests.Join(request))));
-        if (request.Mine) choices.Add(("REMOVE", () => Choose(() => TaskRequests.Remove(request))));
-        return choices;
+        if (request.Mine) choices.Add((request.Parts != null ? "REMOVE " + request.Name : "REMOVE", () => Choose(() => TaskRequests.Remove(request))));
     }
 
     // A teammate's task, as your own.

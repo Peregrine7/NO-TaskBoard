@@ -23,7 +23,12 @@ internal sealed class TaskRequest
     // What came with the request itself of these two, and not in a message apart.
     internal uint ToldUnit;
     internal Delivery ToldDelivery;
-    internal string Name => Deliveries.Name(Delivery) ?? FlightRules.Name(Task);
+    internal string Name => Kind switch
+    {
+        RequestKind.Join => "JOIN",
+        RequestKind.Escort => "ESCORT",
+        _ => Deliveries.Name(Delivery) ?? FlightRules.Name(Task)
+    };
     internal UnitTarget Target;     // what it is about, if that is a unit rather than a place
     internal float Since;       // when it was made, or somebody was last on it
     // What its maker had selected there, or the pilots down there. With all of it destroyed or picked up there is nothing left to ask for.
@@ -217,6 +222,10 @@ internal static class TaskRequests
             });
             foreach (TaskRequest part in parts) part.Parts = parts;
         }
+        // Somebody who wants both wingmen and an escort asks for them at once.
+        foreach (TaskRequest join in All)
+            if (join.Kind == RequestKind.Join && join.From != null && All.Find(r => r.Kind == RequestKind.Escort && r.From == join.From) is { } escort)
+                join.Parts = escort.Parts = new List<TaskRequest> { join, escort };
     }
 
     // What is in the air only passes by.
