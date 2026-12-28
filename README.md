@@ -66,8 +66,8 @@ Use the map menu, or press **SET TASK** and click the map. You only see tasks th
 - **On the HUD,** an icon marks your task. **SHOW OBJECTIVE ON HUD** turns it on or off.
 - **CLEAR** drops the task. It also ends when you land at a base or lose your aircraft.
 
-When the job is done, whoever did it, the task ends and everybody on it is told: a recon area seen, air defences destroyed, cargo
-on the ground, a base captured. Requests end the same way.
+When the job is done, the task ends and everybody on it is told: a recon area seen, air defences destroyed, cargo
+on the ground, a base captured. Requests end the same way, whoever does the job.
 
 Until you set one, Task Board works out what you are doing and marks it **(auto)**.
 
