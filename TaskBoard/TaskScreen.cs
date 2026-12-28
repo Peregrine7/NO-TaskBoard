@@ -558,11 +558,19 @@ internal sealed class TaskScreen : MonoBehaviour
         return row;
     }
 
+    private static bool WantsCompany(TaskRequest request) => request.Kind is RequestKind.Escort or RequestKind.Join;
+
     // Click a task to see where on the map it is.
     private void Pick(ListItem item)
     {
         if (item == null) return;
-        if (item.Entry != null) Pick(item.Entry);
+        if (item.Entry != null)
+        {
+            Pick(item.Entry);
+            if (TaskRequests.All.Exists(r => WantsCompany(r) && r.Maker == item.Entry)) FlightLines.PointBoth(item.Entry, TaskColours.Of(FlightTask.Escort));
+        }
+        // Whoever flies with them goes where they go.
+        else if (item.Request != null && WantsCompany(item.Request) && FlightLines.PointBoth(item.Request.Maker, TaskColours.Of(FlightTask.Escort))) return;
         else if ((item.Request != null ? item.Request.Position : item.Group?.Position) is { } position)
         {
             SceneSingleton<DynamicMap>.i.SetMapTarget(position);

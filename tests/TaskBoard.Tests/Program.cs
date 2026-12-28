@@ -523,6 +523,10 @@ Expect(RequestRules.Rank(true, false) < RequestRules.Rank(false, false) && Reque
     && RequestRules.Rank(true, true) < RequestRules.Rank(false, true), true, "Unassigned first, help before the rest");
 Expect(RequestRules.Rank(false, true) < RequestRules.Rank(false, false, true), true, "All that players ask for before what the server suggests");
 Expect(string.Join(" ", new[] { FlightTask.Transport, FlightTask.Csar, FlightTask.Strike, FlightTask.Sead, FlightTask.Recon }.OrderBy(RequestRules.Step)) == "Recon Sead Strike Csar Transport", true, "The order of the parts");
+Expect(FlightRules.ZoomToFit(4f, 600f, 800f) == 4f, true, "Both in view: the zoom stays");
+Expect(FlightRules.ZoomToFit(4f, 1200f, 800f) == 2f, true, "Zoomed out until both fit");
+Expect(FlightRules.ZoomToFit(2f, 1500f, 800f) == 1f, true, "No further than the map goes");
+Expect(FlightRules.ZoomToFit(2f, 1601f, 800f).HasValue, false, "Too far apart to show both");
 Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Cap, null, 10000f), true, "The same task close by");
 Expect(RequestRules.Similar(FlightTask.Cap, null, FlightTask.Cap, null, 10001f), false, "Further off");
 Expect(RequestRules.Similar(FlightTask.Cap, "Maris", FlightTask.Cap, "Maris", 18000f), true, "Either side of an airbase");

@@ -117,6 +117,7 @@ internal sealed class FlightLines : MonoBehaviour
     private static GlobalPosition _pointed;
     private static Color _pointColour;
     private static float _pointedAt = -PointSeconds;
+    private static FlightEntry _bound;
 
     // A blinking box around this place for a moment.
     internal static void Point(GlobalPosition position, Color colour)
@@ -124,6 +125,23 @@ internal sealed class FlightLines : MonoBehaviour
         _pointed = position;
         _pointColour = colour;
         _pointedAt = Time.unscaledTime;
+        _bound = null;
+    }
+
+    // Somebody and where they are bound for, both in view. False if nobody can tell where that is, or they do not both fit.
+    internal static bool PointBoth(FlightEntry entry, Color colour)
+    {
+        if (entry?.Position is not { } end || entry.Area || entry.Aircraft == null) return false;
+        DynamicMap map = SceneSingleton<DynamicMap>.i;
+        GlobalPosition start = entry.Aircraft.GlobalPosition();
+        Vector3 between = OnMap(end, map.mapDisplayFactor) - OnMap(start, map.mapDisplayFactor);
+        float apart = Mathf.Max(Mathf.Abs(between.x), Mathf.Abs(between.y)) * map.mapImage.transform.localScale.x;
+        if (FlightRules.ZoomToFit(map.GetZoomLevel(), apart, map.mapBackground.rectTransform.rect.height) is not { } zoom) return false;
+        if (zoom < map.GetZoomLevel()) map.SetZoomLevel(zoom);
+        map.SetMapTarget(new GlobalPosition((start.x + end.x) / 2f, 0f, (start.z + end.z) / 2f));
+        Point(start, colour);
+        _bound = entry;
+        return true;
     }
 
     // What teammates ask for shows whether or not the lines do.
@@ -151,7 +169,15 @@ internal sealed class FlightLines : MonoBehaviour
                     !request.Leads ? "" : request.Title + (request.Server && request.Parts == null ? "" : " REQUEST"), unit != null ? BoxSize(unit) : 0f);
             }
         }
-        if (Time.unscaledTime - _pointedAt < PointSeconds) PlaceSpot(Next(ref used), map, _pointed, _pointColour, null, "", lit ? 44f : 0f);
+        if (Time.unscaledTime - _pointedAt >= PointSeconds) return;
+        if (_bound is { Position: { } end } && _bound.Aircraft != null)
+        {
+            _pointed = _bound.Aircraft.GlobalPosition();
+            // Its icon is there already if the lines are.
+            bool drawn = Plugin.ShowLines.Value;
+            PlaceSpot(Next(ref used), map, end, TaskColours.Of(_bound.Intent.Task), drawn ? null : Icon(_bound.Intent.Task), drawn ? "" : _bound.TaskName, lit ? 44f : 0f);
+        }
+        PlaceSpot(Next(ref used), map, _pointed, _pointColour, null, "", lit ? 44f : 0f);
     }
 
     // A place with no line to it, named above, clear of the name under the end of a line there.

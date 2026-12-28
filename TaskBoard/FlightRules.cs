@@ -356,6 +356,11 @@ internal static class FlightRules
     internal static float ScrollTo(float rowMiddle, float view, float content) =>
         content <= view ? 1f : 1f - Math.Min(1f, Math.Max(0f, (rowMiddle - view / 2f) / (content - view)));
 
+    // The zoom at which two places this far apart, as large as they are on the screen now, both fit with room around them. Never
+    // closer than it is. None if they do not fit even as far out as the map goes.
+    internal static float? ZoomToFit(float zoom, float apart, float view) =>
+        apart <= view * 0.75f ? zoom : apart > view * zoom ? null : Math.Max(1f, zoom * view * 0.75f / apart);
+
     internal const float MinimumAttackRadius = 5000f, TargetArea = 15000f;
 
     internal static bool IsAttack(FlightTask task) =>
