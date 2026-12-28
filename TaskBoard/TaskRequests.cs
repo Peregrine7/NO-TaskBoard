@@ -148,7 +148,6 @@ internal static class TaskRequests
         _done = (request.Number, Time.unscaledTime);
         Say(request.Task, request.Delivery, request.Position);
         // Not a matter of leaving it, so nobody is given the lead.
-        PartDone(request, true);
         if (IsOn(request))
         {
             own = FlightBoard.OwnTask;
@@ -189,42 +188,6 @@ internal static class TaskRequests
         FlightBoard.OwnLoad() is { } load && load.Suits(request.Task) && (request.Delivery == Delivery.None
             || GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != null && TransportGuess.Suits(me.Aircraft, request.Delivery));
 
-    // Requests of which a part has been done: what it was, which parts are left, and whether you did or asked for one of them.
-    private sealed class Rest
-    {
-        internal string Title;
-        internal GlobalPosition Position;
-        internal FlightTask Task;
-        internal List<(ulong Owner, int Number)> Left;
-        internal bool Mine;
-    }
-
-    private static readonly List<Rest> PartsLeft = new();
-
-    private static void PartDone(TaskRequest part, bool mine)
-    {
-        if (part != null) PartDone(part.Id, part, mine);
-    }
-
-    // `part` is none once it has left the list. A part that is taken back or runs out is never done, and so nor is the whole.
-    private static void PartDone((ulong Owner, int Number) id, TaskRequest part, bool mine)
-    {
-        bool known = false;
-        for (int i = PartsLeft.Count - 1; i >= 0; i--)
-        {
-            Rest rest = PartsLeft[i];
-            if (!rest.Left.Remove(id)) continue;
-            known = true;
-            rest.Mine |= mine;
-            if (rest.Left.Count > 0) continue;
-            PartsLeft.RemoveAt(i);
-            if (rest.Mine) HelpKey.Say("All parts done: " + RequestRules.Complete(rest.Title, PlaceNames.Describe(rest.Position, rest.Task)));
-        }
-        if (known || part?.Parts == null) return;
-        List<TaskRequest> left = part.Parts.FindAll(p => p != part && All.Contains(p));
-        if (left.Count > 0) PartsLeft.Add(new Rest { Title = part.Title, Position = part.Position, Task = part.Task, Left = left.ConvertAll(p => p.Id), Mine = mine });
-    }
-
     // After what is over has gone, and in the same order for everybody.
     private static void Combine()
     {
@@ -259,7 +222,6 @@ internal static class TaskRequests
         else
         {
             Say(own.Task, own.Delivery, own.Position);
-            if (own.Request is { } part) PartDone(All.Find(r => r.Id == part), true);
             GoOn(own);
         }
     }
@@ -274,18 +236,9 @@ internal static class TaskRequests
             if (Overs.TryGetValue(from, out int last) && last == message.Number) return;
             Overs[from] = message.Number;
         }
-        SetTask own = FlightBoard.OwnTask;
-        (ulong, int) told = (from.SteamID, message.Number);
-        bool mine = own is { Escort: false } && (over ? own.Leader == from : own.Request == told);
-        if (mine)
-        {
-            FlightBoard.TakeOver(null);
-            Say(own.Task, own.Delivery, own.Position);
-        }
-        // Also what you are not on: it may be the rest of something you did a part of.
-        (ulong, int)? part = over ? mine ? own.Request : null : told;
-        if (part.HasValue) PartDone(part.Value, All.Find(r => r.Id == part.Value), mine);
-        if (!mine) return;
+        if (FlightBoard.OwnTask is not { } own || own.Escort || (over ? own.Leader != from : own.Request != (from.SteamID, message.Number))) return;
+        FlightBoard.TakeOver(null);
+        Say(own.Task, own.Delivery, own.Position);
         GoOn(own);
         FlightBoard.Hurry();
     }
@@ -673,7 +626,6 @@ internal static class TaskRequests
         _help = null;
         _done = _over = default;
         Overs.Clear();
-        PartsLeft.Clear();
         Own.Clear();
         CanCall = CanLead = false;
         All.Clear();
