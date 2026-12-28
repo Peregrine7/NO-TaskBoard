@@ -30,19 +30,17 @@ internal static class OutlineShape
     internal static float Above(float size, float gap) => size * Box + gap;
 
     // The short line above an enemy that somebody else has targeted.
-    internal static (float width, float height) Tick(float screenHeight) => (Gap(screenHeight), 4f * Gap(screenHeight));
+    internal static (float width, float height) Tick(float screenHeight) => (Gap(screenHeight), 8f * Gap(screenHeight));
 
-    // With a missile on its way it is taller, for the dot between the two lines to have somewhere to go, and the lines are
-    // far enough apart to see the dot by itself.
-    internal static float ShotHeight(float gap) => 7f * gap;
-    internal static float ShotApart(float gap) => gap + 2f * (float)Math.Ceiling(gap / 2f);
+    // With a missile on its way the two lines are further apart, for the rung between them to be seen.
+    internal static float ShotApart(float gap) => 2f * gap;
 
-    // How far up the dot is: at the top until this many seconds before the hit, and at the bottom when it hits.
+    // How far up the rung is: at the top until this many seconds before the hit, and at the bottom when it hits.
     internal const float ShotSeconds = 20f;
-    internal static float ShotDot(float seconds, float gap) => Math.Min(1f, Math.Max(0f, seconds / ShotSeconds)) * (ShotHeight(gap) - gap);
+    internal static float ShotRung(float seconds, float height, float gap) => Math.Min(1f, Math.Max(0f, seconds / ShotSeconds)) * (height - gap);
 
-    // Null while it gets no closer, such as after a miss.
-    internal static float? SecondsToHit(float distance, float closing) => closing > 1f ? distance / closing : null;
+    // Null while it gets no closer, such as after a miss. One that was only just fired may still have to turn or gain speed.
+    internal static float? SecondsToHit(float distance, float closing, float age) => closing > 1f ? distance / closing : age < 5f ? ShotSeconds : null;
 
     // Two pixels, which only grow where pixels are much smaller.
     internal static float Gap(float screenHeight) => Math.Max(2f, (float)Math.Round(1.5f * screenHeight / 1080f));
