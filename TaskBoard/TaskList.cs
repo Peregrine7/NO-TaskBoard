@@ -142,5 +142,6 @@ internal static class TaskList
     // Not the AI, nor anybody on their way home, nor parked, unless they have said what they will be doing.
     internal static bool IsShown(FlightEntry entry) =>
         entry.Human && entry.Intent.Task is not (FlightTask.None or FlightTask.Rtb) && entry.Intent.Phase != FlightPhase.Rtb
-        && (entry.Intent.Phase != FlightPhase.Ground || entry.Chosen);
+        // Troops on the ground at a base to take are at work.
+        && (entry.Intent.Phase != FlightPhase.Ground || entry.Chosen || entry.Delivery == Delivery.Capture);
 }

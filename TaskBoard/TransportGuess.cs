@@ -74,13 +74,19 @@ internal static class TransportGuess
     }
 
     // Troops aboard, and at or on the way to a base that your side knows it can take.
-    internal static bool IsCapture(Aircraft aircraft, FactionHQ hq, GlobalPosition at)
+    internal static bool IsCapture(Aircraft aircraft, FactionHQ hq, GlobalPosition at, out GlobalPosition position, out string name)
     {
+        position = default;
+        name = null;
         if (!Suits(aircraft, Delivery.Capture)) return false;
         Places.Clear();
         AddCapture(hq, true);
         AddCaptureObjectives(hq);
-        return Places.Exists(place => FastMath.InRange(place.Position, at, 1000f));
+        int found = Places.FindIndex(place => FastMath.InRange(place.Position, at, 1000f));
+        if (found < 0) return false;
+        position = Places[found].Position;
+        name = Places[found].Name;
+        return true;
     }
 
     private static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);

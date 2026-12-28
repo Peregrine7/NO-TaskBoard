@@ -608,8 +608,13 @@ internal static class FlightBoard
         }
         entry.EtaMinutes = Eta(entry, here);
         // On the ground it has no destination: it may be taking the base it landed at.
-        if (set == null && task == FlightTask.Transport && !entry.Area && TransportGuess.IsCapture(aircraft, hq, entry.Position ?? here))
+        if (set == null && task == FlightTask.Transport && !entry.Area
+            && TransportGuess.IsCapture(aircraft, hq, entry.Position ?? here, out GlobalPosition taking, out string taken))
+        {
             entry.Delivery = Delivery.Capture;
+            entry.Guessed = true;
+            Aim(entry, taking, taken);
+        }
         if (set != null || !entry.Human || Plugin.GuessTasks.Value) return entry;
         // A player who has set nothing has nothing: no task, and nowhere to point at.
         entry.Intent = new FlightIntent(FlightTask.None, entry.Intent.Phase == FlightPhase.Ground ? FlightPhase.Ground : FlightPhase.EnRoute);

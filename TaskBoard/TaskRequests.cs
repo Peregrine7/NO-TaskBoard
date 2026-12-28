@@ -603,7 +603,9 @@ internal static class TaskRequests
             || task != request.Task && request.Target != null
             // Nor is bringing supplies there a capture.
             || entry.Delivery != Delivery.None && request.Delivery != Delivery.None && entry.Delivery != request.Delivery || entry.Covers || !TaskList.IsShown(entry) || !entry.Position.HasValue
-            || entry.Area || entry.Guessed && !FlightRules.IsAttack(task)) return false;
+            || entry.Area || entry.Guessed && !FlightRules.IsAttack(task)
+            // A transport that seems to be going there counts if it has what was asked for.
+            && !(task == FlightTask.Transport && (request.Delivery == Delivery.None || TransportGuess.Suits(entry.Aircraft, request.Delivery)))) return false;
         return RequestRules.Similar(task, PlaceNames.Describe(entry.Position.Value, task).Name,
             request.Task, PlaceNames.Describe(request.Position, request.Task).Name, Flat(entry.Position.Value - request.Position));
     }
