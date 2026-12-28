@@ -76,6 +76,8 @@ Until you set one, Task Board works out what you are doing and marks it **(auto)
 **HELP!** calls teammates to your aircraft. **CREATE REQUEST** asks for wingmen, an escort, or a task on the map. Right-click a
 request in the list to join it.
 
+A player's SEAD request on a server's STRIKE shows as one, **SEAD → STRIKE**. Join both, one after the other, or only the SEAD.
+
 ![Creating a task request from the map menu, joining it from the TASK LIST page, looking at the task with a key, and the Task HUD Icon](docs/images/request-and-join.webp)
 
 <img src="docs/images/tasks-page.jpg" width="262" alt="The TASK LIST page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">

@@ -317,8 +317,13 @@ internal static class RequestRules
     internal static bool Similar(FlightTask task, string airbase, FlightTask other, string otherAirbase, float apart) =>
         SameJob(task, other) && (apart <= SameArea || airbase != null && airbase == otherAirbase);
 
-    // Help before anything else, then what nobody is on yet.
-    internal static int Rank(bool help, bool joined) => (joined ? 2 : 0) + (help ? 0 : 1);
+    // What players ask for before what the server suggests. Then help before anything else, and what nobody is on yet.
+    internal static int Rank(bool help, bool joined, bool server = false) => (server ? 4 : 0) + (joined ? 2 : 0) + (help ? 0 : 1);
+
+    // Done as the first part of the other: clear the way, or go for the one thing there that matters.
+    internal static bool IsPartOf(FlightTask task, FlightTask whole) =>
+        task == FlightTask.Sead && whole is FlightTask.Strike or FlightTask.AntiShip
+        || task == FlightTask.AntiShip && whole == FlightTask.Strike || task == FlightTask.Intercept && whole == FlightTask.Cap;
 
     internal static string HelpLine(in Where where) => "I need help" + Place(where, " near ") + "!";
 

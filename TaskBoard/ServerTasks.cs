@@ -53,8 +53,11 @@ internal static class ServerTasks
         foreach (int number in Over)
         {
             // Done, or nothing left to find there, so those on it are free again. All of them, so nobody takes over the lead.
-            if (FlightBoard.OwnRequest == (ServerTask.Owner, number)) FlightBoard.TakeOver(null);
+            SetTask own = FlightBoard.OwnTask;
             Known.Remove(number);
+            if (own == null || own.Request != (ServerTask.Owner, number)) continue;
+            FlightBoard.TakeOver(null);
+            TaskRequests.GoOn(own);
         }
         foreach (ServerTask task in Read)
         {

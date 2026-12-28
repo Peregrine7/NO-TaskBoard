@@ -175,7 +175,7 @@ internal static class Leadership
         bool known = System.Array.IndexOf(FlightRules.Settable, task) >= 0;
         FlightBoard.TakeOver(!known ? null : new SetTask(task, mission?.Position ?? own.Position)
         {
-            Request = own.Request, Delivery = own.Delivery, Station = own.Station, Aircraft = own.Aircraft,
+            Request = own.Request, Next = own.Next, Delivery = own.Delivery, Station = own.Station, Aircraft = own.Aircraft,
             Target = mission?.Target is { Gone: false } target ? UnitTarget.For(target.Unit, task, me.HQ) : null
         });
         HelpKey.Say(known ? $"You lead the mission now: {FlightRules.Name(task)}" : "You lead the mission now");

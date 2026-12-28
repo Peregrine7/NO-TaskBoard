@@ -31,6 +31,10 @@ internal sealed class TaskRequest
     internal float DestroyedAt = -1f;
     internal readonly JobWatch Watch = new();
     internal bool Held;      // done, but not told yet
+    // A player's request and the server's task it is a part of, or the other way round, go under one heading: that of the
+    // more specific one, which knows the other as `Whole`.
+    internal TaskRequest Whole, Part;
+    internal int AllPlayers => Players + (Whole?.Players ?? 0);
     // Everybody on it: those who chose to be, and those flying the same task there anyway.
     internal readonly List<FlightEntry> Joined = new();
     // Of those, who only happens to be there: flying the same, or the caller's escort from before the call.
@@ -131,23 +135,72 @@ internal static class TaskRequests
         HelpKey.Say(RequestRules.Complete(Deliveries.Name(delivery) ?? FlightRules.Name(task), PlaceNames.Describe(at, task)));
 
     // What you had asked for has been done. Whoever is on it hears of it.
-    private static void Complete(TaskRequest request)
+    private static void Complete(TaskRequest request, SetTask own = null)
     {
         Own.Remove(request);
         All.Remove(request);
         _done = (request.Number, Time.unscaledTime);
         Say(request.Task, request.Delivery, request.Position);
         // Not a matter of leaving it, so nobody is given the lead.
-        if (IsOn(request)) FlightBoard.TakeOver(null);
+        if (IsOn(request))
+        {
+            own = FlightBoard.OwnTask;
+            FlightBoard.TakeOver(null);
+        }
+        GoOn(own);
         FlightBoard.Hurry();
+    }
+
+    // The first part is over: on to the rest, if you joined both and it is still wanted.
+    internal static void GoOn(SetTask own)
+    {
+        if (own?.Next is not { } next || !FlightBoard.CanSetOwn || All.Find(r => r.Owner == next.Owner && r.Number == next.Number) is not { } request) return;
+        Join(request);
+        HelpKey.Say("Next: " + request.Name);
+    }
+
+    // Both parts, one after the other, or straight to the second if that is all your load is good for.
+    internal static void JoinBoth(TaskRequest first)
+    {
+        TaskRequest then = first.Whole;
+        if (then != null && FlightBoard.OwnLoad() is { } load && !load.Suits(first.Task) && load.Suits(then.Task))
+        {
+            Join(then);
+            return;
+        }
+        Join(first);
+        if (then != null && FlightBoard.OwnTask is { } own && own.Request == (first.Owner, first.Number)) own.Next = (then.Owner, then.Number);
+    }
+
+    // The nearest, and each only once. After what is over has gone, and in the same order for everybody.
+    private static void Pair()
+    {
+        foreach (TaskRequest request in All) request.Whole = request.Part = null;
+        foreach (TaskRequest asked in All)
+        {
+            if (asked.Server || asked.Kind != RequestKind.Task) continue;
+            TaskRequest nearest = null;
+            foreach (TaskRequest server in All)
+                if (server.Server && server.Whole == null && server.Part == null
+                    && (RequestRules.IsPartOf(asked.Task, server.Task) || RequestRules.IsPartOf(server.Task, asked.Task)) && Near(asked, server)
+                    && (nearest == null || Flat(server.Position - asked.Position) < Flat(nearest.Position - asked.Position))) nearest = server;
+            if (nearest == null) continue;
+            (TaskRequest part, TaskRequest whole) = RequestRules.IsPartOf(asked.Task, nearest.Task) ? (asked, nearest) : (nearest, asked);
+            part.Whole = whole;
+            whole.Part = part;
+        }
     }
 
     // The task you had set for yourself, or joined somebody's request with.
     internal static void CompleteOwn(SetTask own)
     {
         _over = (++_number, Time.unscaledTime);
-        if (Own.Find(r => own.Request == (r.Owner, r.Number)) is { } asked) Complete(asked);
-        else Say(own.Task, own.Delivery, own.Position);
+        if (Own.Find(r => own.Request == (r.Owner, r.Number)) is { } asked) Complete(asked, own);
+        else
+        {
+            Say(own.Task, own.Delivery, own.Position);
+            GoOn(own);
+        }
     }
 
     // From whoever asked for it, or leads it. Nobody else can end what you are on.
@@ -163,6 +216,7 @@ internal static class TaskRequests
         if (FlightBoard.OwnTask is not { } own || own.Escort || (over ? own.Leader != from : own.Request != (from.SteamID, message.Number))) return;
         FlightBoard.TakeOver(null);
         Say(own.Task, own.Delivery, own.Position);
+        GoOn(own);
         FlightBoard.Hurry();
     }
 
@@ -473,13 +527,16 @@ internal static class TaskRequests
             else Own.Remove(request);
             All.RemoveAt(i);
         }
+        Pair();
         // Always the same way round among equals, so that the list holds still.
         All.Sort((a, b) =>
         {
-            int rank = RequestRules.Rank(a.Help, a.Players > 0).CompareTo(RequestRules.Rank(b.Help, b.Players > 0));
+            int rank = Rank(a).CompareTo(Rank(b));
             return rank != 0 ? rank : ByMaker(a, b);
         });
     }
+
+    private static int Rank(TaskRequest request) => RequestRules.Rank(request.Help, request.AllPlayers > 0, request.Server && request.Whole == null);
 
     private static int ByMaker(TaskRequest a, TaskRequest b)
     {
@@ -488,8 +545,10 @@ internal static class TaskRequests
     }
 
     // The very same task: SEAD nearby is no reason to leave out a strike.
-    private static bool Same(TaskRequest a, TaskRequest b) =>
-        a.Task == b.Task && RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
+    private static bool Same(TaskRequest a, TaskRequest b) => a.Task == b.Task && Near(a, b);
+
+    private static bool Near(TaskRequest a, TaskRequest b) =>
+        RequestRules.Similar(a.Task, PlaceNames.Describe(a.Position, a.Task).Name, b.Task, PlaceNames.Describe(b.Position, b.Task).Name, Flat(a.Position - b.Position));
 
     // Flying what is asked for, there, without having joined. Not on a mere guess at where they are going,
     // which would have a request look taken when nobody is coming.

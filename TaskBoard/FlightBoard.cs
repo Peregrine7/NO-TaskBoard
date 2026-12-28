@@ -52,6 +52,9 @@ internal sealed class SetTask
     internal readonly JobWatch Watch = new();
     // Whose request this answers, by Steam ID, and which.
     internal (ulong Owner, int Number)? Request;
+    // And which you take on after that one.
+    internal (ulong Owner, int Number)? Next;
+    internal bool Completed;
     // What it is about, if that is a unit rather than a place. The place is then wherever that is.
     internal UnitTarget Target;
     internal Delivery Delivery;
@@ -488,6 +491,7 @@ internal static class FlightBoard
             if (finished)
             {
                 Drop(aircraft, mine);
+                if (set.Completed) TaskRequests.CompleteOwn(set);
                 entry.Shared = false;
                 set = null;
             }
@@ -702,7 +706,7 @@ internal static class FlightBoard
         else if (own && (suppress || rescue || set.Target != null) && Time.timeSinceLevelLoad - set.DestroyedAt > UnitRules.LookSeconds)
         {
             finished = true;
-            if (!rescue || !DownedPilots.AnyDead(set.Targets)) TaskRequests.CompleteOwn(set);
+            set.Completed = !rescue || !DownedPilots.AnyDead(set.Targets);
         }
         bool strike = set is { Task: FlightTask.Strike, Leader: null, Target: null };
         set.OnShips = strike && FlightRules.IsOnShips(facts.Target, set.OnShips);

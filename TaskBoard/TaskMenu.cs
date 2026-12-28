@@ -153,8 +153,25 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     internal static void Open(GameObject panel, PointerEventData click, Button template, TaskRequest request)
     {
         Close();
-        List<(string, UnityAction)> choices = For(request);
+        List<(string, UnityAction)> choices = request.Whole != null ? ForBoth(request) : For(request);
         if (choices.Count > 0) Show(panel, click, template, choices);
+    }
+
+    // One heading in the list. On the map each part has an icon, and is joined by itself there.
+    private static List<(string, UnityAction)> ForBoth(TaskRequest first)
+    {
+        TaskRequest whole = first.Whole;
+        var choices = new List<(string, UnityAction)>();
+        if (TaskRequests.IsOn(first) || TaskRequests.IsOn(whole)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
+        else if (!FlightBoard.CanSetOwn) choices.Add(NoAircraft);
+        else
+        {
+            choices.Add(("JOIN BOTH", () => Choose(() => TaskRequests.JoinBoth(first))));
+            choices.Add((Join(first.Task).Replace("TASK", first.Name), () => Choose(() => TaskRequests.Join(first))));
+        }
+        TaskRequest mine = first.Mine ? first : whole;
+        if (mine.Mine) choices.Add(("REMOVE", () => Choose(() => TaskRequests.Remove(mine))));
+        return choices;
     }
 
     // Also for its icon on the map.

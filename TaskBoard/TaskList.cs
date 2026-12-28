@@ -38,11 +38,15 @@ internal static class TaskList
         if (TaskRequests.All.Count == 0) items.Add(new ListItem { Text = "No requests" });
         foreach (TaskRequest request in TaskRequests.All)
         {
+            // Under the heading of its first part.
+            if (request.Part != null) continue;
             items.Add(new ListItem { Request = request });
             // Whoever wants company comes first, with what they are doing, and those with them under them.
             if (request.Kind is (RequestKind.Join or RequestKind.Escort) && request.Maker != null)
                 AddWithFollowers(items, FlightBoard.Entries.IndexOf(request.Maker));
             foreach (FlightEntry entry in request.Joined) AddWithFollowers(items, FlightBoard.Entries.IndexOf(entry));
+            if (request.Whole == null) continue;
+            foreach (FlightEntry entry in request.Whole.Joined) AddWithFollowers(items, FlightBoard.Entries.IndexOf(entry));
         }
 
         items.Add(new ListItem { Text = "PLAYER TASKS", Heading = true });

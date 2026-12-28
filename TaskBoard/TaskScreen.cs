@@ -375,7 +375,7 @@ internal sealed class TaskScreen : MonoBehaviour
         int waiting = 0;
         foreach (TaskRequest request in TaskRequests.All)
         {
-            if (request.Mine || request.Players > 0) continue;
+            if (request.Mine || request.Whole is { Mine: true } || request.Part != null || request.AllPlayers > 0) continue;
             waiting++;
             if (request.Help) _tasksTab.image.color = _tasksLabel.color = TaskColours.Help;
         }
@@ -443,8 +443,8 @@ internal sealed class TaskScreen : MonoBehaviour
     {
         string where = PlaceNames.InList(request.Position, request.Task);
         string from = request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : "";
-        int joined = request.Players;
-        string status = joined > 0 ? $"{joined} joined" : request.Nearby > 0 ? $"{request.Nearby} nearby" : "UNASSIGNED";
+        int joined = request.AllPlayers, nearby = request.Nearby + (request.Whole?.Nearby ?? 0);
+        string status = joined > 0 ? $"{joined} joined" : nearby > 0 ? $"{nearby} nearby" : "UNASSIGNED";
         Aircraft own = GameManager.GetLocalPlayer<Player>(out var me) ? me.Aircraft : null;
         string away = own == null || own.disabled || request.Mine && request.Kind != RequestKind.Task ? ""
             : UnitConverter.DistanceReading(TaskRequests.Flat(own.GlobalPosition() - request.Position));
@@ -452,8 +452,14 @@ internal sealed class TaskScreen : MonoBehaviour
             FillTask(row, request.Kind == RequestKind.Join ? "JOIN" : "ESCORT", TaskColours.Of(FlightTask.Escort), from,
                 status, where, away);
         else if (request.Help) FillTask(row, "HELP!", TaskColours.Help, from, joined > 0 ? $"{joined} helping" : "UNASSIGNED", where, away);
-        else FillTask(row, request.Name, TaskColours.Of(request.Task), where, status, request.Server ? request.Text : (request.Target is { Gone: false } target ? Plain(UnitTarget.Name(target.Unit)) + ", " : "") + (request.Mine ? "your request" : "for " + from), away);
+        else if (request.Whole == null) FillTask(row, request.Name, TaskColours.Of(request.Task), where, status, About(request), away);
+        else FillTask(row, $"{request.Name} {Arrow(row.Left)} {request.Whole.Name}", TaskColours.Of(request.Task), where, status,
+            string.Join(", ", new[] { About(request), About(request.Whole) }.Where(about => !string.IsNullOrEmpty(about))), away);
     }
+
+    private static string About(TaskRequest request) => request.Server ? request.Text
+        : (request.Target is { Gone: false } target ? Plain(UnitTarget.Name(target.Unit)) + ", " : "")
+        + (request.Mine ? "your request" : "for " + (request.From != null ? Plain(request.From.GetDisplayName(PlayerNameContext.Other)) : ""));
 
     private static void FillGroup(Row row, TaskGroup group) => FillTask(row, FlightRules.Name(group.Task), TaskColours.Of(group.Task), Plain(group.Place),
         group.Players == 1 ? "1 player" : $"{group.Players} players", "", "");
