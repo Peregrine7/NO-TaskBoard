@@ -5,10 +5,12 @@ namespace TaskBoard;
 
 // On the HUD, a short orange line above the marker of each enemy that another aircraft of your side has targeted, player
 // or AI. A pink one beside it is for somebody you are with, and a dot sinking between the two for how soon their closest
-// missile hits. One object draws them all. After the 3D HUD has placed its own.
+// missile or bomb hits. A line is faint once nobody it stands for has the enemy targeted any more, and only there for the
+// dot. One object draws them all. After the 3D HUD has placed its own.
 [DefaultExecutionOrder(100)]
 internal sealed class HudTargeted : MaskableGraphic
 {
+    private const float Faint = 0.35f;
     private static HudTargeted _instance;
     private bool _drawn;
 
@@ -23,9 +25,10 @@ internal sealed class HudTargeted : MaskableGraphic
     // What the lines above this one take up, for whatever else goes above its marker.
     internal static float Room(Unit unit)
     {
-        if (!Plugin.TargetedLines.Value || !FlightBoard.Targeted.Contains(unit)) return 0f;
+        if (!Plugin.TargetedLines.Value) return 0f;
         float gap = OutlineShape.Gap(Screen.height);
-        return gap + (SecondsToHit(unit).HasValue ? OutlineShape.ShotHeight(gap) : OutlineShape.Tick(Screen.height).height);
+        return SecondsToHit(unit).HasValue ? gap + OutlineShape.ShotHeight(gap)
+            : FlightBoard.Targeted.Contains(unit) ? gap + OutlineShape.Tick(Screen.height).height : 0f;
     }
 
     // Of the closest in time that your group has in the air, going by where your side knows the target to be.
@@ -45,7 +48,7 @@ internal sealed class HudTargeted : MaskableGraphic
     // The markers move all the time.
     private void LateUpdate()
     {
-        if (Plugin.TargetedLines.Value && FlightBoard.Targeted.Count > 0 || _drawn) SetVerticesDirty();
+        if (Plugin.TargetedLines.Value && FlightBoard.Targeted.Count + FlightBoard.GroupShotAt.Count > 0 || _drawn) SetVerticesDirty();
     }
 
     protected override void OnPopulateMesh(VertexHelper mesh)
@@ -57,23 +60,34 @@ internal sealed class HudTargeted : MaskableGraphic
         (float width, float height) = OutlineShape.Tick(Screen.height);
         Color pink = TaskColours.Of(FlightTask.Escort);
         pink.a = color.a;
-        foreach (Unit unit in FlightBoard.Targeted)
+        foreach (Unit unit in FlightBoard.Targeted) Mark(unit);
+        foreach (Unit unit in FlightBoard.GroupShotAt)
+            if (!FlightBoard.Targeted.Contains(unit)) Mark(unit);
+        _drawn = mesh.currentVertCount > 0;
+
+        void Mark(Unit unit)
         {
-            if (unit == null || !HudRing.TryGetMarker(unit, out Vector2 middle, out float size, out _) || size <= 0f) continue;
+            if (unit == null || !HudRing.TryGetMarker(unit, out Vector2 middle, out float size, out _) || size <= 0f) return;
             float bottom = Mathf.Round(middle.y + OutlineShape.Above(size, gap));
-            if (!FlightBoard.GroupTargeted.Contains(unit))
-            {
-                Box(Mathf.Round(middle.x - width / 2f), bottom, width, height, color);
-                continue;
-            }
+            bool targeted = FlightBoard.Targeted.Contains(unit), withGroup = FlightBoard.GroupTargeted.Contains(unit);
             float? seconds = SecondsToHit(unit);
+            if (!withGroup && !seconds.HasValue)
+            {
+                if (targeted) Box(Mathf.Round(middle.x - width / 2f), bottom, width, height, color);
+                return;
+            }
             float apart = seconds.HasValue ? OutlineShape.ShotApart(gap) : gap, tall = seconds.HasValue ? OutlineShape.ShotHeight(gap) : height;
             float left = Mathf.Round(middle.x - width - apart / 2f);
-            Box(left, bottom, width, tall, color);
-            Box(left + width + apart, bottom, width, tall, pink);
-            if (seconds.HasValue) Box(left + width + (apart - gap) / 2f, bottom + OutlineShape.ShotDot(seconds.Value, gap), gap, gap, pink);
+            Box(left, bottom, width, tall, Line(color, targeted));
+            Box(left + width + apart, bottom, width, tall, Line(pink, withGroup));
+            if (!seconds.HasValue) return;
+            // White over pink, to stand out from the lines.
+            float dot = left + width + (apart - gap) / 2f, low = bottom + Mathf.Round(OutlineShape.ShotDot(seconds.Value, gap)), half = Mathf.Floor(gap / 2f);
+            Box(dot, low, gap, half, pink);
+            Box(dot, low + half, gap, gap - half, new Color(1f, 1f, 1f, color.a));
         }
-        _drawn = mesh.currentVertCount > 0;
+
+        static Color Line(Color colour, bool now) => now ? colour : new Color(colour.r, colour.g, colour.b, colour.a * Faint);
 
         void Box(float left, float bottom, float wide, float high, Color colour)
         {

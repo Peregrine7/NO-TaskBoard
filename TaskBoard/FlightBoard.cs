@@ -202,8 +202,8 @@ internal static class FlightBoard
 
     // Every enemy that somebody else in the air has selected, unless they are on their way home.
     internal static readonly HashSet<Unit> Targeted = new();
-    // Those of them that somebody you are with has selected or fired at, and what they have in the air.
-    internal static readonly HashSet<Unit> GroupTargeted = new();
+    // Those of them that somebody you are with has selected, what they have in the air, and the enemies that is going for.
+    internal static readonly HashSet<Unit> GroupTargeted = new(), GroupShotAt = new();
     internal static readonly List<Missile> GroupShots = new();
 
     private static void CollectTargeted(FactionHQ hq)
@@ -213,30 +213,35 @@ internal static class FlightBoard
         foreach (FlightEntry entry in Entries)
         {
             if (entry.Mine || entry.Intent.Phase is FlightPhase.Ground or FlightPhase.Rtb) continue;
-            foreach (Unit unit in entry.Aircraft.weaponManager.GetTargetList()) Add(unit, IsWith(entry.Aircraft));
+            bool with = IsWith(entry.Aircraft);
+            foreach (Unit unit in entry.Aircraft.weaponManager.GetTargetList())
+            {
+                if (!IsEnemy(unit)) continue;
+                Targeted.Add(unit);
+                if (with) GroupTargeted.Add(unit);
+            }
         }
         if (leader == null && Companions.Count == 0) return;
         // Whoever fired may have moved on to the next target, or be on their way home.
         foreach (Unit unit in UnitRegistry.allUnits)
             if (unit is Missile missile && missile != null && !missile.disabled && missile.NetworkHQ == hq
                 && UnitRegistry.TryGetUnit(missile.ownerID, out Unit owner) && owner is Aircraft from && IsWith(from)
-                && UnitRegistry.TryGetUnit(missile.targetID, out Unit target) && Add(target, true)) GroupShots.Add(missile);
+                && UnitRegistry.TryGetUnit(missile.targetID, out Unit target) && IsEnemy(target))
+            {
+                GroupShots.Add(missile);
+                GroupShotAt.Add(target);
+            }
 
         bool IsWith(Aircraft aircraft) => aircraft == leader || Companions.Contains(aircraft);
 
-        bool Add(Unit unit, bool with)
-        {
-            if (unit == null || unit.disabled || unit is PilotDismounted || unit.NetworkHQ == null || unit.NetworkHQ == hq) return false;
-            Targeted.Add(unit);
-            if (with) GroupTargeted.Add(unit);
-            return true;
-        }
+        bool IsEnemy(Unit unit) => unit != null && !unit.disabled && unit is not PilotDismounted && unit.NetworkHQ != null && unit.NetworkHQ != hq;
     }
 
     private static void ClearTargeted()
     {
         Targeted.Clear();
         GroupTargeted.Clear();
+        GroupShotAt.Clear();
         GroupShots.Clear();
     }
 
