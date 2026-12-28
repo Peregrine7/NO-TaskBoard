@@ -76,6 +76,9 @@ Until you set one, Task Board works out what you are doing and marks it **(auto)
 **HELP!** calls teammates to your aircraft. **CREATE REQUEST** asks for wingmen, an escort, or a task on the map. Right-click a
 request in the list to join it.
 
+The TASK LIST has what players ask for and set themselves first. **AUTO REQUESTS** come from the server, and **AUTO TASKS** are
+worked out from what players are doing.
+
 Ask for several things within 2 km, or several deliveries to one airbase, and they become one request in parts, such as **STRIKE + BASE CAPTURE**. That goes for teammates'
 requests and the server's too. Join any part, or all that your aircraft can do, one after the other.
 

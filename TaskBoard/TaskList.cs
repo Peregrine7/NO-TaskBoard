@@ -24,7 +24,7 @@ internal sealed class ListItem
     internal int Depth;
 }
 
-// The TASK LIST page: requests, then what players are doing anyway, each with its players underneath.
+// The TASK LIST page: what players ask for and are doing, then what nobody chose, each with its players underneath.
 internal static class TaskList
 {
     private static readonly HashSet<FlightEntry> Used = new();
@@ -37,21 +37,29 @@ internal static class TaskList
         items.Add(new ListItem { Text = "PLAYER REQUESTS", Heading = true });
         if (!TaskRequests.All.Exists(r => !IsServers(r))) items.Add(new ListItem { Text = "No requests" });
         AddRequests(items, false);
-        // Few servers have any.
-        if (TaskRequests.All.Exists(IsServers)) items.Add(new ListItem { Text = "SERVER REQUESTS", Heading = true });
-        AddRequests(items, true);
+        // Below the players' own, but whoever is on one of these is listed there and not under the tasks.
+        var auto = new List<ListItem>();
+        AddRequests(auto, true);
+        Collect();
 
         items.Add(new ListItem { Text = "PLAYER TASKS", Heading = true });
-        Collect();
-        if (Groups.Count == 0) items.Add(new ListItem { Text = "No player tasks" });
-        // What players chose themselves goes before what is only worked out.
-        foreach (bool chosen in new[] { true, false })
-            foreach (TaskGroup group in Groups)
-            {
-                if (group.Chosen != chosen) continue;
-                items.Add(new ListItem { Group = group });
-                items.AddRange(group.Members);
-            }
+        if (!Groups.Exists(g => g.Chosen)) items.Add(new ListItem { Text = "No player tasks" });
+        AddTasks(items, true);
+        // Nobody chose the rest: the server suggests it, or it is worked out from what they are doing. Often there is none.
+        if (auto.Count > 0) items.Add(new ListItem { Text = "AUTO REQUESTS", Heading = true });
+        items.AddRange(auto);
+        if (Groups.Exists(g => !g.Chosen)) items.Add(new ListItem { Text = "AUTO TASKS", Heading = true });
+        AddTasks(items, false);
+    }
+
+    private static void AddTasks(List<ListItem> items, bool chosen)
+    {
+        foreach (TaskGroup group in Groups)
+        {
+            if (group.Chosen != chosen) continue;
+            items.Add(new ListItem { Group = group });
+            items.AddRange(group.Members);
+        }
     }
 
     // Once a player asks for another part of it, it is one of theirs.
