@@ -687,6 +687,13 @@ Same(Deliveries.Rest("Capture Tyrzo Airbase", "Tyrzo Airbase"), "");
 Same(Deliveries.Rest("Repairs at N18 Highway strip, I7", "N18 Highway strip, I7"), "");
 Same(Deliveries.Rest("Capture Tyrzo Airbase", null), "Tyrzo Airbase");
 Same(Deliveries.Rest("2 trucks needed", "Maris"), "2 trucks needed");
+// What is wrapped into one request.
+Where maris = new Where("Fd42", "Maris"), besideMaris = new Where("Fd43", "Maris", "south-east"), noBase = new Where("Fd42");
+Expect(RequestRules.Together(FlightTask.Strike, noBase, FlightTask.Transport, noBase, 2000f), true, "Anything at the same spot");
+Expect(RequestRules.Together(FlightTask.Transport, maris, FlightTask.Transport, maris, 3900f), true, "Deliveries to both ends of an airbase");
+Expect(RequestRules.Together(FlightTask.Transport, maris, FlightTask.Transport, besideMaris, 3900f), false, "A base of its own beside it");
+Expect(RequestRules.Together(FlightTask.Transport, noBase, FlightTask.Transport, noBase, 2001f), false, "No airbase known there");
+Expect(RequestRules.Together(FlightTask.Strike, maris, FlightTask.Transport, maris, 2001f), false, "A strike at the other end");
 // Requests beyond the first.
 foreach (RequestTopic topic in new[] { RequestTopic.Second, RequestTopic.Third })
 {

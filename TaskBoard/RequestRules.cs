@@ -350,6 +350,10 @@ internal static class RequestRules
     // Requests this close together are parts of one, such as a strike and the capture that follows it.
     internal const float SameSpot = 2000f;
 
+    // Deliveries to one airbase are as well, at whichever end of it they were asked for.
+    internal static bool Together(FlightTask task, in Where at, FlightTask other, in Where otherAt, float apart) => apart <= SameSpot
+        || task == FlightTask.Transport && other == task && at.Name != null && at.Name == otherAt.Name && at.Side == null && otherAt.Side == null;
+
     // The order the parts are done in: look, clear the way, attack, then bring what comes after.
     internal static int Step(FlightTask task) => task switch
     {

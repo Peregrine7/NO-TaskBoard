@@ -197,7 +197,8 @@ internal static class TaskRequests
             if (asked.Server || asked.Parts != null || !StaysPut(asked)) continue;
             var parts = new List<TaskRequest> { asked };
             foreach (TaskRequest other in All)
-                if (other.Parts == null && StaysPut(other) && Flat(other.Position - asked.Position) <= RequestRules.SameSpot
+                if (other.Parts == null && StaysPut(other) && RequestRules.Together(asked.Task, PlaceNames.Describe(asked.Position, asked.Task),
+                        other.Task, PlaceNames.Describe(other.Position, other.Task), Flat(other.Position - asked.Position))
                     // The same thing asked for twice is not two parts.
                     && !parts.Exists(p => p.Name == other.Name)) parts.Add(other);
             if (parts.Count == 1) continue;
