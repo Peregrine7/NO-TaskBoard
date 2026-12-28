@@ -200,6 +200,20 @@ internal static class FlightBoard
             if (!entry.Mine && entry.Leader == leader) Companions.Add(entry.Aircraft);
     }
 
+    // Every enemy that somebody else in the air has selected, unless they are on their way home.
+    internal static readonly HashSet<Unit> Targeted = new();
+
+    private static void CollectTargeted(FactionHQ hq)
+    {
+        Targeted.Clear();
+        foreach (FlightEntry entry in Entries)
+        {
+            if (entry.Mine || entry.Intent.Phase is FlightPhase.Ground or FlightPhase.Rtb) continue;
+            foreach (Unit unit in entry.Aircraft.weaponManager.GetTargetList())
+                if (unit != null && !unit.disabled && unit is not PilotDismounted && unit.NetworkHQ != null && unit.NetworkHQ != hq) Targeted.Add(unit);
+        }
+    }
+
     internal static bool IsFollowing(UnityEngine.Object leader) => _own != null && _own.Leader == leader;
     internal static bool IsEscorting(UnityEngine.Object leader) => leader != null && IsFollowing(leader) && _own.Escort;
 
@@ -286,6 +300,7 @@ internal static class FlightBoard
             if (Entries.Count == 0 && TaskRequests.All.Count == 0) return;
             Entries.Clear();
             Companions.Clear();
+            Targeted.Clear();
             TaskRequests.All.Clear();
             Changed?.Invoke();
             return;
@@ -352,6 +367,7 @@ internal static class FlightBoard
         Entries.Sort(Compare);
         Group();
         CollectCompanions();
+        CollectTargeted(hq);
 
         Gone.Clear();
         foreach (Aircraft aircraft in Seen.Keys)

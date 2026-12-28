@@ -44,7 +44,7 @@ internal sealed class HudTaskMarker : MonoBehaviour
 
         Vector2 middle;
         if (unit != null && HudRing.TryGetMarker(unit, out Vector2 marked, out float width, out _))
-            middle = marked + Vector2.up * (OutlineShape.Above(width, OutlineShape.Gap(Screen.height)) + size / 2f);
+            middle = marked + Vector2.up * (OutlineShape.Above(width, OutlineShape.Gap(Screen.height)) + HudTargeted.Room(unit) + size / 2f);
         else
         {
             Camera camera = SceneSingleton<CameraStateManager>.i != null ? SceneSingleton<CameraStateManager>.i.mainCamera : null;

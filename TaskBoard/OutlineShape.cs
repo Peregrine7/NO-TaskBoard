@@ -29,6 +29,9 @@ internal static class OutlineShape
     // How far above the middle of any marker something clear of it begins.
     internal static float Above(float size, float gap) => size * Box + gap;
 
+    // The short line above an enemy that somebody else has targeted.
+    internal static (float width, float height) Tick(float screenHeight) => (Gap(screenHeight), 4f * Gap(screenHeight));
+
     // Two pixels, which only grow where pixels are much smaller.
     internal static float Gap(float screenHeight) => Math.Max(2f, (float)Math.Round(1.5f * screenHeight / 1080f));
 }

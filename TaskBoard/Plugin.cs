@@ -64,6 +64,7 @@ public class Plugin : BaseUnityPlugin
         Pings.ReadKeys();
         HudOutline.Ensure();
         HudTaskMarker.Ensure();
+        HudTargeted.Ensure();
         HudCompass.Ensure();
         HelpKey.Tick();
         LookAtTask.Tick();

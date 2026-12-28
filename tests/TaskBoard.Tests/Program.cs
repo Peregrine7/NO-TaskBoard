@@ -756,6 +756,7 @@ joiners.Update(new ulong[] { 5, 9, 7 });
 InLine("9 5 7", "Places are kept under the new leader");
 joiners.Update(new ulong[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
 Expect(joiners.Present().Count == JoinOrder.Most, true, "As many as one message holds");
+Near(OutlineShape.Tick(1080f).height, 8f, "The line above a targeted enemy is small");
 Near(OutlineShape.Above(100f, 2f), 52f, "The task's icon starts just above a marker");
 
 // Pings
