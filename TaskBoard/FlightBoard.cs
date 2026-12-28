@@ -202,16 +202,42 @@ internal static class FlightBoard
 
     // Every enemy that somebody else in the air has selected, unless they are on their way home.
     internal static readonly HashSet<Unit> Targeted = new();
+    // Those of them that somebody you are with has selected or fired at, and what they have in the air.
+    internal static readonly HashSet<Unit> GroupTargeted = new();
+    internal static readonly List<Missile> GroupShots = new();
 
     private static void CollectTargeted(FactionHQ hq)
     {
-        Targeted.Clear();
+        ClearTargeted();
+        Aircraft leader = Entries.Find(e => e.Mine)?.Leader?.Aircraft;
         foreach (FlightEntry entry in Entries)
         {
             if (entry.Mine || entry.Intent.Phase is FlightPhase.Ground or FlightPhase.Rtb) continue;
-            foreach (Unit unit in entry.Aircraft.weaponManager.GetTargetList())
-                if (unit != null && !unit.disabled && unit is not PilotDismounted && unit.NetworkHQ != null && unit.NetworkHQ != hq) Targeted.Add(unit);
+            foreach (Unit unit in entry.Aircraft.weaponManager.GetTargetList()) Add(unit, IsWith(entry.Aircraft));
         }
+        if (leader == null && Companions.Count == 0) return;
+        // Whoever fired may have moved on to the next target, or be on their way home.
+        foreach (Unit unit in UnitRegistry.allUnits)
+            if (unit is Missile missile && missile != null && !missile.disabled && missile.NetworkHQ == hq
+                && UnitRegistry.TryGetUnit(missile.ownerID, out Unit owner) && owner is Aircraft from && IsWith(from)
+                && UnitRegistry.TryGetUnit(missile.targetID, out Unit target) && Add(target, true)) GroupShots.Add(missile);
+
+        bool IsWith(Aircraft aircraft) => aircraft == leader || Companions.Contains(aircraft);
+
+        bool Add(Unit unit, bool with)
+        {
+            if (unit == null || unit.disabled || unit is PilotDismounted || unit.NetworkHQ == null || unit.NetworkHQ == hq) return false;
+            Targeted.Add(unit);
+            if (with) GroupTargeted.Add(unit);
+            return true;
+        }
+    }
+
+    private static void ClearTargeted()
+    {
+        Targeted.Clear();
+        GroupTargeted.Clear();
+        GroupShots.Clear();
     }
 
     internal static bool IsFollowing(UnityEngine.Object leader) => _own != null && _own.Leader == leader;
@@ -300,7 +326,7 @@ internal static class FlightBoard
             if (Entries.Count == 0 && TaskRequests.All.Count == 0) return;
             Entries.Clear();
             Companions.Clear();
-            Targeted.Clear();
+            ClearTargeted();
             TaskRequests.All.Clear();
             Changed?.Invoke();
             return;

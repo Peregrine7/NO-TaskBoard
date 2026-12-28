@@ -757,6 +757,12 @@ InLine("9 5 7", "Places are kept under the new leader");
 joiners.Update(new ulong[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
 Expect(joiners.Present().Count == JoinOrder.Most, true, "As many as one message holds");
 Near(OutlineShape.Tick(1080f).height, 8f, "The line above a targeted enemy is small");
+Near(OutlineShape.ShotDot(0f, 2f), 0f, "The dot is at the bottom when it hits");
+Near(OutlineShape.ShotDot(10f, 2f), 6f, "Half way with half the time left");
+Near(OutlineShape.ShotDot(90f, 2f) + 2f, OutlineShape.ShotHeight(2f), "A long shot waits at the top, inside the lines");
+Near(OutlineShape.ShotApart(2f), 4f, "A pixel clear on both sides of the dot");
+Near(OutlineShape.SecondsToHit(3000f, 600f) ?? -1f, 5f, "Time to the hit");
+Expect(OutlineShape.SecondsToHit(3000f, 0f).HasValue || OutlineShape.SecondsToHit(3000f, -200f).HasValue, false, "No time for a miss");
 Near(OutlineShape.Above(100f, 2f), 52f, "The task's icon starts just above a marker");
 
 // Pings

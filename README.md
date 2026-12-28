@@ -64,7 +64,8 @@ Use the map menu, or press **SET TASK** and click the map. You only see tasks th
 - **On a unit,** the task follows it, then moves on to a similar one nearby once it is destroyed.
 - **STRIKE** becomes ANTI-SHIP when you target a ship.
 - **On the HUD,** an icon marks your task. **SHOW OBJECTIVE ON HUD** turns it on or off.
-- **A short orange line** above an enemy on the HUD means another friendly aircraft has it targeted.
+- **A short orange line** above an enemy on the HUD means another friendly aircraft has it targeted. A **pink line** beside it
+  means somebody in your group does. Once they fire, a dot sinks between the two and reaches the bottom when the missile hits.
 - **CLEAR** drops the task. It also ends when you land at a base or lose your aircraft.
 
 When the job is done, the task ends and everybody on it is told: a recon area seen, air defences destroyed, cargo
@@ -146,6 +147,7 @@ In `BepInEx/config/TaskBoard.cfg`, created the first time you run the game with 
 | `PlaceNames` | `true` | Names nearby airbases beside the grid reference. |
 | `TaskMarker` | `true` | The SHOW OBJECTIVE ON HUD button. |
 | `CompassMarker` | `false` | Marks the way to your task on the HUD's compass. |
+| `TargetedLines` | `true` | The lines above enemies that friendly aircraft have targeted. |
 | `ShowMarkers` | `true` | Shows pings as the game's own objective markers. |
 | `HudMarkers` | `3` | How many pings the HUD points at. `0` keeps them to the maps. |
 | `Colours` section | As above | The line colours. |

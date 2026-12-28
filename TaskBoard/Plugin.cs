@@ -18,7 +18,7 @@ public class Plugin : BaseUnityPlugin
     internal static ConfigEntry<bool> GuessTasks;
     internal static ConfigEntry<bool> PlaceNames;
     internal static ConfigEntry<bool> TaskMarker;
-    internal static ConfigEntry<bool> CompassMarker;
+    internal static ConfigEntry<bool> CompassMarker, TargetedLines;
     internal static ConfigEntry<bool> ShowMarkers;
     internal static ConfigEntry<int> HudMarkers;
 
@@ -41,6 +41,8 @@ public class Plugin : BaseUnityPlugin
             "Mark the task you have set or joined on the HUD: the task's icon from the map, in green, over the place or just above the target. The SHOW OBJECTIVE ON HUD button on the TASK screen changes this too. Applies at once.");
         CompassMarker = Config.Bind("Tasks", "CompassMarker", false,
             "Mark the way to your task on the compass at the top of the HUD: a small triangle in the task's colour. It points to one side when that is beyond the end of the compass. Applies at once.");
+        TargetedLines = Config.Bind("Tasks", "TargetedLines", true,
+            "On the HUD, put a short orange line above each enemy that another friendly aircraft has targeted. A pink line beside it is for somebody in your group: whoever you joined or escort, and the others with them. The dot between the two is their closest missile: it reaches the bottom when it hits. Applies at once.");
         TaskColours.Bind(Config);
         ShowMarkers = Config.Bind("Pings", "ShowMarkers", true,
             "Show pings as the game's own objective markers, with the pilot's name, on the maps and the HUD.");
