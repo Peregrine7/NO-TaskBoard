@@ -15,8 +15,13 @@ g[role=button]{cursor:pointer}
 .jump{display:flex;flex-wrap:wrap;gap:0 20px;margin:14px 0 0}.jump a{padding:10px 0;color:inherit;font-weight:600}
 h2 a,h3 a{color:inherit;text-decoration:none}h2 a:hover,h3 a:hover{text-decoration:underline}h2 a::after,h3 a::after{content:" #";color:var(--soft);font-weight:400}
 </style></head><body>
-<header class="band sea"><h1>What changed, and how it behaves</h1><p class="lead">Each version’s changes, with something to try for the ones that are easier seen than read. The numbers in the demos are the mod’s own; the places are made up.</p><p class="jump"><a href="#0.1.10">0.1.10</a><a href="#0.1.9">0.1.9</a><a href="#0.1.8">0.1.8</a><a href="#0.1.7">0.1.7</a><a href="#0.1.6">0.1.6</a><a href="#0.1.5">0.1.5</a><a href="#0.1.4">0.1.4</a><a href="#0.1.3">0.1.3</a><a href="#0.1.2">0.1.2</a><a href="#0.1.1">0.1.1</a><a href="#0.1.0">0.1.0</a></p></header>
+<header class="band sea"><h1>What changed, and how it behaves</h1><p class="lead">Each version’s changes, with something to try for the ones that are easier seen than read. The numbers in the demos are the mod’s own; the places are made up.</p><p class="jump"><a href="#0.1.11">0.1.11</a><a href="#0.1.10">0.1.10</a><a href="#0.1.9">0.1.9</a><a href="#0.1.8">0.1.8</a><a href="#0.1.7">0.1.7</a><a href="#0.1.6">0.1.6</a><a href="#0.1.5">0.1.5</a><a href="#0.1.4">0.1.4</a><a href="#0.1.3">0.1.3</a><a href="#0.1.2">0.1.2</a><a href="#0.1.1">0.1.1</a><a href="#0.1.0">0.1.0</a></p></header>
 <main>
+<section class="band land" id="0.1.11"><h2><a href="#0.1.11">0.1.11</a></h2><p>28 December 2026</p>
+<div class="demo"><div><h3>Everything one airbase needs</h3><p>Different deliveries to the same airbase are now one request, along with any strike close by. Each part has its own colour, and the line on the left has the colour of the part for you.</p><p>Your aircraft:</p><div class="row" id="fly"></div></div><div class="list" id="flyl" aria-live="polite"></div></div>
+<div class="demo"><div><h3>Escorts see where they’re going</h3><p>Escort somebody and their objective is marked on your HUD and named in the list. Join a transport without cargo of your own and you’re shown as ESCORT.</p><p>A fighter follows a transport with:</p><div class="row"><button id="c0">ESCORT</button><button id="c1">JOIN MISSION</button></div></div><div><svg class="map" id="cov" viewBox="0 0 560 190" role="img" aria-label="A fighter with a transport on its way to an airbase"></svg><div class="list" id="covl" style="margin-top:12px" aria-live="polite"></div></div></div>
+<ul><li>The task list has four sections: player requests, player tasks, auto requests and auto tasks.</li><li>A server’s transport tasks are named by what they’re for, such as BASE CAPTURE or REPAIR.</li><li>Somebody asking for wingmen and an escort is one request: JOIN + ESCORT.</li><li>Requests on the map read RQ STRIKE instead of STRIKE REQUEST.</li><li>AIR DEFENCE deliveries are now called AA DELIVERY.</li></ul></section>
+
 <section class="band" id="0.1.10"><h2><a href="#0.1.10">0.1.10</a></h2><p>28 December 2026</p>
 <div class="demo"><div><h3>Tasks complete</h3><p>A task ends when the job is done, and everyone on it is told. After the last target it waits 10 seconds, in case another turns up.</p><p>Destroy the three air defences.</p><button id="sead0">Start again</button><div class="res" id="seadr" aria-live="polite"></div></div><svg class="map" id="sead" viewBox="0 0 560 300" role="group" aria-label="A SEAD task with three air defences to destroy"></svg></div>
 <div class="demo"><div><h3>Requests in parts</h3><p>Requests within 2 km of each other become one, in the order they’d be flown. Join one part, or all your aircraft can do.</p><label for="apart">Distance between the two</label><input type="range" id="apart" min="0" max="5" step="0.1" value="1.2"><div id="apartv"></div></div><div><svg class="map" id="parts" viewBox="0 0 560 190" role="img" aria-label="Two requests on the map"></svg><div class="list" id="partl" style="margin-top:12px"></div></div></div>
@@ -50,6 +55,16 @@ const spot=(t,x,y,r=22)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="var(--panel
 const box=(x,y,t,s=30)=>`<rect class="flash" x="${x-s}" y="${y-s}" width="${2*s}" height="${2*s}" fill="none" stroke="${col(t)}" stroke-width="3"/>`;
 const text=(x,y,s,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="17" font-weight="600">${s}</text>`;
 const pressed=(b,on)=>b.setAttribute('aria-pressed',on);
+// Everything one airbase needs
+const J=[['STRIKE','Strike'],['REPAIR','Transport'],['BASE CAPTURE','Transport']],A=[['Attack jet','Strike'],['Transport','Transport'],['Can do both','Transport']];
+const fly=n=>{$('fly').innerHTML=A.map(([a],i)=>`<button data-i="${i}" aria-pressed="${i===n}">${a}</button>`).join('');
+ $('flyl').innerHTML=`<div style="border-left:6px solid ${col(A[n][1])}">${J.map(([t,c])=>`<span style="color:${col(c)}">${t}</span>`).join(' + ')} → Maris Airbase Fd42<small>UNASSIGNED</small></div>`};
+$('fly').onclick=e=>{const b=e.target.closest('[data-i]');if(b){fly(+b.dataset.i);$('fly').children[b.dataset.i].focus()}};fly(0);
+// Escorts see where they're going
+const cov=j=>{pressed($('c0'),!j);pressed($('c1'),j);
+ $('cov').innerHTML=`<path d="M210 110L460 70" stroke="${col('Transport')}" stroke-width="3"/><path d="M90 140L210 110" stroke="${col('Escort')}" stroke-width="3"/>`+(j?`<path d="M90 140L460 70" stroke="${col('Transport')}" stroke-width="3"/>`:'')+spot('Transport',460,70)+text(460,118,'AA DELIVERY')+jet(210,110,81,1.8)+text(210,152,'Ana')+jet(90,140,76,1.3)+text(90,178,'You');
+ $('covl').innerHTML=`<div style="border-left:6px solid ${col('Transport')}">Ana<small><span style="color:${col('Transport')}">AA DELIVERY</span> → Maris Airbase Fd42</small></div><div style="border-left:6px solid ${col('Escort')};margin-left:24px">You<small><span style="color:${col('Escort')}">ESCORT</span> ${j?'(joined) → Maris Airbase Fd42':'→ Ana<br>to Maris Airbase Fd42'}</small></div>`};
+$('c0').onclick=()=>cov(false);$('c1').onclick=()=>cov(true);cov(false);
 // Tasks complete
 const sams=[[330,90],[430,150],[340,215]];let alive,timer,left;
 const sead=()=>{const n=alive.filter(Boolean).length;
