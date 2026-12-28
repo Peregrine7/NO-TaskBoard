@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace TaskBoard;
 
-internal enum RequestTopic { Ask, Help, On, With, Unit, Mark, Load, Second, Third, Heirs, Lead, Bring }
+internal enum RequestTopic { Ask, Help, On, With, Unit, Mark, Load, Second, Third, Heirs, Lead, Bring, Done, Over }
 // A task at a place, or something to do with the one who asks, wherever they are.
 internal enum RequestKind { Task, Help, Join, Escort }
 
@@ -23,6 +23,9 @@ internal enum Delivery { None, Capture, Resupply, NavalResupply, Repair, AirDefe
 //   TB1 HEIRS 7656119... 7656119...     TB1 LEAD 7656119...     TB1 BRING Capture
 // HEIRS are those who joined the sender's mission, the first of them first: the first still flying leads it once the sender
 // is gone. LEAD gives it to one of them right away. BRING is what the sender's own transport task is for.
+//   TB1 DONE 3     TB1 OVER 6
+// DONE: what request 3 asked for has been done, rather than taken back. OVER: so has the sender's own task, for those who joined
+// it; the number only tells one time from the next.
 // 0.1.5 also sends MORE and OWN, which nothing uses any longer.
 // ON is whose request the sender has joined. A call for help is wherever its caller is, so it has no place.
 // Versions without requests take these for nonsense and ignore them.
@@ -30,7 +33,8 @@ internal readonly struct RequestMessage
 {
     private const string Version = "TB1", None = "-";
     internal static readonly RequestTopic[] Topics = { RequestTopic.Ask, RequestTopic.Help, RequestTopic.On, RequestTopic.With,
-        RequestTopic.Unit, RequestTopic.Mark, RequestTopic.Load, RequestTopic.Second, RequestTopic.Third, RequestTopic.Heirs, RequestTopic.Lead, RequestTopic.Bring };
+        RequestTopic.Unit, RequestTopic.Mark, RequestTopic.Load, RequestTopic.Second, RequestTopic.Third, RequestTopic.Heirs, RequestTopic.Lead, RequestTopic.Bring,
+        RequestTopic.Done, RequestTopic.Over };
 
     internal readonly RequestTopic Topic;
     internal readonly int Number;           // tells one request from the next by the same player; 0 for none
@@ -61,6 +65,8 @@ internal readonly struct RequestMessage
         $"{Version} ASK {Text(number)} {task} {TaskMessage.Metres(x)} {TaskMessage.Metres(z)}";
 
     internal static string Help(int number) => $"{Version} HELP {Text(number)}";
+
+    internal static string Complete(RequestTopic topic, int number) => $"{Version} {topic.ToString().ToUpperInvariant()} {Text(number)}";
 
     internal static string With(int number, bool escort) => $"{Version} WITH {Text(number)} {(escort ? "Escort" : "Join")}";
 
@@ -116,6 +122,12 @@ internal readonly struct RequestMessage
         {
             if (!TryNumber(parts[2], out int called)) return false;
             message = new RequestMessage(RequestTopic.Help, called);
+            return true;
+        }
+        if (parts.Length == 3 && parts[1] is ("DONE" or "OVER"))
+        {
+            if (!TryNumber(parts[2], out int done)) return false;
+            message = new RequestMessage(parts[1] == "DONE" ? RequestTopic.Done : RequestTopic.Over, done);
             return true;
         }
         if (parts.Length == 3 && parts[1] == "UNIT")
@@ -280,6 +292,9 @@ internal static class Deliveries
 
 internal static class RequestRules
 {
+    // On the screen of everybody on it, and of whoever asked.
+    internal static string Complete(string name, in Where where) => $"{name}{Place(where, " at ", " at ")} complete";
+
     // How many a player can have at once, beside a call for help.
     internal const int Most = 3;
     internal const float HelpSeconds = 180f, UnassignedSeconds = 300f;

@@ -28,6 +28,9 @@ internal sealed class TaskRequest
     internal float Since;       // when it was made, or somebody was last on it
     // What its maker had selected there, or the pilots down there. With all of it destroyed or picked up there is nothing left to ask for.
     internal readonly HashSet<Unit> Targets = new();
+    internal float DestroyedAt = -1f;
+    internal readonly JobWatch Watch = new();
+    internal bool Held;      // done, but not told yet
     // Everybody on it: those who chose to be, and those flying the same task there anyway.
     internal readonly List<FlightEntry> Joined = new();
     // Of those, who only happens to be there: flying the same, or the caller's escort from before the call.
@@ -118,6 +121,51 @@ internal static class TaskRequests
         FlightBoard.Hurry();
     }
 
+    // Told for this long, for games that are slow to hear of it.
+    private const float TellSeconds = 60f;
+    private static (int Number, float At) _done, _over;
+    // The last a teammate has said of their own task. Told again after a break in the connection, it is not another one.
+    private static readonly Dictionary<Player, int> Overs = new();
+
+    private static void Say(FlightTask task, Delivery delivery, GlobalPosition at) =>
+        HelpKey.Say(RequestRules.Complete(Deliveries.Name(delivery) ?? FlightRules.Name(task), PlaceNames.Describe(at, task)));
+
+    // What you had asked for has been done. Whoever is on it hears of it.
+    private static void Complete(TaskRequest request)
+    {
+        Own.Remove(request);
+        All.Remove(request);
+        _done = (request.Number, Time.unscaledTime);
+        Say(request.Task, request.Delivery, request.Position);
+        // Not a matter of leaving it, so nobody is given the lead.
+        if (IsOn(request)) FlightBoard.TakeOver(null);
+        FlightBoard.Hurry();
+    }
+
+    // The task you had set for yourself, or joined somebody's request with.
+    internal static void CompleteOwn(SetTask own)
+    {
+        _over = (++_number, Time.unscaledTime);
+        if (Own.Find(r => own.Request == (r.Owner, r.Number)) is { } asked) Complete(asked);
+        else Say(own.Task, own.Delivery, own.Position);
+    }
+
+    // From whoever asked for it, or leads it. Nobody else can end what you are on.
+    private static void HearComplete(Player from, in RequestMessage message)
+    {
+        if (message.Number == 0) return;
+        bool over = message.Topic == RequestTopic.Over;
+        if (over)
+        {
+            if (Overs.TryGetValue(from, out int last) && last == message.Number) return;
+            Overs[from] = message.Number;
+        }
+        if (FlightBoard.OwnTask is not { } own || own.Escort || (over ? own.Leader != from : own.Request != (from.SteamID, message.Number))) return;
+        FlightBoard.TakeOver(null);
+        Say(own.Task, own.Delivery, own.Position);
+        FlightBoard.Hurry();
+    }
+
     internal static void Remove(TaskRequest request)
     {
         Own.Remove(request);
@@ -200,6 +248,11 @@ internal static class TaskRequests
         if (topic == RequestTopic.On) return FlightBoard.OwnRequest is { } own ? RequestMessage.On(own.Owner, own.Number) : RequestMessage.Nothing(topic);
         if (topic == RequestTopic.Unit) return FlightBoard.OwnTarget is { } mine ? RequestMessage.Unit(mine.Unit.persistentID.Id) : RequestMessage.Nothing(topic);
         if (topic is RequestTopic.Heirs or RequestTopic.Lead) return Leadership.State(topic);
+        if (topic is RequestTopic.Done or RequestTopic.Over)
+        {
+            (int number, float since) = topic == RequestTopic.Done ? _done : _over;
+            return number != 0 && Time.unscaledTime - since < TellSeconds ? RequestMessage.Complete(topic, number) : RequestMessage.Nothing(topic);
+        }
         if (topic == RequestTopic.Bring)
             return FlightBoard.OwnTask is { Leader: null, Task: FlightTask.Transport, Delivery: not Delivery.None } bring ? RequestMessage.Bring(bring.Delivery) : RequestMessage.Nothing(topic);
         if (In(topic) is not { } request) return RequestMessage.Nothing(topic);
@@ -225,6 +278,11 @@ internal static class TaskRequests
             if (message.Number == 0) On.Remove(from);
             else if (!On.TryGetValue(from, out var on) || on.Owner != message.Owner || on.Number != message.Number)
                 On[from] = (message.Owner, message.Number, ++_order);
+            return;
+        }
+        if (message.Topic is RequestTopic.Done or RequestTopic.Over)
+        {
+            HearComplete(from, message);
             return;
         }
         if (message.Topic is RequestTopic.Heirs or RequestTopic.Lead)
@@ -302,6 +360,7 @@ internal static class TaskRequests
         Forget(On, hq);
         Forget(Marks, hq);
         Forget(Loads, hq);
+        Forget(Overs, hq);
         // Its maker ends a call. Should that not get through, it is over a little later all the same.
         Left.Clear();
         foreach (var call in Helps)
@@ -396,8 +455,20 @@ internal static class TaskRequests
             // Only its maker decides when it is over, so that everybody sees the same.
             float now = Time.unscaledTime;
             if (!request.Help && request.Players > 0) request.Since = now;
-            if (!RequestRules.Expired(request.Help, request.Players > 0, now - request.Since) && !AllDestroyed(request.Targets)
-                && !(request.Target is { Gone: true } && FlightRules.IsAttack(request.Task))) continue;
+            if (!AllDestroyed(request.Targets) && !(request.Target is { Gone: true } && FlightRules.IsAttack(request.Task))) request.DestroyedAt = -1f;
+            else if (request.DestroyedAt < 0f) request.DestroyedAt = now;
+            // Time for another one to turn up, as for your own task.
+            bool gone = request.DestroyedAt >= 0f && now - request.DestroyedAt > UnitRules.LookSeconds;
+            bool done = request.Held || request.Kind == RequestKind.Task && request.Watch.Done(request.Task, request.Delivery, request.Position, hq)
+                || gone && !(request.Task == FlightTask.Csar && DownedPilots.AnyDead(request.Targets));
+            if (done)
+            {
+                // Two in the same moment go one after the other: only the last one is told.
+                if (now - _done.At >= 0.9f || _done.Number == 0) Complete(request);
+                else request.Held = true;
+                continue;
+            }
+            if (!gone && !RequestRules.Expired(request.Help, request.Players > 0, now - request.Since)) continue;
             if (request.Help) _help = null;
             else Own.Remove(request);
             All.RemoveAt(i);
@@ -465,6 +536,8 @@ internal static class TaskRequests
     internal static void Reset()
     {
         _help = null;
+        _done = _over = default;
+        Overs.Clear();
         Own.Clear();
         CanCall = CanLead = false;
         All.Clear();

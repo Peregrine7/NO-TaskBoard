@@ -67,6 +67,14 @@ internal static class DownedPilots
     internal static GlobalPosition Snap(FlightTask task, GlobalPosition click) =>
         task == FlightTask.Csar && Nearest(click, FlightRules.PilotArea, out GlobalPosition known) != null ? known : click;
 
+    // Lost rather than picked up, as far as can still be told.
+    internal static bool AnyDead(HashSet<Unit> pilots)
+    {
+        foreach (Unit unit in pilots)
+            if (unit is PilotDismounted pilot && pilot != null && pilot.animationState == PilotDismounted.PilotState.dead) return true;
+        return false;
+    }
+
     internal static void AddNear(GlobalPosition place, HashSet<Unit> to)
     {
         foreach (var (pilot, known) in All)

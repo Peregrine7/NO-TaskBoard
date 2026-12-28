@@ -49,6 +49,7 @@ internal sealed class SetTask
     internal readonly HashSet<Unit> Targets = new();
     internal bool TargetsDestroyed;
     internal float DestroyedAt = -1f;
+    internal readonly JobWatch Watch = new();
     // Whose request this answers, by Steam ID, and which.
     internal (ulong Owner, int Number)? Request;
     // What it is about, if that is a unit rather than a place. The place is then wherever that is.
@@ -291,6 +292,12 @@ internal static class FlightBoard
             if (TaskRequests.Calling && _own?.Leader is Player lead && !CanFollow(lead)) _own = null;
             Leadership.Tick(map.HQ);
             Rebuild(map.HQ);
+            if (_own is { Leader: null } set && set.Watch.Done(set.Task, set.Delivery, set.Position, map.HQ))
+            {
+                _own = null;
+                TaskRequests.CompleteOwn(set);
+                Hurry();
+            }
             TaskRequests.Tick(map.HQ, Entries.Find(e => e.Mine));
             Changed?.Invoke();
             TaskSharing.Tick(map.HQ, _own, Entries.Find(e => e.Mine));
@@ -692,10 +699,10 @@ internal static class FlightBoard
         // Teammates hear of it from whoever's task it is.
         if (!set.TargetsDestroyed) set.DestroyedAt = -1f;
         else if (set.DestroyedAt < 0f) set.DestroyedAt = Time.timeSinceLevelLoad;
-        else if (own && (suppress || set.Target != null) && Time.timeSinceLevelLoad - set.DestroyedAt > UnitRules.LookSeconds)
+        else if (own && (suppress || rescue || set.Target != null) && Time.timeSinceLevelLoad - set.DestroyedAt > UnitRules.LookSeconds)
         {
             finished = true;
-            HelpKey.Say($"{FlightRules.Name(set.Task)} complete");
+            if (!rescue || !DownedPilots.AnyDead(set.Targets)) TaskRequests.CompleteOwn(set);
         }
         bool strike = set is { Task: FlightTask.Strike, Leader: null, Target: null };
         set.OnShips = strike && FlightRules.IsOnShips(facts.Target, set.OnShips);

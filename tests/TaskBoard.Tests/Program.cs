@@ -473,6 +473,16 @@ Expect(RequestMessage.TryParse(RequestMessage.On(76561197960265729, 4), out Requ
 foreach (bool escorted in new[] { true, false })
     Expect(RequestMessage.TryParse(RequestMessage.With(6, escorted), out RequestMessage with) && with.Topic == RequestTopic.With
         && with.Number == 6 && with.Escort == escorted, true, $"With me, escort {escorted}");
+foreach (RequestTopic topic in new[] { RequestTopic.Done, RequestTopic.Over })
+    Expect(RequestMessage.TryParse(RequestMessage.Complete(topic, 7), out RequestMessage ended) && ended.Topic == topic && ended.Number == 7, true, $"Complete: {topic}");
+foreach (string wrong in new[] { "TB1 DONE 0", "TB1 DONE", "TB1 OVER x", "TB1 DONE 3 4", "TB1 OVER -3" })
+    Expect(RequestMessage.TryParse(wrong, out _), false, "Refused: " + wrong);
+Expect(RequestRules.Complete("RECON", new Where("Fd42")) == "RECON at Fd42 complete", true, "Complete, by its grid reference");
+Expect(RequestRules.Complete("SEAD", new Where("Fd42", "Maris", "north")) == "SEAD north of Maris Fd42 complete", true, "Complete, near an airbase");
+Expect(RequestRules.Complete("CSAR", new Where("")) == "CSAR complete", true, "Complete, off the grid");
+Expect(UnitRules.Score(UnitSort.Aircraft, UnitSort.Aircraft, true, 8000f).HasValue, true, "An intercept goes on to the next one nearby");
+Expect(UnitRules.Score(UnitSort.Aircraft, UnitSort.Aircraft, true, 8001f).HasValue, false, "But not across the map");
+Expect(UnitRules.Score(UnitSort.Aircraft, UnitSort.Aircraft, true, 20000f, true).HasValue, true, "Unless its pilot selects one there");
 foreach (RequestTopic topic in RequestMessage.Topics)
 {
     Expect(RequestMessage.TryParse(RequestMessage.Nothing(topic), out RequestMessage empty) && empty.Topic == topic && empty.Number == 0, true, $"No {topic}");

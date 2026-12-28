@@ -106,7 +106,7 @@ internal static class TransportGuess
         Carried?.GetValue(hold) is List<CarriedUnit> left ? left.FindAll(unit => unit != null).ConvertAll(unit => unit.GetDefinition())
         : hold.GetCargoDefinitions() ?? new List<UnitDefinition>();
 
-    private static bool IsFor(UnitDefinition unit, Delivery delivery)
+    internal static bool IsFor(UnitDefinition unit, Delivery delivery)
     {
         if (unit == null || unit.unitPrefab == null) return false;
         return delivery switch

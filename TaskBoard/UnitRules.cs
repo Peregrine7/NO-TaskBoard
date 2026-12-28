@@ -40,7 +40,9 @@ internal static class UnitRules
     internal static float Nearby(UnitSort sort, bool selected = false) => sort switch
     {
         UnitSort.Missile or UnitSort.Nuke => 30000f,
-        UnitSort.Aircraft or UnitSort.Ship => 20000f,
+        // Any further and an intercept would go from one to the next across the whole map.
+        UnitSort.Aircraft => selected ? 20000f : 8000f,
+        UnitSort.Ship => 20000f,
         UnitSort.Radar => selected ? 10000f : 3000f,
         UnitSort.Vehicle or UnitSort.Building => 5000f,
         _ => 0f
@@ -55,7 +57,7 @@ internal static class UnitRules
     }
 
     // Goes on looking for this long: the next missile of a salvo may only just have been seen.
-    internal const float LookSeconds = 30f;
+    internal const float LookSeconds = 10f;
 
     // These stay where they are, near enough: going from one to the next must not lead on to another objective.
     internal static bool IsOnGround(UnitSort sort) => sort is UnitSort.Radar or UnitSort.Vehicle or UnitSort.Building;

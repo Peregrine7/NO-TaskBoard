@@ -66,8 +66,8 @@ internal sealed class UnitTarget
             // Forgotten by your side: the last place it was known at will have to do.
             if (hq.TryGetKnownPosition(Unit, out GlobalPosition known))
             {
-                // Aircraft and ships are followed wherever they go.
-                if (!_moved || !UnitRules.IsOnGround(Sort)) _picked = known;
+                // Missiles and ships are followed wherever they go. Of aircraft only the one somebody picked is.
+                if (!_moved || Sort != UnitSort.Aircraft && !UnitRules.IsOnGround(Sort)) _picked = known;
                 Position = known;
             }
         }

@@ -63,10 +63,15 @@ internal static class TaskAim
     private static GlobalPosition OnGround(GlobalPosition position)
     {
         if (_known && _asked == position) return _ground;
-        _asked = _ground = position;
+        _asked = position;
         _known = true;
-        _ground.y = Physics.Raycast(new GlobalPosition(position.x, 10000f, position.z).ToLocalPosition(), Vector3.down, out RaycastHit hit, 11000f, PhysicsLayers.StaticsMask)
+        return _ground = Surface(position);
+    }
+
+    internal static GlobalPosition Surface(GlobalPosition position)
+    {
+        position.y = Physics.Raycast(new GlobalPosition(position.x, 10000f, position.z).ToLocalPosition(), Vector3.down, out RaycastHit hit, 11000f, PhysicsLayers.StaticsMask)
             ? Mathf.Max(Mathf.Max(0f, position.y), hit.point.ToGlobalPosition().y) : Mathf.Max(0f, position.y);
-        return _ground;
+        return position;
     }
 }
