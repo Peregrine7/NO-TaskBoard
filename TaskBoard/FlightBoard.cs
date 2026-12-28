@@ -14,7 +14,7 @@ internal sealed class FlightEntry
     internal FlightIntent Intent;
     internal Delivery Delivery;         // what a transport is for, if its pilot has said
     internal string TaskName => Covers ? FlightRules.Name(FlightTask.Escort) : Deliveries.Name(Delivery) ?? FlightRules.Name(Intent.Task);
-    // Joined a transport in an aircraft that carries nothing: an escort by any other name, though the place is still theirs.
+    // Joined a transport in an aircraft that carries nothing. You become a real escort at once; an older version does not.
     internal bool Covers;
     internal FlightTask ShownTask => Covers ? FlightTask.Escort : Intent.Task;
     // Where an escort is taken by whom it follows, unless that is only a guess or the way home.
@@ -135,10 +135,17 @@ internal static class FlightBoard
     // A task of your own takes an aircraft to fly it in, though it may still be parked.
     internal static bool CanSetOwn => GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != null && !me.Aircraft.disabled;
 
+    internal static bool CanCarry => GameManager.GetLocalPlayer<Player>(out var me) && me.Aircraft != null && IsCarrier(me.Aircraft);
+
     internal static void SetOwnTask(FlightTask task, GlobalPosition position, (ulong Owner, int Number)? request = null, Unit unit = null,
         Delivery delivery = Delivery.None)
     {
         if (!CanSetOwn) return;
+        if (task == FlightTask.Transport && !CanCarry)
+        {
+            HelpKey.Say("Your aircraft carries no cargo");
+            return;
+        }
         _own = new SetTask(task, DownedPilots.Snap(task, position)) { Request = request, Delivery = delivery, Joined = request.HasValue ? Time.unscaledTime : 0f, Target = unit != null ? UnitTarget.For(unit, task, SceneSingleton<DynamicMap>.i.HQ) : null };
         TaskSharing.Announce(_own);
         _next = 0f;
@@ -176,20 +183,21 @@ internal static class FlightBoard
     internal static void CollectJoined(Player leader, List<ulong> joined)
     {
         foreach (var shared in Shared)
-            if (shared.Key != null && shared.Key.Aircraft != null && !shared.Key.Aircraft.disabled && LeaderOf(shared.Key) == leader) joined.Add(shared.Key.SteamID);
+            if (shared.Key != null && shared.Key.Aircraft != null && !shared.Key.Aircraft.disabled && LeaderOf(shared.Key) == leader
+                && !Entries.Exists(e => e.Covers && e.Player == shared.Key)) joined.Add(shared.Key.SteamID);
     }
 
-    // Everybody else who has joined the mission you are on, leading it or not, but its leader.
+    // Everybody else who has joined or escorts the leader you are with, or you if you lead.
     internal static readonly List<Aircraft> Companions = new();
 
     private static void CollectCompanions()
     {
         Companions.Clear();
         FlightEntry mine = Entries.Find(e => e.Mine);
-        if (mine == null || mine.Escort) return;
+        if (mine == null) return;
         FlightEntry leader = mine.Leader ?? mine;
         foreach (FlightEntry entry in Entries)
-            if (!entry.Mine && !entry.Escort && entry.Leader == leader) Companions.Add(entry.Aircraft);
+            if (!entry.Mine && entry.Leader == leader) Companions.Add(entry.Aircraft);
     }
 
     internal static bool IsFollowing(UnityEngine.Object leader) => _own != null && _own.Leader == leader;
@@ -303,6 +311,9 @@ internal static class FlightBoard
             if (TaskRequests.Calling && _own?.Leader is Player lead && !CanFollow(lead)) _own = null;
             Leadership.Tick(map.HQ);
             Rebuild(map.HQ);
+            // Whoever you joined flies a transport, now or from the start, and you have nothing to bring. The delivery is not
+            // yours to take over, nor is the request for it.
+            if (_own?.Leader is { } carrier && Entries.Exists(e => e.Mine && e.Covers)) Follow(carrier, true);
             if (_own is { Leader: null } set && set.Watch.Done(set.Task, set.Delivery, set.Position, map.HQ, set.Request == null ? IsWithMe : null))
             {
                 _own = null;

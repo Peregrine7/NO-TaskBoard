@@ -67,7 +67,7 @@ internal static class Leadership
     }
 
     internal static bool CanGive(FlightEntry entry) =>
-        entry.Human && entry.Shared && !entry.Escort && entry.Leader is { Mine: true } && FlightBoard.CanSetOwn && FlightBoard.OwnTask?.Leader is null;
+        entry.Human && entry.Shared && !entry.Escort && !entry.Covers && entry.Leader is { Mine: true } && FlightBoard.CanSetOwn && FlightBoard.OwnTask?.Leader is null;
 
     internal static void Give(Player to, bool stay = true)
     {

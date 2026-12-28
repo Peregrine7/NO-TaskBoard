@@ -323,8 +323,11 @@ internal static class TaskRequests
     internal static bool CanJoin(TaskRequest request) =>
         request.From != null && !request.Mine && (request.Help || FlightBoard.CanFollow(request.From));
 
+    // The wingmen of a transport are its escorts, unless they bring something themselves.
+    private static bool FliesCargo(FlightEntry leader) => leader != null && leader.Intent.Task == FlightTask.Transport;
+
     internal static bool IsOn(TaskRequest request) =>
-        request.Kind == RequestKind.Join ? FlightBoard.IsFollowing(request.From) && !FlightBoard.IsEscorting(request.From)
+        request.Kind == RequestKind.Join ? FlightBoard.IsFollowing(request.From) && (!FlightBoard.IsEscorting(request.From) || FliesCargo(request.Maker))
         : request.Kind != RequestKind.Task ? FlightBoard.IsEscorting(request.From) : request.Owner != 0 && FlightBoard.OwnRequest == (request.Owner, request.Number);
 
     // One task and one request for company go in the messages every version knows, and what is left in the newer ones.
@@ -611,7 +614,7 @@ internal static class TaskRequests
     private static bool IsOn(FlightEntry entry, TaskRequest request)
     {
         if (request.Kind != RequestKind.Task)
-            return (request.Kind == RequestKind.Join ? !entry.Escort : entry.Escort || request.Kind == RequestKind.Escort && entry.Covers) && entry.Leader != null && entry.Leader.Player == request.From && request.From != null;
+            return (request.Kind == RequestKind.Join ? !entry.Escort || FliesCargo(entry.Leader) : entry.Escort || request.Kind == RequestKind.Escort && entry.Covers) && entry.Leader != null && entry.Leader.Player == request.From && request.From != null;
         if (entry.Mine) return IsOn(request);
         return entry.Player != null && request.Owner != 0 && On.TryGetValue(entry.Player, out var on)
             && on.Number == request.Number && on.Owner == request.Owner;

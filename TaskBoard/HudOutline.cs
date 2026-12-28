@@ -3,7 +3,7 @@ using UnityEngine;
 namespace TaskBoard;
 
 // On the HUD, a second triangle just outside the marker of the aircraft you have joined or are escorting, or a box while
-// you have it selected and the marker is one. Others who joined the same mission get only the top of it. After the 3D HUD has placed its own.
+// you have it selected and the marker is one. Others who joined or escort the same leader get only the top of it. After the 3D HUD has placed its own.
 [DefaultExecutionOrder(100)]
 internal sealed class HudOutline : HudRing
 {

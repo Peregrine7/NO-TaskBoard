@@ -157,11 +157,15 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
         if (choices.Count > 0) Show(panel, click, template, choices, request.Parts != null ? 190f : 130f);
     }
 
+    // On it, or the escort of whoever delivers it.
+    private static bool IsWith(TaskRequest request) => TaskRequests.IsOn(request) || request.Task == FlightTask.Transport && request.Owner != 0
+        && !FlightBoard.CanCarry && TaskRequests.FirstOn((request.Owner, request.Number)) is { } first && FlightBoard.IsEscorting(Leadership.Root(first));
+
     // Any part by itself, or in turn all those that your aircraft can do.
     private static List<(string, UnityAction)> ForParts(List<TaskRequest> parts)
     {
         var choices = new List<(string, UnityAction)>();
-        if (parts.Exists(TaskRequests.IsOn)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
+        if (parts.Exists(IsWith)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
         else if (!FlightBoard.CanSetOwn) choices.Add(NoAircraft);
         else
         {
@@ -187,7 +191,7 @@ internal sealed class FollowMenu : MonoBehaviour, IPointerClickHandler
     private static void AddFor(TaskRequest request, List<(string text, UnityAction choose)> choices)
     {
         if (TaskRequests.CanAnswer(request)) choices.Add(("ASSIST", () => Choose(() => TaskRequests.Join(request))));
-        if (TaskRequests.IsOn(request)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
+        if (IsWith(request)) choices.Add(("LEAVE", () => Choose(FlightBoard.ClearOwnTask)));
         else if (!FlightBoard.CanSetOwn)
         {
             if (!choices.Exists(c => c.text == NoAircraft.Item1)) choices.Add(NoAircraft);
