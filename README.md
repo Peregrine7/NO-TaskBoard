@@ -5,7 +5,7 @@
 A Nuclear Option mod that adds a **TASK** screen to the full-screen map. See your team's tasks and routes, set your own task,
 ask for help, and join or escort other aircraft. Only you need it installed, not the server or other players.
 
-![The full-screen map with the TASK screen open: lines from friendly aircraft to where they are going, boxes around selected enemies, and a player who has joined another on a strike](docs/images/overview.jpg)
+<img src="docs/images/tasks-page.jpg" width="262" alt="The TASK LIST page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">
 
 > **AI-created:** most of the code and documentation was written by AI (Claude Opus 5.6), with some code from UI Plus
 > ([credits](#credits)) and HUD Declutter. Ideas, direction, footage and in-game testing are human.
@@ -31,7 +31,7 @@ Open the full-screen map and press **TASK**, under **MIS**. **TASK LIST** shows 
 
 A green line beside a player means they have Task Board too.
 
-<img src="docs/images/task-list.png" width="262" alt="The TASK screen, listing each aircraft with its task, stage, destination and time to go">
+<img src="docs/images/task-list.png" width="262" alt="The PLAYER LIST page, with each aircraft with its task, stage, destination and time to go">
 
 ### Lines on the map
 
@@ -90,8 +90,6 @@ left has the colour of the part for you: red here for an attack aircraft, blue f
 <img src="docs/images/request-parts.png" width="570" alt="One request in three parts: STRIKE in red, REPAIR and BASE CAPTURE in blue, all at Maris Airbase, with a red line on the left">
 
 ![Creating a task request from the map menu, joining it from the TASK LIST page, looking at the task with a key, and the Task HUD Icon](docs/images/request-and-join.webp)
-
-<img src="docs/images/tasks-page.jpg" width="262" alt="The TASK LIST page: a CAP request with the player who joined it underneath, then player tasks grouped by kind and place, and a helicopter on its way to a downed pilot marked CSAR">
 
 ### Join or escort
 
