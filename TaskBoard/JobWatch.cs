@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using NuclearOption.Networking;
 using UnityEngine;
 
 namespace TaskBoard;
@@ -16,10 +18,11 @@ internal sealed class JobWatch
     private bool _started;
     private float _viewSince = -1f;
 
-    internal bool Done(FlightTask task, Delivery delivery, GlobalPosition at, FactionHQ hq)
+    // `by` is whose deliveries count, if not anybody's.
+    internal bool Done(FlightTask task, Delivery delivery, GlobalPosition at, FactionHQ hq, Predicate<Player> by = null)
     {
         if (task is not (FlightTask.Recon or FlightTask.Transport)) return false;
-        bool done = task == FlightTask.Recon ? Found(at, hq) | Viewed(at, hq) : Delivered(delivery, at, hq) | Captured(delivery, at, hq);
+        bool done = task == FlightTask.Recon ? Found(at, hq) | Viewed(at, hq) : Delivered(delivery, at, hq, by) | Captured(delivery, at, hq);
         // Whatever the first look finds was there already.
         if (_started) return done;
         _started = true;
@@ -63,8 +66,8 @@ internal sealed class JobWatch
         return seen && Time.timeSinceLevelLoad - _viewSince >= ViewSeconds;
     }
 
-    // Put down there since, by whoever: off the hook and out of its parachute.
-    private bool Delivered(Delivery delivery, GlobalPosition at, FactionHQ hq)
+    // Put down there since: off the hook and out of its parachute.
+    private bool Delivered(Delivery delivery, GlobalPosition at, FactionHQ hq, Predicate<Player> by)
     {
         // Troops are there to take the base.
         if (delivery == Delivery.Capture) return false;
@@ -81,17 +84,22 @@ internal sealed class JobWatch
             }
             // Vehicles that a depot builds have no owner, and nobody has flown them in.
             else if ((_aloft.Contains(id) || unit is GroundVehicle { Networkowner: var owner } && owner != null || unit is Container container && container.NetworkownerID != PersistentID.None)
-                && !IsFalling(unit) && _known.Add(id) && TaskRequests.Flat(unit.GlobalPosition() - at) <= DropArea) delivered = true;
+                && !IsFalling(unit) && _known.Add(id) && TaskRequests.Flat(unit.GlobalPosition() - at) <= DropArea
+                && (by == null || Bringer(unit) is { } player && player != null && by(player))) delivered = true;
         }
         return delivered;
     }
+
+    // None if the AI did.
+    private static Player Bringer(Unit unit) => unit is GroundVehicle vehicle ? vehicle.Networkowner
+        : unit is Container container && UnitRegistry.TryGetUnit(container.NetworkownerID, out Unit from) && from is Aircraft aircraft ? aircraft.Player : null;
 
     // Some go out of the back without a parachute. Containers for ships float.
     private static bool IsFalling(Unit unit) =>
         unit.GlobalPosition().y > 5f && !Physics.Raycast(unit.transform.position + Vector3.up, Vector3.down, unit.definition.height + 2f, PhysicsLayers.RadarAltSources);
 
     private static bool Suits(UnitDefinition unit, Delivery delivery) =>
-        delivery != Delivery.None ? TransportGuess.IsFor(unit, delivery) : System.Array.Exists(Deliveries.All, any => TransportGuess.IsFor(unit, any));
+        delivery != Delivery.None ? TransportGuess.IsFor(unit, delivery) : Array.Exists(Deliveries.All, any => TransportGuess.IsFor(unit, any));
 
     private static HashSet<Unit> Slung(FactionHQ hq)
     {

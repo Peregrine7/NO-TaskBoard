@@ -165,6 +165,9 @@ internal static class FlightBoard
     // The task a teammate has set for themself, rather than joined.
     internal static SetTask MissionOf(Player player) => Shared.TryGetValue(player, out SetTask task) && task.Leader is null && !task.Escort ? task : null;
 
+    // Somebody else's delivery there is not yours, unless you are on a request, which anybody can do.
+    private static bool IsWithMe(Player player) => GameManager.GetLocalPlayer<Player>(out var me) && (player == me || LeaderOf(player) == me);
+
     internal static void CollectJoined(Player leader, List<ulong> joined)
     {
         foreach (var shared in Shared)
@@ -295,7 +298,7 @@ internal static class FlightBoard
             if (TaskRequests.Calling && _own?.Leader is Player lead && !CanFollow(lead)) _own = null;
             Leadership.Tick(map.HQ);
             Rebuild(map.HQ);
-            if (_own is { Leader: null } set && set.Watch.Done(set.Task, set.Delivery, set.Position, map.HQ))
+            if (_own is { Leader: null } set && set.Watch.Done(set.Task, set.Delivery, set.Position, map.HQ, set.Request == null ? IsWithMe : null))
             {
                 _own = null;
                 TaskRequests.CompleteOwn(set);
