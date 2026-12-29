@@ -203,9 +203,10 @@ internal static class FlightBoard
     // Every enemy that somebody else in the air has selected, unless they are on their way home.
     internal static readonly HashSet<Unit> Targeted = new();
     // Those of them that somebody you are with has selected, what they have in the air, and the enemies that is going for.
+    // Shots also has your own.
     internal static readonly HashSet<Unit> GroupTargeted = new(), GroupShotAt = new();
-    internal static Dictionary<Missile, Unit> GroupShots = new();
-    private static Dictionary<Missile, Unit> _shotsBefore = new();
+    internal static Dictionary<Missile, (Unit Target, bool Mine)> Shots = new();
+    private static Dictionary<Missile, (Unit Target, bool Mine)> _shotsBefore = new();
     private static readonly HashSet<Aircraft> WithYou = new();
 
     private static void CollectTargeted(FactionHQ hq)
@@ -229,24 +230,28 @@ internal static class FlightBoard
     private static bool IsEnemy(Unit unit, FactionHQ hq) =>
         unit != null && !unit.disabled && unit is not PilotDismounted && unit.NetworkHQ != null && unit.NetworkHQ != hq;
 
-    // More often than the rest: a short shot is over in seconds. Whoever fired may have moved on to the next target, or be
-    // on their way home.
+    // Every frame: a missile may let go of its target as soon as it is off the rail. Whoever fired may have moved on to the
+    // next target, or be on their way home.
     internal static void CollectShots()
     {
-        (GroupShots, _shotsBefore) = (_shotsBefore, GroupShots);
-        GroupShots.Clear();
+        (Shots, _shotsBefore) = (_shotsBefore, Shots);
+        Shots.Clear();
         GroupShotAt.Clear();
-        if (WithYou.Count == 0) return;
+        if (WithYou.Count == 0 && Targeted.Count == 0) return;
+        Aircraft own = GameManager.GetLocalPlayer<Player>(out var me) ? me.Aircraft : null;
         foreach (Unit unit in UnitRegistry.allUnits)
         {
             if (unit is not Missile missile || missile == null || missile.disabled || !UnitRegistry.TryGetUnit(missile.ownerID, out Unit owner)
-                || owner is not Aircraft from || !WithYou.Contains(from)) continue;
+                || owner is not Aircraft from || from != own && !WithYou.Contains(from)) continue;
             // Those for ground targets let go of theirs whenever they cannot see it. One that an aircraft shook off is gone.
-            if (!UnitRegistry.TryGetUnit(missile.targetID, out Unit target)
-                && !(_shotsBefore.TryGetValue(missile, out target) && target is not (Aircraft or Missile))) continue;
+            if (!UnitRegistry.TryGetUnit(missile.targetID, out Unit target))
+            {
+                if (!_shotsBefore.TryGetValue(missile, out var before) || before.Target is Aircraft or Missile) continue;
+                target = before.Target;
+            }
             if (!IsEnemy(target, from.NetworkHQ)) continue;
-            GroupShots[missile] = target;
-            GroupShotAt.Add(target);
+            Shots[missile] = (target, from == own);
+            if (from != own) GroupShotAt.Add(target);
         }
     }
 

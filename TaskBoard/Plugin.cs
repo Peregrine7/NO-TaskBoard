@@ -42,7 +42,7 @@ public class Plugin : BaseUnityPlugin
         CompassMarker = Config.Bind("Tasks", "CompassMarker", false,
             "Mark the way to your task on the compass at the top of the HUD: a small triangle in the task's colour. It points to one side when that is beyond the end of the compass. Applies at once.");
         TargetedLines = Config.Bind("Tasks", "TargetedLines", true,
-            "On the HUD, put a short orange line above each enemy that another friendly aircraft has targeted. A pink line beside it is for somebody in your group: whoever you joined or escort, and the others with them. The rung between the two is their closest missile or bomb: it reaches the bottom when it hits. Lines are faint while only the rung is left. Applies at once.");
+            "On the HUD, put a short orange line above each enemy that another friendly aircraft has targeted. A pink line beside it is for somebody in your group: whoever you joined or escort, and the others with them. The white and pink rung is their closest missile or bomb, and the green dot is yours: each reaches the bottom when it hits. The top is how long your own weapon would take from where you are, or 20 seconds if you have none that can reach. Lines are faint while only the rung is left. Applies at once.");
         TaskColours.Bind(Config);
         ShowMarkers = Config.Bind("Pings", "ShowMarkers", true,
             "Show pings as the game's own objective markers, with the pilot's name, on the maps and the HUD.");

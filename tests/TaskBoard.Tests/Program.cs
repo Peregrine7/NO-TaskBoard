@@ -757,12 +757,18 @@ InLine("9 5 7", "Places are kept under the new leader");
 joiners.Update(new ulong[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
 Expect(joiners.Present().Count == JoinOrder.Most, true, "As many as one message holds");
 Near(OutlineShape.Tick(1080f).height, 16f, "The line above a targeted enemy is small");
-Near(OutlineShape.ShotRung(0f, 16f, 2f), 0f, "The rung is at the bottom when it hits");
-Near(OutlineShape.ShotRung(10f, 16f, 2f), 7f, "Half way with half the time left");
-Near(OutlineShape.ShotRung(90f, 16f, 2f) + 2f, 16f, "A long shot waits at the top, inside the lines");
+Near(OutlineShape.ShotAt(0f, 20f, 16f, 2f), 0f, "The rung is at the bottom when it hits");
+Near(OutlineShape.ShotAt(10f, 20f, 16f, 2f), 7f, "Half way with half the time left");
+Near(OutlineShape.ShotAt(90f, 20f, 16f, 2f) + 2f, 16f, "A long shot waits at the top, inside the lines");
 Near(OutlineShape.SecondsToHit(3000f, 600f, 30f) ?? -1f, 5f, "Time to the hit");
 Expect(OutlineShape.SecondsToHit(3000f, 0f, 30f).HasValue || OutlineShape.SecondsToHit(3000f, -200f, 30f).HasValue, false, "No time for a miss");
-Near(OutlineShape.SecondsToHit(3000f, -200f, 1f) ?? -1f, OutlineShape.ShotSeconds, "At the top while it still turns towards its target");
+Near(OutlineShape.ShotAt(OutlineShape.SecondsToHit(3000f, -200f, 1f) ?? 0f, 40f, 16f, 2f), 14f, "At the top while it still turns towards its target");
+Near(OutlineShape.FlightTime(6000f, 0f, 200f, 200f, 0f) ?? -1f, 30f, "A bomb keeps the speed it is dropped at");
+Near(OutlineShape.FlightTime(12000f, 0f, 200f, 1000f, 10f) ?? -1f, 16f, "Six kilometres while the motor burns, and six at full speed");
+Near(OutlineShape.FlightTime(6000f, 0f, 200f, 1000f, 10f) ?? -1f, 10f, "Just as the motor stops");
+Near(OutlineShape.FlightTime(2000f, 0f, 200f, 1000f, 10f) ?? -1f, 5f, "While the motor burns");
+Expect(OutlineShape.FlightTime(12000f, 300f, 200f, 1000f, 10f) < OutlineShape.FlightTime(12000f, 0f, 200f, 1000f, 10f), true, "Sooner when the target comes closer");
+Expect(OutlineShape.FlightTime(12000f, -400f, 200f, 300f, 5f).HasValue, false, "Never when the target is faster");
 Near(OutlineShape.Above(100f, 2f), 52f, "The task's icon starts just above a marker");
 
 // Pings

@@ -35,12 +35,25 @@ internal static class OutlineShape
     // With a missile on its way the two lines are further apart, for the rung between them to be seen.
     internal static float ShotApart(float gap) => 2f * gap;
 
-    // How far up the rung is: at the top until this many seconds before the hit, and at the bottom when it hits.
+    // How far up a missile is: at the top until it is `top` seconds from its hit, and at the bottom when it hits.
+    internal static float ShotAt(float seconds, float top, float height, float gap) => Math.Min(1f, Math.Max(0f, seconds / top)) * (height - gap);
+    // What the top stands for with no weapon of your own that can reach.
     internal const float ShotSeconds = 20f;
-    internal static float ShotRung(float seconds, float height, float gap) => Math.Min(1f, Math.Max(0f, seconds / ShotSeconds)) * (height - gap);
 
     // Null while it gets no closer, such as after a miss. One that was only just fired may still have to turn or gain speed.
-    internal static float? SecondsToHit(float distance, float closing, float age) => closing > 1f ? distance / closing : age < 5f ? ShotSeconds : null;
+    internal static float? SecondsToHit(float distance, float closing, float age) => closing > 1f ? distance / closing : age < 5f ? float.PositiveInfinity : null;
+
+    // How long one fired now would take: gaining speed evenly until its motor stops, then holding it. `closing` is how fast
+    // the target comes towards you. Null when it never gets there.
+    // shortcut: leaves out that it slows down once the motor stops, so long shots take longer; fly the game's drag if that shows.
+    internal static float? FlightTime(float distance, float closing, float launch, float top, float burn)
+    {
+        float boosted = ((launch + top) / 2f + closing) * burn;
+        if (distance > boosted) return top + closing > 1f ? burn + (distance - boosted) / (top + closing) : null;
+        float gain = (top - launch) / burn, speed = launch + closing;
+        if (gain < 0.01f) return distance / speed;
+        return ((float)Math.Sqrt(speed * speed + 2f * gain * distance) - speed) / gain;
+    }
 
     // Two pixels, which only grow where pixels are much smaller.
     internal static float Gap(float screenHeight) => Math.Max(2f, (float)Math.Round(1.5f * screenHeight / 1080f));
