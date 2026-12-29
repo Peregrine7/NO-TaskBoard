@@ -119,7 +119,7 @@ Set these in the game's flight controls, on a key or joystick button:
 |---|---|
 | **Task Board Map Menu** | Middle mouse button |
 | **Task Board Ping Target** | P |
-| **Task Board Look At Task**, turns your view to your task | None |
+| **Task Board Look At Task**, turns your view to your task, or to your leader if they have no target. Also works for auto tasks and RTB | None |
 | **Task Board Request Help** | None |
 
 ## What gets shared

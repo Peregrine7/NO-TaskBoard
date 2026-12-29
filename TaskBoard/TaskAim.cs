@@ -2,8 +2,9 @@ using UnityEngine;
 
 namespace TaskBoard;
 
-// Where the task you have set, or joined, is right now: for the HUD's marker and for looking at it. Unlike your line on
-// the map this stays with the task while you select something else on the way. Once you are heading home it is the airbase.
+// Where the task you have set, or joined, is right now: for the HUD's marker, and for looking at it, which goes by more
+// than that. Unlike your line on the map this stays with the task while you select something else on the way. Once you are
+// heading home it is the airbase.
 internal static class TaskAim
 {
     private static GlobalPosition _asked, _ground;
@@ -42,6 +43,27 @@ internal static class TaskAim
             position = mine.Position.Value;
         }
         Settle(ref position, ref unit, mine.Intent.Task, mine.Aircraft);
+        return true;
+    }
+
+    // For looking there is nearly always something: with a leader who has no target it is the leader, and without a task of
+    // your own what yours is worked out to be, home or a guess included.
+    internal static bool TryLook(out GlobalPosition position)
+    {
+        if (TryGet(out position, out _)) return true;
+        FlightEntry mine = FlightBoard.Entries.Find(e => e.Mine);
+        if (mine == null || mine.Aircraft == null || mine.Aircraft.disabled) return false;
+        bool home = mine.Intent.Phase == FlightPhase.Rtb;
+        if (mine.Leader?.Aircraft is { } leader && leader != null && !leader.disabled && !(home && mine.Position.HasValue))
+        {
+            position = leader.GlobalPosition();
+            return true;
+        }
+        if (!mine.Position.HasValue || mine.Intent.Task == FlightTask.None) return false;
+        position = mine.Position.Value;
+        Unit unit = mine.Target;
+        if (home) position = OnGround(position);
+        else Settle(ref position, ref unit, mine.Intent.Task, mine.Aircraft);
         return true;
     }
 

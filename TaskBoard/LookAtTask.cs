@@ -29,7 +29,7 @@ internal static class LookAtTask
             if (GameManager.playerInput.GetButtonDown(action))
             {
                 if (_on) _on = false;
-                else if (TaskAim.TryGet(out _, out _)) _on = true;
+                else if (TaskAim.TryLook(out _)) _on = true;
                 else HelpKey.Say("You have no task to look at");
             }
             else if (_on && GameManager.playerInput.GetButtonDown("Center")) _on = false;
@@ -65,8 +65,8 @@ internal static class LookAtTask
             return;
         }
         if (cam.currentState != _state) _weight = 0f;
-        // The task is done or cleared.
-        bool aimed = TaskAim.TryGet(out GlobalPosition place, out _);
+        // Nothing left to look at, such as on the ground.
+        bool aimed = TaskAim.TryLook(out GlobalPosition place);
         if (!aimed) _on = false;
         if (_on && _weight <= 0f) Begin(cam);
         // The game's own smoothing, for the settings page to apply here too.
